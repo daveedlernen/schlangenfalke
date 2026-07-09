@@ -1,0 +1,129 @@
+extends Control
+
+@onready var input: LineEdit = $LineEdit
+@onready var api: ApiClient = $ApiClient
+@onready var presenter: Presenter = $Presenter
+
+var state := GameState.new()
+var system_prompt: String = ""
+var ending_prompt: String = ""
+var ending_fired: bool = false      # fire-once latch
+var awaiting_ending: bool = false   # tells the response handler this reply is the ending
+
+
+func _ready() -> void:
+	input.text_submitted.connect(_on_line_edit_text_submitted)
+	api.response_ready.connect(_on_response_ready)
+	api.request_failed.connect(_on_request_failed)
+	input.gui_input.connect(_on_input_gui_input)
+
+	system_prompt = load_text_file("res://prompts/p1.txt")
+	ending_prompt = load_text_file("res://prompts/ending.txt")
+
+	state.load_room(Rooms.STARTING_ROOM)   # loads frame + egg count from data
+	state.init_messages(system_prompt)          # seed history
+	presenter.show_instant(state.current_frame)
+
+func _on_line_edit_text_submitted(submitted_text: String) -> void:
+	var utterance: String = submitted_text.strip_edges()
+	if utterance.is_empty():
+		return
+
+	# The user turn is now just the click — the frame context lives in history.
+	state.add_user("CLICK:\n%s" % utterance)
+
+	print("Entered: ", utterance)
+
+	input.editable = false
+	presenter.show_instant("Loading...")
+	
+		# DEBUG: confirm history is growing
+	print("=== SENDING ", state.messages.size(), " MESSAGES ===")
+	for i in range(state.messages.size()):
+		var m = state.messages[i]
+		var preview = str(m["content"]).substr(0, 80)
+		print("  [", i, "] ", m["role"], ": ", preview)
+	
+	api.send_prompt(state.messages)              # send the WHOLE history
+
+func _on_response_ready(frame: String, egg_eaten_this_turn: int, moved_through: String, raw_content: String) -> void:
+	# If this reply IS the ending, handle it and stop.
+	if awaiting_ending:
+		awaiting_ending = false
+		state.add_assistant(raw_content)
+		presenter.show_frame(frame)
+		input.editable = false          # game over — lock input for good
+		print("ENDING DELIVERED. Game over.")
+		return
+
+	# --- normal turn ---
+	input.editable = true
+	state.current_frame = frame
+	state.register_turn(egg_eaten_this_turn)
+	state.add_assistant(raw_content)
+	input.clear()
+	presenter.show_frame(frame)
+
+	print("Eggs eaten: ", state.eggs_eaten, " / ", state.total_eggs)
+
+
+
+
+	if moved_through != "":
+		var destination: String = state.resolve_exit(moved_through)
+		if destination != "":
+			change_room(destination)
+			return          # room changed; skip the egg-ending check for this turn
+		else:
+			print("Model reported invalid exit '", moved_through, "' — ignored.")
+			
+
+	# --- event check: all eggs eaten -> fire ending once ---
+	if state.all_eggs_eaten() and not ending_fired:
+		ending_fired = true
+		trigger_ending()
+
+func trigger_ending() -> void:
+	awaiting_ending = true
+	input.editable = false                          # no more player input
+	state.add_user("Every egg is eaten. Deliver the final frame.")
+	presenter.show_instant("...")                   # brief beat before the ending
+	api.send_prompt_with(ending_prompt, state.messages)
+
+
+func _on_request_failed(message: String) -> void:
+	input.editable = true
+	presenter.show_instant(message)
+
+func load_text_file(path: String) -> String:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		print("Failed to open file: ", path)
+		return ""
+	var text: String = file.get_as_text()
+	file.close()
+	return text
+func _on_input_gui_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
+		presenter.skip()
+		get_viewport().set_input_as_handled()   # stop Tab from moving focus
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("skip_text"):
+		
+		print("SKIP KEY PRESSED")   # DEBUG
+		presenter.skip()
+func change_room(room_id: String) -> void:
+	state.load_room(room_id)   # swaps current_frame + total_eggs + resets eggs_eaten
+
+	# Tell the model (and player) about the new room by adding its opening
+	# frame to the conversation as an assistant message, same as the very
+	# first frame was seeded.
+	state.add_assistant(JSON.stringify({
+		"frame": state.current_frame,
+		"flags": { "egg_eaten_this_turn": 0, "moved_through": "" }
+	}))
+
+	presenter.show_frame(state.current_frame)
+	print("Entered room: ", room_id)

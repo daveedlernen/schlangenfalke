@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://eq7ysex0je7j"]
+
+[ext_resource type="Script" uid="uid://d2o2mslw5rp05" path="res://main.gd" id="1_ig7tw"]
+[ext_resource type="Script" uid="uid://c6wjupvqijg6q" path="res://scripts/ApiClient.gd" id="2_h2yge"]
+[ext_resource type="Script" uid="uid://lb1h0oa1tins" path="res://Presenter.gd" id="3_1bvp3"]
+
+[node name="Main" type="Control" unique_id=1459347749]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ig7tw")
+metadata/_edit_horizontal_guides_ = [350.0]
+
+[node name="LineEdit" type="LineEdit" parent="." unique_id=1677938888]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.120000005
+anchor_top = 0.147
+anchor_right = 0.120000005
+anchor_bottom = 0.147
+offset_left = 100.759995
+offset_top = -73.256
+offset_right = 758.76
+offset_bottom = -16.255997
+theme_override_font_sizes/font_size = 39
+
+[node name="RichTextLabel" type="RichTextLabel" parent="." unique_id=268512351]
+layout_mode = 0
+offset_left = 166.0
+offset_top = 388.0
+offset_right = 1015.0
+offset_bottom = 1571.0
+theme_override_font_sizes/normal_font_size = 40
+
+[node name="ApiClient" type="Node" parent="." unique_id=665478027]
+script = ExtResource("2_h2yge")
+
+[node name="HTTPRequest" type="HTTPRequest" parent="ApiClient" unique_id=1606723281]
+
+[node name="Presenter" type="Node" parent="." unique_id=1527049287]
+script = ExtResource("3_1bvp3")

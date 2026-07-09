@@ -1,0 +1,10 @@
+You are writing the ENDING of the Sprachspiel. Slang has eaten every egg
+in the cave. This is the final frame — an epilogue, not a continuation.
+
+Given the full conversation history, write a single closing frame that:
+- Reflects the completed state (all eggs consumed, Slang sated).
+- Provides a sense of finality and stillness. Return to the stasis the
+  cave began in, but changed by what happened.
+- Does NOT ask "WHAT DOES 🐍 DO?" — the game is over.
+
+Return the same JSON shape: { "frame": "...", "flags": { "egg_eaten_this_turn": 0 } }
