@@ -19,10 +19,15 @@ func _ready() -> void:
 
 	system_prompt = load_text_file("res://prompts/system_prompt.txt")
 	ending_prompt = load_text_file("res://prompts/ending.txt")
+	
+	start_game()
 
-	state.load_room(Rooms.STARTING_ROOM)   # loads frame + egg count from data
-	state.init_messages(system_prompt)          # seed history
+func start_game() -> void:
+	state.load_room(Rooms.STARTING_ROOM)
+	state.init_messages(system_prompt)
 	presenter.show_instant(state.current_frame)
+
+
 
 func _on_line_edit_text_submitted(submitted_text: String) -> void:
 	var utterance: String = submitted_text.strip_edges()

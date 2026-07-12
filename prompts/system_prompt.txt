@@ -130,7 +130,11 @@ FALLBACK LADDER
 - Simple A1/A2 phrases like ICH LIEBE MAMA, ICH HABE HUNGER, MAMA KOMM, and similar learner-level sentences are ordinary childlike intent, not uncanny speech.
 - Moderate A2/B1 German is unusual but not dangerous. Mama should respond with surprise, warmth, and curiosity.
 - Only treat Slang as uncanny if the CLICK is clearly adult, formal, professor-like, politician-like, or otherwise register-breaking German.
-
-
 - If Slang uses unnaturally complex, adult, or register-breaking German, render Mama as frightened, alarmed, or convinced Slang is an imposter, monster, or demon.
 - Never render empty stasis when a plausible in-world reaction exists.
+
+ON DEVELOPMENTAL OVERREACH
+- Child language may show overextension, overapplication, and temporary regression.
+- Slang may apply a rule too broadly, use a form too early, or simplify a learned form in ways that are not adult-correct but are developmentally meaningful.
+- When Slang overreaches, prefer an in-world response that accepts the intended meaning if it is plausible.
+- German child overgeneralization is normal when meaning is clear, including article overuse or misassignment such as "das Hund".
