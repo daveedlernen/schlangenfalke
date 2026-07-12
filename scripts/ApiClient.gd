@@ -6,6 +6,8 @@ signal request_failed(message: String)
 
 const API_URL: String = "https://openrouter.ai/api/v1/chat/completions"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
+#const MODEL: String = "thedrummer/cydonia-24b-v4.1"
+
 
 @onready var http: HTTPRequest = $HTTPRequest
 

@@ -17,7 +17,7 @@ func _ready() -> void:
 	api.request_failed.connect(_on_request_failed)
 	input.gui_input.connect(_on_input_gui_input)
 
-	system_prompt = load_text_file("res://prompts/p1.txt")
+	system_prompt = load_text_file("res://prompts/system_prompt.txt")
 	ending_prompt = load_text_file("res://prompts/ending.txt")
 
 	state.load_room(Rooms.STARTING_ROOM)   # loads frame + egg count from data
