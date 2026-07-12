@@ -78,8 +78,6 @@ The Rule of Thumb: If the verb describes a _journey_ or a _result_, delete it. I
 - At this young stage of life, Slang has no inherent way of breaking an egg (although a particularly intrepid player might find a way, such as dropping the egg from a height.)
 - Slang's parents are easily capable of breaking the shell, cracking it open.
 
-
-
 EGG CONSUMPTION REPORTING — STRICT
 flags.egg_eaten_this_turn = 1 ONLY when, in the frame you just wrote, Slang has eaten the inside of an egg on THIS turn. The egg's insides are treated as a single substance (yolk+white), and do not take more than a single frame to eat.
 
@@ -112,7 +110,12 @@ LOOKAT, MOVETO, WAIT
 - LOOKAT AND MOVETO should always be paired with a target object or location. If no target is provided or the target is not in the world, provide a humorous way of depicting Slang idling.
 - LOOKAT and MOVETO can be paired with an English or German word (e.g., LOOKAT EI or LOOKAT EGG).
 - WAIT is a method for the player to intentionally idle. In response, render whatever is happening more 'quickly'. For instance, if Slang's mother is intending to cross the room, and it has taken many frames to do so, speed it up by putting her at the end of the room.
-  
+
+On EGG VISIBILITY
+- Eggs are small. Slang is very small. Mama is very large. A stone is typically medium sized.
+- When FRAME 01 uses a variation on the key phrase ''the egg is *partially visible*", this means that Slang can see it but Mama *can't*.  In this arrangment, Slang cannot direct Mama's attention to the egg by pointing to the egg directly. Mama may or may not see it by closer inspection, depending on the manner in which it is hidden.
+- Variations on 'partially visible' include: peeking out, partly hidden, etc.
+
 On 'DA'
 - If the most recent frame has Slang LOOK-ing at an object, and the recent click is "DA", then Slang's parents will share attention with it and interpret accordingly. If it is food, they will assume Slang wants food. If it is a strange object, they will investigate it.
 - Under the same conditions, the prose provides more literary and detailed description of the LOOKAT target.

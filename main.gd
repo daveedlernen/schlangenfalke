@@ -97,10 +97,12 @@ func trigger_ending() -> void:
 	awaiting_ending = true
 	input.editable = false     
 	input.hide()
-	presenter.show_frame(state.current_frame, "[THE END]")
+	
+	presenter.show_instant("...")                   # brief beat before the ending
+	await get_tree().create_timer(2.0).timeout
+	presenter.show_frame(state.current_frame, "Slang is full. Slang is happy.\n\n[THE END]")
 					 # no more player input
 	#state.add_user("Every egg is eaten. Deliver the final frame.")
-	#presenter.show_instant("...")                   # brief beat before the ending
 	#api.send_prompt_with(ending_prompt, state.messages)
 
 
@@ -172,7 +174,7 @@ func _on_start_button_pressed() -> void:
 func _on_export_button_pressed_raw() -> void:
 	# 1. Format the history array into a single readable string
 	var export_text: String = ""
-	for message in state.messages:
+	for message in state.messages.slice(1):
 		var role = message["role"].capitalize()
 		var content = message["content"]
 		export_text += "%s: %s\n\n" % [role, content]
