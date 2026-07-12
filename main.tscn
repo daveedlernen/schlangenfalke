@@ -52,7 +52,16 @@ offset_bottom = 112.0
 
 [node name="StartButton" type="Button" parent="." unique_id=337377446]
 layout_mode = 0
-offset_left = 61.0
-offset_top = 53.0
-offset_right = 170.09265
-offset_bottom = 112.0
+offset_left = 845.0
+offset_top = 45.0
+offset_right = 954.09265
+offset_bottom = 104.0
+text = "Load"
+
+[node name="ExportButton" type="Button" parent="." unique_id=965911922]
+layout_mode = 0
+offset_left = 1045.0
+offset_top = 47.0
+offset_right = 1124.0039
+offset_bottom = 158.27277
+text = "Export"

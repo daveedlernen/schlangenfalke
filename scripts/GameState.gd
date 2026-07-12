@@ -46,6 +46,7 @@ func _read_file(path: String) -> String:
 	file.close()
 	return text
 # Returns the destination room id for an exit name, or "" if invalid.
+
 func resolve_exit(exit_name: String) -> String:
 	var def: Dictionary = Rooms.DEFINITIONS[current_room]
 	var exits: Dictionary = def.get("exits", {})

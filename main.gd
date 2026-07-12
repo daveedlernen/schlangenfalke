@@ -5,7 +5,7 @@ extends Control
 @onready var presenter: Presenter = $Presenter
 @onready var story_dropdown: OptionButton = $FilePicker
 @onready var start_button: Button = $StartButton
-
+@onready var export_button: Button = $ExportButton
 
 var state := GameState.new()
 var system_prompt: String = ""
@@ -19,11 +19,13 @@ func _ready() -> void:
 	api.response_ready.connect(_on_response_ready)
 	api.request_failed.connect(_on_request_failed)
 	input.gui_input.connect(_on_input_gui_input)
-
+	start_button.pressed.connect(_on_start_button_pressed)
+	export_button.pressed.connect(_on_export_button_pressed)
+	
 	system_prompt = load_text_file("res://prompts/system_prompt.txt")
 	ending_prompt = load_text_file("res://prompts/ending.txt")
 	populate_story_list() # Populate the dropdown here	
-	start_button.pressed.connect(_on_start_button_pressed)
+
 	
 func start_game(opening_path: String) -> void:
 	state.load_gamedata(opening_path) 
@@ -31,13 +33,6 @@ func start_game(opening_path: String) -> void:
 	state.init_messages(system_prompt)
 	presenter.show_instant(state.current_frame)
 
-func _on_start_button_pressed() -> void:
-	# Pull the selected item text (e.g., "cave_0")
-	var selected_story = story_dropdown.get_item_text(story_dropdown.selected)
-	
-	# Reconstruct the path (adding .txt and the directory)
-	var full_path = "res://frames/" + selected_story + ".txt"
-	start_game(full_path)
 
 func _on_line_edit_text_submitted(submitted_text: String) -> void:
 	var utterance: String = submitted_text.strip_edges()
@@ -161,3 +156,70 @@ func change_room(room_id: String) -> void:
 
 	presenter.show_frame(state.current_frame)
 	print("Entered room: ", room_id)
+
+
+func _on_start_button_pressed() -> void:
+	# Pull the selected item text (e.g., "cave_0")
+	var selected_story = story_dropdown.get_item_text(story_dropdown.selected)
+	
+	# Reconstruct the path (adding .txt and the directory)
+	var full_path = "res://frames/" + selected_story + ".txt"
+	start_game(full_path)
+
+func _on_export_button_pressed_raw() -> void:
+	# 1. Format the history array into a single readable string
+	var export_text: String = ""
+	for message in state.messages:
+		var role = message["role"].capitalize()
+		var content = message["content"]
+		export_text += "%s: %s\n\n" % [role, content]
+	
+	# 2. Define the path
+	var path = "res://export/history.txt"
+	
+	# 3. Write the file
+	var file = FileAccess.open(path, FileAccess.WRITE)
+	if file:
+		file.store_string(export_text)
+		file.close()
+		print("History exported to: ", path)
+	else:
+		print("Failed to open file for writing: ", path)
+		
+		
+func _on_export_button_pressed() -> void:
+	var export_text: String = ""
+	
+	for message in state.messages:
+		var role = message["role"].capitalize()
+		var content = message["content"]
+		
+		if role == "Assistant":
+			var data = JSON.parse_string(content)
+			if data is Dictionary:
+				var frame_text = data.get("frame", "No frame text found.")
+				export_text += "%s\n\n" % frame_text
+				
+				var flags = data.get("flags", {})
+				for flag_name in flags:
+					export_text += "flags.%s: %s\n" % [flag_name, flags[flag_name]]
+				
+				export_text += "Eggs eaten: %d / %d\n" % [state.eggs_eaten, state.total_eggs]
+			else:
+				export_text += "%s: %s\n\n" % [role, content]
+		else:
+			export_text += "%s: %s\n\n" % [role, content]
+	
+	# --- DYNAMIC FILENAME LOGIC ---
+	var dt = Time.get_datetime_dict_from_system()
+	# %02d ensures a leading zero for single digits (e.g., 07 instead of 7)
+	var timestamp = "%04d-%02d-%02d_%02dh%02d" % [dt.year, dt.month, dt.day, dt.hour, dt.minute]
+	var path = "res://export/history_%s.txt" % timestamp
+	
+	var file = FileAccess.open(path, FileAccess.WRITE)
+	if file:
+		file.store_string(export_text)
+		file.close()
+		print("History exported to: ", path)
+	else:
+		print("Failed to open file for writing: ", path)
