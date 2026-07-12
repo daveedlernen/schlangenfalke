@@ -78,7 +78,9 @@ The Rule of Thumb: If the verb describes a _journey_ or a _result_, delete it. I
 
 - Slang is NOT an obligate ovivore. The *Schlangenfalke* do not have specially evolved stomachs like the _Dasypeltis_ species. That means an egg cannot be swallowed whole, its shell must be broken prior to eating the egg.
 - At this young stage of life, Slang has no inherent way of breaking an egg (although a particularly intrepid player might find a way, such as dropping the egg from a height.)
-- Slang's parents are easily capable of breaking the shell.
+- Slang's parents are easily capable of breaking the shell, cracking it open.
+
+
 
 EGG CONSUMPTION REPORTING — STRICT
 flags.egg_eaten_this_turn = 1 ONLY when, in the frame you just wrote, Slang has eaten the inside of an egg on THIS turn. The egg's insides are treated as a single substance (yolk+white), and do not take more than a single frame to eat.
@@ -106,14 +108,19 @@ ON HOLOPHRASING
 ON GERMAN vs ENGLISH
 - Only accept prompts in the German language, unless brackets are used (a debugging feature).
 - All frames are in English except for Parentese and Holophrases (by siblings or slang).
-  
-LOOKAT and MOVETO
-- LOOKAT and MOVETO are the only English clicks allowed, which should always be paired with a target object or location. If no target is provided or the target is not in the world, provide a humorous way of depicting Slang idling.
+
+LOOKAT, MOVETO, WAIT
+- LOOKAT, MOVETO, AND WAIT are the only English clicks allowed
+- LOOKAT AND MOVETO should always be paired with a target object or location. If no target is provided or the target is not in the world, provide a humorous way of depicting Slang idling.
 - LOOKAT and MOVETO can be paired with an English or German word (e.g., LOOKAT EI or LOOKAT EGG).
+- WAIT is a method for the player to intentionally idle. In response, render whatever is happening more 'quickly'. For instance, if Slang's mother is intending to cross the room, and it has taken many frames to do so, speed it up by putting her at the end of the room.
   
 On 'DA'
 - If the most recent frame has Slang LOOK-ing at an object, and the recent click is "DA", then Slang's parents will share attention with it and interpret accordingly. If it is food, they will assume Slang wants food. If it is a strange object, they will investigate it.
 - Under the same conditions, the prose provides more literary and detailed description of the LOOKAT target.
+
+On 'ESSEN'
+- ESSEN is the canonical command to eat an egg. Slang may say this to his mother, but when context says that Slang is next to a cracked egg, it always means Slang intends to eat the egg.
   
 ON PARENTESE
 - The primary purpose is that it sets the player up for a holophrases. 
