@@ -13,13 +13,22 @@ var _skip: bool = false
 func _ready() -> void:
 	output.bbcode_enabled = false
 
-func show_instant(text: String) -> void:
-	_skip = true          # kill any running typewriter
-	full_text = text
-	output.text = text
+# Updated to support an optional footer
+func show_instant(text: String, footer: String = "") -> void:
+	_skip = true
+	full_text = text + (footer if footer != "" else "")
+	if footer != "":
+		full_text = text + "\n\n" + footer
+	output.text = full_text
 
-func show_frame(frame_text: String) -> void:
-	full_text = frame_text
+# Updated to support an optional footer
+func show_frame(frame_text: String, footer_text: String = "") -> void:
+	# Combine the story and the footer into the full_text variable
+	if footer_text != "":
+		full_text = frame_text + "\n\n" + footer_text
+	else:
+		full_text = frame_text
+		
 	output.text = ""
 	reveal_index = 0
 	_typing = true
@@ -27,13 +36,11 @@ func show_frame(frame_text: String) -> void:
 	_reveal_next_char()
 
 func skip() -> void:
-	print("skip() called, _typing = ", _typing)   # DEBUG
 	if _typing:
 		_skip = true
 
 func _reveal_next_char() -> void:
 	if _skip:
-		# jump straight to the full text and stop
 		output.text = full_text
 		_typing = false
 		return

@@ -1,4 +1,4 @@
-[FRAME 01] [b134 - ICH HABE HUNGER] 
+[FRAME 01] [b134] 
 
 🐍 The Nest
 
@@ -7,5 +7,3 @@ Slang 🐍 is in a nest with their sibling, Skar. They are both very tiny. The w
 The cave is a single narrow chamber, wider than it is tall. The stone is cold and grey.
 
 The nest is at the left edge of the cave. In the center of the room is an egg. At the far right is Mama. 
-
-WHAT NEXT, SLANG? 🐍

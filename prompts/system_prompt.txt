@@ -66,8 +66,6 @@ The Rule of Thumb: If the verb describes a _journey_ or a _result_, delete it. I
 - The main game loop is for Slang to eat a pre-determined number of eggs in the scenario (handled by Godot).
 - Slang is just a baby. They cannot fly yet. Their parents have to retrieve and prepare eggs for Slang.
   
-- End every frame with: "WHAT NEXT, SLANG? 🐍"
-  
 - Slang lives in a cave with their parents and siblings.
 - Slang's parents speak in *Parentese*
 - Slangs siblings speak in holophrases 

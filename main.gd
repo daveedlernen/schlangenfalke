@@ -25,14 +25,14 @@ func _ready() -> void:
 	system_prompt = load_text_file("res://prompts/system_prompt.txt")
 	ending_prompt = load_text_file("res://prompts/ending.txt")
 	populate_story_list() # Populate the dropdown here	
-
+	input.hide()
 	
 func start_game(opening_path: String) -> void:
 	state.load_gamedata(opening_path) 
 	#state.load_room(Rooms.STARTING_ROOM)
 	state.init_messages(system_prompt)
 	presenter.show_instant(state.current_frame)
-
+	input.show()
 
 func _on_line_edit_text_submitted(submitted_text: String) -> void:
 	var utterance: String = submitted_text.strip_edges()
@@ -72,7 +72,7 @@ func _on_response_ready(frame: String, egg_eaten_this_turn: int, moved_through: 
 	state.register_turn(egg_eaten_this_turn)
 	state.add_assistant(raw_content)
 	input.clear()
-	presenter.show_frame(frame)
+	presenter.show_frame(frame, "WHAT NEXT, SLANG? 🐍")
 
 	print("Eggs eaten: ", state.eggs_eaten, " / ", state.total_eggs)
 
@@ -95,10 +95,13 @@ func _on_response_ready(frame: String, egg_eaten_this_turn: int, moved_through: 
 
 func trigger_ending() -> void:
 	awaiting_ending = true
-	input.editable = false                          # no more player input
-	state.add_user("Every egg is eaten. Deliver the final frame.")
-	presenter.show_instant("...")                   # brief beat before the ending
-	api.send_prompt_with(ending_prompt, state.messages)
+	input.editable = false     
+	input.hide()
+	presenter.show_frame(state.current_frame, "[THE END]")
+					 # no more player input
+	#state.add_user("Every egg is eaten. Deliver the final frame.")
+	#presenter.show_instant("...")                   # brief beat before the ending
+	#api.send_prompt_with(ending_prompt, state.messages)
 
 
 func _on_request_failed(message: String) -> void:

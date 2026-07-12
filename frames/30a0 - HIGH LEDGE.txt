@@ -1,4 +1,4 @@
-[FRAME 01] [30a0 - LOOKAT -> DA]
+[FRAME 01] [30a0]
 
 🐍 The Nest
 
@@ -9,5 +9,3 @@ The cave is a single narrow chamber, wider than it is tall. The stone is cold an
 High on a ledge along the back wall, an egg rests out of reach.
 
 At the far right, Mama is resting low on the ground. Her long body is coiled in a loose, settled shape, and her wings are folded close to her sides. Her head is upright and calm, but she is looking away from the ledge.
-
-WHAT NEXT, SLANG? 🐍
