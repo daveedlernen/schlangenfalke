@@ -3,6 +3,9 @@ extends Control
 @onready var input: LineEdit = $LineEdit
 @onready var api: ApiClient = $ApiClient
 @onready var presenter: Presenter = $Presenter
+@onready var story_dropdown: OptionButton = $FilePicker
+@onready var start_button: Button = $StartButton
+
 
 var state := GameState.new()
 var system_prompt: String = ""
@@ -19,15 +22,22 @@ func _ready() -> void:
 
 	system_prompt = load_text_file("res://prompts/system_prompt.txt")
 	ending_prompt = load_text_file("res://prompts/ending.txt")
+	populate_story_list() # Populate the dropdown here	
+	start_button.pressed.connect(_on_start_button_pressed)
 	
-	start_game()
-
-func start_game() -> void:
-	state.load_room(Rooms.STARTING_ROOM)
+func start_game(opening_path: String) -> void:
+	state.load_gamedata(opening_path) 
+	#state.load_room(Rooms.STARTING_ROOM)
 	state.init_messages(system_prompt)
 	presenter.show_instant(state.current_frame)
 
-
+func _on_start_button_pressed() -> void:
+	# Pull the selected item text (e.g., "cave_0")
+	var selected_story = story_dropdown.get_item_text(story_dropdown.selected)
+	
+	# Reconstruct the path (adding .txt and the directory)
+	var full_path = "res://frames/" + selected_story + ".txt"
+	start_game(full_path)
 
 func _on_line_edit_text_submitted(submitted_text: String) -> void:
 	var utterance: String = submitted_text.strip_edges()
@@ -99,6 +109,25 @@ func trigger_ending() -> void:
 func _on_request_failed(message: String) -> void:
 	input.editable = true
 	presenter.show_instant(message)
+
+func populate_story_list() -> void:
+	var path = "res://frames/"
+	var dir = DirAccess.open(path)
+	
+	if dir:
+		dir.list_dir_begin()
+		var file_name = dir.get_next()
+		
+		# Clear existing items first
+		story_dropdown.clear()
+		
+		while file_name != "":
+			if !dir.current_is_dir() and file_name.ends_with(".txt"):
+				# Add the filename (without .txt) as the label
+				story_dropdown.add_item(file_name.replace(".txt", ""))
+			file_name = dir.get_next()
+	else:
+		print("An error occurred when trying to access the path: ", path)
 
 func load_text_file(path: String) -> String:
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)

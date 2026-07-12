@@ -5,15 +5,14 @@ var current_room: String = Rooms.STARTING_ROOM
 var current_frame: String = ""      # now LOADED, not hardcoded
 var total_eggs: int = 0             # now comes FROM the room definition
 var eggs_eaten: int = 0
-
 var messages: Array = []
 
 # Load a room's data into state. Call at startup and on room change.
-func load_room(room_id: String) -> void:
-	current_room = room_id
-	var def: Dictionary = Rooms.DEFINITIONS[room_id]
-	current_frame = _read_file(def["opening_file"])
-	total_eggs = def["total_eggs"]
+func load_gamedata(opening_path: String) -> void:
+	#current_room = room_id
+	#var def: Dictionary = Rooms.DEFINITIONS[room_id]
+	current_frame = _read_file(opening_path)
+	total_eggs = 1 # TODO: hardcoded
 	eggs_eaten = 0                   # reset egg count per room
 
 func init_messages(system_prompt: String) -> void:
