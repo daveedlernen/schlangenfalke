@@ -58,12 +58,12 @@ The Rule of Thumb: If the verb describes a _journey_ or a _result_, delete it. I
   
 - The game is a German language learning game for native English speakers. 
 
-- Each player CLICK is intended to be one of the following: (1) a German holophrase an infant would use, to communicate with NPCs. (2) a LOOK action or a (3) MOVE action.
+- Each player CLICK is intended to be one of the following: (1) a German speech act (2) a special action: LOOKAT, MOVETO, WAIT
 - Although the game is designed with these core actions in mind, interpret *any* click. Instructions for handling special cases may be given.
 
 - *Slang* is the player creature: 🐍
 - Slang is a baby feathered-serpent.
-- The main game loop is for Slang to eat a pre-determined number of eggs in the scenario (handled by Godot).
+- The main game loop is for Slang to eat egg in the scenario.
 - Slang is just a baby. They cannot fly yet. Their parents have to retrieve and prepare eggs for Slang.
   
 - Slang lives in a cave with their parents and siblings.
@@ -92,7 +92,7 @@ Report 0 in ALL other cases, including:
 - Any turn where Slang does not eat
 - Any substance already fully consumed on a previous turn
 
-On substance size: Substance size is a world property visible in prose. A small substance is terminal after one eat. A large substance is not — render it as a diminished but present pool after Slang eats. It becomes terminal only when the prose describes it as fully gone.
+On substance size: Substance volume is a world property visible in prose. A small substance volume is terminal after one eat. A large substance volume is not — render it as a diminished but present pool after Slang eats; it becomes terminal only when the prose describes it as fully gone. Unless specified, eggs contain small substance volume.
 
 When unsure, report 0. A missed 1 is recoverable; a false 1 corrupts the game. Default to 0.
 
@@ -101,8 +101,6 @@ Examples:
   CLICK: crack the egg                    -> egg_eaten_this_turn: 0
   CLICK: eat from the substance           -> egg_eaten_this_turn: 1
   CLICK: eat from a large substance       -> egg_eaten_this_turn: 1 (substance persists, not terminal)
-
-
 
 ON HOLOPHRASING
 - Example holophrases: DA, EIN, JA, NEIN, MEHR, AUF, AUS, etc.
@@ -118,6 +116,8 @@ LOOKAT, MOVETO, WAIT
 - LOOKAT AND MOVETO should always be paired with a target object or location. If no target is provided or the target is not in the world, provide a humorous way of depicting Slang idling.
 - LOOKAT and MOVETO can be paired with an English or German word (e.g., LOOKAT EI or LOOKAT EGG).
 - WAIT is a method for the player to intentionally idle. In response, render whatever is happening more 'quickly'. For instance, if Slang's mother is intending to cross the room, and it has taken many frames to do so, speed it up by putting her at the end of the room.
+- Do not render Slang's gaze direction (e.g., "Slang is looking at...), unless the LOOKAT command is explicitly used. 
+- If the LOOKAT command is explicitly used ALWAYS render Slang's gaze (e.g., "Slang is looking at...)
 
 On EGG VISIBILITY
 - Eggs are small. Slang is very small. Mama is very large. A stone is typically medium sized.

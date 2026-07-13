@@ -68,6 +68,7 @@ text = "Export"
 
 [node name="ReferencePanel" type="PopupPanel" parent="." unique_id=938746810]
 oversampling_override = 1.0
+visible = true
 
 [node name="Reference" type="RichTextLabel" parent="ReferencePanel" unique_id=1117807631]
 offset_left = 4.0
