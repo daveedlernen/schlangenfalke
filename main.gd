@@ -6,13 +6,14 @@ extends Control
 @onready var story_dropdown: OptionButton = $FilePicker
 @onready var start_button: Button = $StartButton
 @onready var export_button: Button = $ExportButton
+@onready var reference_panel: PopupPanel = $ReferencePanel
+
 
 var state := GameState.new()
 var system_prompt: String = ""
 var ending_prompt: String = ""
 var ending_fired: bool = false      # fire-once latch
 var awaiting_ending: bool = false   # tells the response handler this reply is the ending
-
 
 func _ready() -> void:
 	input.text_submitted.connect(_on_line_edit_text_submitted)
@@ -21,6 +22,8 @@ func _ready() -> void:
 	input.gui_input.connect(_on_input_gui_input)
 	start_button.pressed.connect(_on_start_button_pressed)
 	export_button.pressed.connect(_on_export_button_pressed)
+	
+	reference_panel.popup()
 	
 	system_prompt = load_text_file("res://prompts/system_prompt.txt")
 	ending_prompt = load_text_file("res://prompts/ending.txt")

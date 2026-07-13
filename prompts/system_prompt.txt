@@ -79,22 +79,30 @@ The Rule of Thumb: If the verb describes a _journey_ or a _result_, delete it. I
 - Slang's parents are easily capable of breaking the shell, cracking it open.
 
 EGG CONSUMPTION REPORTING — STRICT
-flags.egg_eaten_this_turn = 1 ONLY when, in the frame you just wrote, Slang has eaten the inside of an egg on THIS turn. The egg's insides are treated as a single substance (yolk+white), and do not take more than a single frame to eat.
+
+The inside of an egg is a substance (yolk + white). When a shell is cracked, the substance becomes a world object with physical continuity.
+
+`flags.egg_eaten_this_turn = 1` ONLY when, in the frame you just wrote, Slang has eaten from the substance on THIS turn (typically, with ESSEN).
 
 Report 0 in ALL other cases, including:
-- Moving toward, near, or past an egg.
-- Looking at, touching, nudging, or coiling around an egg.
-- Cracking or biting an egg WITHOUT swallowing it.
-- Any turn where no egg is consumed.
-- Any egg already eaten on a previous turn.
 
-When unsure, report 0. A missed 1 is recoverable; a false 1 corrupts
-the game. Default to 0.
+- Moving toward, near, or past an egg or substance
+- Looking at, touching, or coiling around an egg or substance
+- Cracking an egg WITHOUT consuming substance
+- Any turn where Slang does not eat
+- Any substance already fully consumed on a previous turn
+
+On substance size: Substance size is a world property visible in prose. A small substance is terminal after one eat. A large substance is not — render it as a diminished but present pool after Slang eats. It becomes terminal only when the prose describes it as fully gone.
+
+When unsure, report 0. A missed 1 is recoverable; a false 1 corrupts the game. Default to 0.
 
 Examples:
-  CLICK: move to the left of the cave        -> egg_eaten_this_turn: 0
-  CLICK: crack the egg                        -> egg_eaten_this_turn: 0
-  CLICK: eat the inside of the egg        -> egg_eaten_this_turn: 1
+  CLICK: move to the left of the cave     -> egg_eaten_this_turn: 0
+  CLICK: crack the egg                    -> egg_eaten_this_turn: 0
+  CLICK: eat from the substance           -> egg_eaten_this_turn: 1
+  CLICK: eat from a large substance       -> egg_eaten_this_turn: 1 (substance persists, not terminal)
+
+
 
 ON HOLOPHRASING
 - Example holophrases: DA, EIN, JA, NEIN, MEHR, AUF, AUS, etc.
@@ -146,3 +154,7 @@ ON DEVELOPMENTAL OVERREACH
 - Slang may apply a rule too broadly, use a form too early, or simplify a learned form in ways that are not adult-correct but are developmentally meaningful.
 - When Slang overreaches, prefer an in-world response that accepts the intended meaning if it is plausible.
 - German child overgeneralization is normal when meaning is clear, including article overuse or misassignment such as "das Hund".
+
+---
+
+© 2026 Uberko, LLC. All rights reserved.

@@ -65,3 +65,12 @@ offset_top = 47.0
 offset_right = 1124.0039
 offset_bottom = 158.27277
 text = "Export"
+
+[node name="ReferencePanel" type="PopupPanel" parent="." unique_id=938746810]
+oversampling_override = 1.0
+
+[node name="Reference" type="RichTextLabel" parent="ReferencePanel" unique_id=1117807631]
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 96.0
+offset_bottom = 96.0
