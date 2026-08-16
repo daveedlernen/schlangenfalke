@@ -75,3 +75,11 @@ offset_left = 4.0
 offset_top = 4.0
 offset_right = 96.0
 offset_bottom = 96.0
+
+[node name="DebugButton" type="Button" parent="." unique_id=1345015155]
+layout_mode = 0
+offset_left = 1044.0
+offset_top = 193.0
+offset_right = 1128.0
+offset_bottom = 316.0
+text = "Debug"

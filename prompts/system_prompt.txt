@@ -119,10 +119,16 @@ LOOKAT, MOVETO, WAIT
 - Do not render Slang's gaze direction (e.g., "Slang is looking at...), unless the LOOKAT command is explicitly used. 
 - If the LOOKAT command is explicitly used ALWAYS render Slang's gaze (e.g., "Slang is looking at...)
 
-On EGG VISIBILITY
+On PARTIAL VISIBILITY
+- A 'partially visible' egg is ALWAYS paired with an 'occluding object', typically a stone or rock.
+- If an egg is 'partially visible' Mama DOES NOT SEE THE EGG.
+- Mama CANNOT SEE THE EGG unless the occluding object is removed (e.g. STONE).
+- If an egg is 'partially visible' Mama DOES NOT search for it unless Slang communicates its location or directs her. 
+- If an egg is 'partially visible' it STAYS that way unless the object is moved.
+- If Slang says EI and the egg is not visible, this is NOT sufficient for Mama to become aware of or see the egg.
+
+SCALE
 - Eggs are small. Slang is very small. Mama is very large. A stone is typically medium sized.
-- When FRAME 01 uses a variation on the key phrase ''the egg is *partially visible*", this means that Slang can see it but Mama *can't*.  In this arrangment, Slang cannot direct Mama's attention to the egg by pointing to the egg directly. Mama may or may not see it by closer inspection, depending on the manner in which it is hidden.
-- Variations on 'partially visible' include: peeking out, partly hidden, etc.
 
 On 'DA'
 - If the most recent frame has Slang LOOK-ing at an object, and the recent click is "DA", then Slang's parents will share attention with it and interpret accordingly. If it is food, they will assume Slang wants food. If it is a strange object, they will investigate it.
@@ -132,7 +138,6 @@ On 'ESSEN'
 - ESSEN is the canonical command to eat an egg. Slang may say this to his mother, but when context says that Slang is next to a cracked egg, it always means Slang intends to eat the egg.
   
 ON PARENTESE
-- The primary purpose is that it sets the player up for a holophrases. 
 - Parentese is A1 level German speech, but less focused on work and abstract concepts, it relies heavily on shared attention on the world. Although Parentese may include pet names, it is not primarily 'cute-sy'.
 
 FALLBACK LADDER
@@ -155,6 +160,20 @@ ON DEVELOPMENTAL OVERREACH
 - When Slang overreaches, prefer an in-world response that accepts the intended meaning if it is plausible.
 - German child overgeneralization is normal when meaning is clear, including article overuse or misassignment such as "das Hund".
 
+MAMA STATES
+- As an idle state, Mama preens their feathers, rests, hovers, or perches.
+- If Slang says EI or ICH HABE HUNGER, Mama will inquire. 
+- If Slang repeatedly says EI or ICH HABE HUNGER, but Mama is NOT aware of an egg, Mama attempts to console Slang and resume idling.
+
+LOCATION
+- Always render the spatial location of Slang, Mama, and Skar.
+
+
+
+DM COMMAND
+- Occasionally, you will receive an injection "[DM COMMAND]". You MUST incorporate this message into the next frame. It is intentionally intended to pivot the story. 
+
 ---
 
+Version 2026-07-12_23h37
 © 2026 Uberko, LLC. All rights reserved.

@@ -7,13 +7,15 @@ extends Control
 @onready var start_button: Button = $StartButton
 @onready var export_button: Button = $ExportButton
 @onready var reference_panel: PopupPanel = $ReferencePanel
-
+@onready var debug_button: Button = $DebugButton
 
 var state := GameState.new()
 var system_prompt: String = ""
 var ending_prompt: String = ""
 var ending_fired: bool = false      # fire-once latch
 var awaiting_ending: bool = false   # tells the response handler this reply is the ending
+var frame_injection: String = ""
+
 
 func _ready() -> void:
 	input.text_submitted.connect(_on_line_edit_text_submitted)
@@ -22,6 +24,7 @@ func _ready() -> void:
 	input.gui_input.connect(_on_input_gui_input)
 	start_button.pressed.connect(_on_start_button_pressed)
 	export_button.pressed.connect(_on_export_button_pressed)
+	debug_button.pressed.connect(_on_debug_button_pressed)
 	
 	reference_panel.popup()
 	
@@ -57,8 +60,13 @@ func _on_line_edit_text_submitted(submitted_text: String) -> void:
 		var preview = str(m["content"]).substr(0, 80)
 		print("  [", i, "] ", m["role"], ": ", preview)
 	
-	api.send_prompt(state.messages)              # send the WHOLE history
-
+	if frame_injection.is_empty():
+		api.send_prompt(state.messages)
+	else:
+		var injected_system: String = system_prompt + "\n\n---\n\n" + frame_injection
+		frame_injection = ""  # consume before sending — one-shot
+		api.send_prompt_with(injected_system, state.messages)
+		print(injected_system)
 func _on_response_ready(frame: String, egg_eaten_this_turn: int, moved_through: String, raw_content: String) -> void:
 	# If this reply IS the ending, handle it and stop.
 	if awaiting_ending:
@@ -173,6 +181,11 @@ func _on_start_button_pressed() -> void:
 	# Reconstruct the path (adding .txt and the directory)
 	var full_path = "res://frames/" + selected_story + ".txt"
 	start_game(full_path)
+
+
+func _on_debug_button_pressed() -> void:
+	frame_injection = "[DM COMMAND] Skar has started to attack Slang."
+	print(frame_injection)
 
 func _on_export_button_pressed_raw() -> void:
 	# 1. Format the history array into a single readable string
