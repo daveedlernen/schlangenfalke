@@ -18,6 +18,23 @@ var frame_injection: String = ""
 
 # SIMULATOR mode: type German, get the world state back in English.
 const SIMULATOR_ITEM: String = "SIMULATOR"
+const SIMULATOR_RANDOM_ITEM: String = "SIMULATOR: RANDOM SCENE"
+# Preset scenes: each .txt in this folder is a short seed ("a husband and wife
+# in a room") and appears in the dropdown as "SCENE: <file name>". The model
+# fleshes the seed out fresh each time, using random_scene_prompt.txt.
+const SIM_SCENES_DIR: String = "res://sim_scenes/"
+const SIM_SCENE_PREFIX: String = "SCENE: "
+# Godot picks one of these at random and hands it to random_scene_prompt.txt,
+# because a model asked for "a random scene" keeps picking the same few.
+const SIMULATOR_SETTINGS: Array[String] = [
+	"a farmhouse kitchen", "a train platform", "a city park", "a small bakery",
+	"a beach", "a forest path", "a bedroom", "a busy market square",
+	"a school classroom", "a garden", "a mountain hut", "a supermarket",
+	"a riverbank", "a doctor's waiting room", "a rooftop", "a bus stop",
+	"a library", "a campsite", "a living room", "an office",
+	"a zoo", "a café", "a snowy village street", "a barn",
+	"a harbour", "a train compartment", "a playground", "a cellar",
+]
 const SIMULATOR_EMPTY_FRAME: String = "The world is empty. Say something in German."
 var simulator_mode: bool = false
 
@@ -146,6 +163,8 @@ func populate_story_list() -> void:
 		# Clear existing items first
 		story_dropdown.clear()
 		story_dropdown.add_item(SIMULATOR_ITEM)
+		story_dropdown.add_item(SIMULATOR_RANDOM_ITEM)
+		_add_sim_scene_items()
 		
 		while file_name != "":
 			if !dir.current_is_dir() and file_name.ends_with(".txt"):
@@ -194,6 +213,13 @@ func _on_start_button_pressed() -> void:
 	var selected_story = story_dropdown.get_item_text(story_dropdown.selected)
 	if selected_story == SIMULATOR_ITEM:
 		start_simulator()
+		return
+	if selected_story == SIMULATOR_RANDOM_ITEM:
+		start_simulator(true)
+		return
+	if selected_story.begins_with(SIM_SCENE_PREFIX):
+		var scene_file: String = SIM_SCENES_DIR + selected_story.trim_prefix(SIM_SCENE_PREFIX) + ".txt"
+		start_simulator(true, load_text_file(scene_file).strip_edges())
 		return
 	
 	# Reconstruct the path (adding .txt and the directory)
@@ -268,11 +294,27 @@ func _on_export_button_pressed() -> void:
 # SIMULATOR
 # ---------------------------------------------------------------------------
 
-func start_simulator() -> void:
+func start_simulator(random_scene: bool = false, scene_seed: String = "") -> void:
 	simulator_mode = true
 	api.simulator_mode = true
 	system_prompt = load_text_file("res://prompts/simulator_prompt.txt")
 	state.current_frame = SIMULATOR_EMPTY_FRAME
+
+	if random_scene:
+		# One-shot: ask for a scene using the random-scene prompt in place of
+		# the system prompt. The reply comes back through _on_simulator_response
+		# and becomes the starting frame; later turns use the normal prompt.
+		var setting: String = scene_seed if scene_seed != "" else SIMULATOR_SETTINGS.pick_random()
+		var scene_prompt: String = load_text_file("res://prompts/random_scene_prompt.txt").replace("{SETTING}", setting)
+		print("Random scene setting: ", setting)
+		state.messages = [ { "role": "system", "content": system_prompt } ]
+		state.add_user("NEW SCENE")
+		input.clear()
+		input.show()
+		input.editable = false
+		presenter.show_instant("Loading...")
+		api.send_prompt_with(scene_prompt, state.messages)
+		return
 	state.messages = [
 		{ "role": "system", "content": system_prompt },
 		{ "role": "assistant", "content": JSON.stringify({
@@ -314,3 +356,15 @@ func _on_simulator_response(frame: String, raw_content: String) -> void:
 	input.clear()
 	input.grab_focus()
 	presenter.show_frame(frame, "Was noch?")
+
+
+func _add_sim_scene_items() -> void:
+	var dir: DirAccess = DirAccess.open(SIM_SCENES_DIR)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name: String = dir.get_next()
+	while file_name != "":
+		if !dir.current_is_dir() and file_name.ends_with(".txt"):
+			story_dropdown.add_item(SIM_SCENE_PREFIX + file_name.trim_suffix(".txt"))
+		file_name = dir.get_next()

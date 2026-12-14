@@ -13,6 +13,9 @@ const MODEL: String = "google/gemma-4-26b-a4b-it"
 
 # SIMULATOR: when true, send the simulator schema and skip the egg checks.
 var simulator_mode: bool = false
+# The game runs at 0 for consistency. The simulator needs variety: random
+# scenes, invented details, less repetition. Lower this if corrections get sloppy.
+const SIMULATOR_TEMPERATURE: float = 0.9
 
 const GAME_SCHEMA: Dictionary = {
 	"name": "scene_frame",
@@ -82,7 +85,7 @@ func send_prompt(messages: Array) -> void:
 
 	var payload: Dictionary = {
 		"model": MODEL,
-		"temperature": 0,
+		"temperature": SIMULATOR_TEMPERATURE if simulator_mode else 0,
 		"provider": { "require_parameters": true },
 		"response_format": {
 			"type": "json_schema",
