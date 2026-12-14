@@ -16,6 +16,11 @@ var ending_fired: bool = false      # fire-once latch
 var awaiting_ending: bool = false   # tells the response handler this reply is the ending
 var frame_injection: String = ""
 
+# SIMULATOR mode: type German, get the world state back in English.
+const SIMULATOR_ITEM: String = "SIMULATOR"
+const SIMULATOR_EMPTY_FRAME: String = "The world is empty. Say something in German."
+var simulator_mode: bool = false
+
 
 func _ready() -> void:
 	input.text_submitted.connect(_on_line_edit_text_submitted)
@@ -46,7 +51,10 @@ func _on_line_edit_text_submitted(submitted_text: String) -> void:
 		return
 
 	# The user turn is now just the click — the frame context lives in history.
-	state.add_user("CLICK:\n%s" % utterance)
+	if simulator_mode:
+		state.add_user("SAY:\n%s" % utterance)
+	else:
+		state.add_user("CLICK:\n%s" % utterance)
 
 	print("Entered: ", utterance)
 
@@ -68,6 +76,10 @@ func _on_line_edit_text_submitted(submitted_text: String) -> void:
 		api.send_prompt_with(injected_system, state.messages)
 		print(injected_system)
 func _on_response_ready(frame: String, egg_eaten_this_turn: int, moved_through: String, raw_content: String) -> void:
+	if simulator_mode:
+		_on_simulator_response(frame, raw_content)
+		return
+
 	# If this reply IS the ending, handle it and stop.
 	if awaiting_ending:
 		awaiting_ending = false
@@ -118,6 +130,8 @@ func trigger_ending() -> void:
 
 
 func _on_request_failed(message: String) -> void:
+	if simulator_mode:
+		state.messages.pop_back()   # drop the unanswered SAY so history stays clean
 	input.editable = true
 	presenter.show_instant(message)
 
@@ -131,6 +145,7 @@ func populate_story_list() -> void:
 		
 		# Clear existing items first
 		story_dropdown.clear()
+		story_dropdown.add_item(SIMULATOR_ITEM)
 		
 		while file_name != "":
 			if !dir.current_is_dir() and file_name.ends_with(".txt"):
@@ -177,6 +192,9 @@ func change_room(room_id: String) -> void:
 func _on_start_button_pressed() -> void:
 	# Pull the selected item text (e.g., "cave_0")
 	var selected_story = story_dropdown.get_item_text(story_dropdown.selected)
+	if selected_story == SIMULATOR_ITEM:
+		start_simulator()
+		return
 	
 	# Reconstruct the path (adding .txt and the directory)
 	var full_path = "res://frames/" + selected_story + ".txt"
@@ -244,3 +262,55 @@ func _on_export_button_pressed() -> void:
 		print("History exported to: ", path)
 	else:
 		print("Failed to open file for writing: ", path)
+
+
+# ---------------------------------------------------------------------------
+# SIMULATOR
+# ---------------------------------------------------------------------------
+
+func start_simulator() -> void:
+	simulator_mode = true
+	api.simulator_mode = true
+	system_prompt = load_text_file("res://prompts/simulator_prompt.txt")
+	state.current_frame = SIMULATOR_EMPTY_FRAME
+	state.messages = [
+		{ "role": "system", "content": system_prompt },
+		{ "role": "assistant", "content": JSON.stringify({
+			"frame": SIMULATOR_EMPTY_FRAME,
+			"flags": { "german_ok": true, "correction": "" }
+		}) }
+	]
+	presenter.show_instant(SIMULATOR_EMPTY_FRAME)
+	input.editable = true
+	input.clear()
+	input.show()
+	input.grab_focus()
+
+
+func _on_simulator_response(frame: String, raw_content: String) -> void:
+	input.editable = true
+
+	var german_ok: bool = false
+	var correction: String = ""
+	var data: Variant = JSON.parse_string(raw_content)
+	if data is Dictionary:
+		var flags: Variant = (data as Dictionary).get("flags", {})
+		if flags is Dictionary:
+			german_ok = bool((flags as Dictionary).get("german_ok", false))
+			correction = str((flags as Dictionary).get("correction", ""))
+
+	if not german_ok:
+		# Wrong German: the world does not advance. Drop the attempt from
+		# history so it never touches the world state, and leave the text in
+		# the box so it can be fixed and resubmitted.
+		state.messages.pop_back()
+		presenter.show_frame(state.current_frame, "✗ " + correction + "\n\nNochmal!")
+		input.grab_focus()
+		input.caret_column = input.text.length()
+		return
+
+	state.current_frame = frame
+	state.add_assistant(raw_content)
+	input.clear()
+	input.grab_focus()
+	presenter.show_frame(frame, "Was noch?")

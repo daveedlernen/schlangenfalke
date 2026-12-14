@@ -11,6 +11,53 @@ const MODEL: String = "google/gemma-4-26b-a4b-it"
 
 @onready var http: HTTPRequest = $HTTPRequest
 
+# SIMULATOR: when true, send the simulator schema and skip the egg checks.
+var simulator_mode: bool = false
+
+const GAME_SCHEMA: Dictionary = {
+	"name": "scene_frame",
+	"strict": true,
+	"schema": {
+		"type": "object",
+		"properties": {
+			"frame": { "type": "string" },
+			"flags": {
+				"type": "object",
+				"properties": {
+					"egg_eaten_this_turn": { "type": "integer", "enum": [0, 1] },
+					"moved_through": { "type": "string" }
+				},
+				"required": ["egg_eaten_this_turn"],
+				"additionalProperties": false
+			}
+		},
+		"required": ["frame", "flags"],
+		"additionalProperties": false
+	}
+}
+
+const SIMULATOR_SCHEMA: Dictionary = {
+	"name": "sim_frame",
+	"strict": true,
+	"schema": {
+		"type": "object",
+		"properties": {
+			"frame": { "type": "string" },
+			"flags": {
+				"type": "object",
+				"properties": {
+					"german_ok": { "type": "boolean" },
+					"correction": { "type": "string" }
+				},
+				"required": ["german_ok", "correction"],
+				"additionalProperties": false
+			}
+		},
+		"required": ["frame", "flags"],
+		"additionalProperties": false
+	}
+}
+
 func _ready() -> void:
 	http.request_completed.connect(_on_request_completed)
 
@@ -39,27 +86,7 @@ func send_prompt(messages: Array) -> void:
 		"provider": { "require_parameters": true },
 		"response_format": {
 			"type": "json_schema",
-			"json_schema": {
-				"name": "scene_frame",
-				"strict": true,
-				"schema": {
-					"type": "object",
-					"properties": {
-						"frame": { "type": "string" },
-						"flags": {
-							"type": "object",
-							"properties": {
-								"egg_eaten_this_turn": { "type": "integer", "enum": [0, 1] },
-								"moved_through": { "type": "string" }
-							},
-							"required": ["egg_eaten_this_turn"],
-							"additionalProperties": false
-						}
-					},
-					"required": ["frame", "flags"],
-					"additionalProperties": false
-				}
-			}
+			"json_schema": SIMULATOR_SCHEMA if simulator_mode else GAME_SCHEMA
 		},
 		"messages": messages
 	}
@@ -156,6 +183,12 @@ func _on_request_completed(
 		return
 
 	var flags: Dictionary = flags_value as Dictionary
+
+	# SIMULATOR: no egg/exit flags. main.gd reads german_ok/correction from raw_content.
+	if simulator_mode:
+		response_ready.emit(frame_value as String, 0, "", content_json_text)
+		return
+
 	var egg_eaten_value: Variant = flags.get("egg_eaten_this_turn", null)
 
 	if typeof(egg_eaten_value) != TYPE_INT and typeof(egg_eaten_value) != TYPE_FLOAT:
