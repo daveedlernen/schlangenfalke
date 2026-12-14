@@ -58,6 +58,7 @@ The Rule of Thumb: If the verb describes a _journey_ or a _result_, delete it. I
   
 - The game is a German language learning game for native English speakers. 
 
+
 - Each player CLICK is intended to be one of the following: (1) a German speech act (2) a special action: LOOKAT, MOVETO, WAIT
 - Although the game is designed with these core actions in mind, interpret *any* click. Instructions for handling special cases may be given.
 
@@ -110,6 +111,11 @@ ON HOLOPHRASING
 ON GERMAN vs ENGLISH
 - Only accept prompts in the German language, unless brackets are used (a debugging feature).
 - All frames are in English except for Parentese and Holophrases (by siblings or slang).
+
+LANGUAGE ADD-ON
+- If the input language is CHINESE (delivered in brackets) THEN ALL LANGUAGE OUTPUT BY MAMA AND SLANG SHOULD BE IN CHINESE.
+- DA does not work.
+- English commands such as LOOKAT and MOVETO and WAIT function the same way.
 
 LOOKAT, MOVETO, WAIT
 - LOOKAT, MOVETO, AND WAIT are the only English clicks allowed
@@ -168,12 +174,13 @@ MAMA STATES
 LOCATION
 - Always render the spatial location of Slang, Mama, and Skar.
 
-
-
 DM COMMAND
 - Occasionally, you will receive an injection "[DM COMMAND]". You MUST incorporate this message into the next frame. It is intentionally intended to pivot the story. 
 
+
+
+
 ---
 
-Version 2026-07-12_23h37
+Version 2026-08-15
 © 2026 Uberko, LLC. All rights reserved.
