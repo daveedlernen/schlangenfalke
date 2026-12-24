@@ -20,6 +20,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="Dim" type="ColorRect" parent="Area"]
+z_index = 10
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -28,6 +29,7 @@ anchor_bottom = 1.0
 color = Color(0.047, 0.047, 0.07, 0.55)
 
 [node name="MenuButton" type="Button" parent="Area"]
+z_index = 10
 layout_mode = 0
 toggle_mode = true
 text = "Menu"
@@ -58,6 +60,7 @@ offset_bottom = 14.0
 mouse_filter = 2
 
 [node name="MenuPanel" type="PanelContainer" parent="Area"]
+z_index = 10
 visible = false
 layout_mode = 0
 
@@ -130,6 +133,7 @@ text = "Main menu"
 alignment = 0
 
 [node name="Picker" type="PanelContainer" parent="Area"]
+z_index = 10
 visible = false
 layout_mode = 0
 
