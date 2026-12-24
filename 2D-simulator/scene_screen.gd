@@ -60,7 +60,7 @@ func _send() -> void:
 		return
 
 	var had_mistake: bool = not check["correction"].is_empty()
-	var result: Dictionary = { "happened": PackedStringArray(), "refused": "" }
+	var result: Dictionary = { "happened": [], "revealed": [], "refused": "" }
 	if had_mistake:
 		waiting.hide()
 		_add_line(turn, mark_changes(sentence, check["correction"]), RED)

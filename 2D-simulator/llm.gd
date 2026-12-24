@@ -81,6 +81,10 @@ func write_text(sentence: String, had_mistake: bool, result: Dictionary, scene: 
 		"(nothing was refused)" if result["refused"].is_empty() else result["refused"],
 		"\n".join(scene.describe()),
 	]
+	if not result["revealed"].is_empty():
+		user += "\n\nThis was hidden until now, so be sure to say it:\n%s" % "\n".join(result["revealed"])
+	if not scene.out_of_sight.is_empty():
+		user += "\n\nWhat nobody knows, you don't know either. Don't answer yes or no about it, and don't say that anything happened to it."
 	var schema: Dictionary = _object({ "text": { "type": "string" } })
 	var reply: Dictionary = await _chat(_prompt("text", {}), user, "text", schema)
 	if not reply["error"].is_empty():

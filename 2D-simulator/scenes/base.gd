@@ -16,6 +16,10 @@ extends Node2D
 # What's true right now, like { "cat": { "location": "floor", "state": "awake" } }
 var now: Dictionary = {}
 
+# What you last saw of each thing. It's the same as "now", except for what's hidden.
+var seen: Dictionary = {}
+var out_of_sight: Array = []   # what's hidden right now, like [["cat", "state"]]
+
 # Filled in by each scene.
 var start: Dictionary = {}    # what "now" is when the scene opens
 # What else can be true about each thing besides where it is, like
@@ -25,7 +29,9 @@ var states: Dictionary = {}
 # so nobody can just declare them.
 var only_rules: Array = []
 var unsaid: Array = []        # states not worth mentioning, like "dry"
-var words: Dictionary = {}    # how to say each place and state, for the LLM
+# How to say each place and state, for the LLM. A change that needs its own words
+# can have them too, like "dead to awake".
+var words: Dictionary = {}
 # Each rule is a change with its conditions and its outcome:
 #   node, to    the change, like "cat" and ["floor", "windowsill"]
 #   only_if     (optional) conditions. Each one returns "" when it's met, and
@@ -36,6 +42,7 @@ var rules: Array[Dictionary] = []
 
 func _ready() -> void:
 	now = start.duplicate(true)
+	seen = start.duplicate(true)
 	_draw_now()
 
 
@@ -56,9 +63,11 @@ func choices() -> Dictionary:
 
 
 # Goes through the changes in order and stops at the first one that isn't
-# allowed. Returns what happened, and why it stopped if it did.
+# allowed. Returns what happened, what you can see again, and why it stopped if it
+# did.
 func apply(changes: Array) -> Dictionary:
-	var happened: PackedStringArray = []
+	var happened: Array[String] = []
+	var revealed: Array[String] = []
 	var refused: String = ""
 	for change: Dictionary in changes:
 		var node: String = str(change.get("node", ""))
@@ -70,26 +79,65 @@ func apply(changes: Array) -> Dictionary:
 			happened.append("The %s was already %s." % [node, words[to]])
 			continue
 
-		happened.append(_change(node, to))
+		now[node][_kind(node, to)] = to
 		var rule: Dictionary = _find_rule(node, to)
 		if rule.has("then"):
 			for also: Array in rule["then"].call():
-				happened.append(_change(also[0], also[1]))
+				now[also[0]][_kind(also[0], also[1])] = also[1]
+		_look(node, happened, revealed)
 
 	_draw_now()
-	return { "happened": happened, "refused": refused }
+	return { "happened": happened, "revealed": revealed, "refused": refused }
 
 
-# What's true right now in plain sentences, for the LLM.
+# What's true right now in plain sentences, for the LLM. Where something is
+# hidden, it only gets what's in the way.
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for node: String in now:
 		var parts: PackedStringArray = []
+		var hidden: PackedStringArray = []
 		for kind: String in now[node]:
-			if not now[node][kind] in unsaid:
+			if not hidden_by(node, kind).is_empty():
+				hidden.append(hidden_by(node, kind))
+			elif not now[node][kind] in unsaid:
 				parts.append(words[now[node][kind]])
 		lines.append("The %s is %s." % [node, " and ".join(parts)])
+		lines.append_array(hidden)
 	return lines
+
+
+# A scene replaces this if something in it can be hidden, like a cat behind a
+# closed door. Returns "" when you can see it, and otherwise what's in the way.
+func hidden_by(_node: String, _kind: String) -> String:
+	return ""
+
+
+# Compares the scene with what you last saw, starting with the thing that was
+# changed, and adds what's new to "happened". What's hidden is left out. Once you
+# can see it again, "revealed" gets how it is, even if that's still the same.
+func _look(changed: String, happened: Array[String], revealed: Array[String]) -> void:
+	var nodes: Array = now.keys()
+	nodes.erase(changed)
+	nodes.push_front(changed)
+	for node: String in nodes:
+		for kind: String in now[node]:
+			var was_hidden: bool = [node, kind] in out_of_sight
+			if not hidden_by(node, kind).is_empty():
+				if not was_hidden:
+					out_of_sight.append([node, kind])
+				continue
+			var before: String = seen[node][kind]
+			var after: String = now[node][kind]
+			var after_words: String = words.get("%s to %s" % [before, after], words[after])
+			if before != after:
+				happened.append("The %s was %s. Now it's %s." % [node, words[before], after_words])
+			elif was_hidden:
+				happened.append("The %s is still %s." % [node, after_words])
+			if was_hidden:
+				revealed.append("The %s is %s%s." % [node, "still " if before == after else "", after_words])
+				out_of_sight.erase([node, kind])
+			seen[node][kind] = after
 
 
 # Returns "" when the change is allowed, or when it's already true.
@@ -97,6 +145,9 @@ func _why_not(node: String, to: String) -> String:
 	var rule: Dictionary = _find_rule(node, to)
 	if rule.is_empty() or not (to in choices().get(node, [])):
 		return "That isn't possible in this scene."
+	var hidden: String = hidden_by(node, _kind(node, to))
+	if not hidden.is_empty():
+		return hidden + " Nobody can tell whether that happened."
 	if now[node][_kind(node, to)] == to:
 		return ""
 	for condition: Callable in rule.get("only_if", []):
@@ -111,13 +162,6 @@ func _find_rule(node: String, to: String) -> Dictionary:
 		if rule["node"] == node and to in rule["to"]:
 			return rule
 	return {}
-
-
-func _change(node: String, to: String) -> String:
-	var kind: String = _kind(node, to)
-	var before: String = now[node][kind]
-	now[node][kind] = to
-	return "The %s was %s. Now it's %s." % [node, words[before], words[to]]
 
 
 func _kind(node: String, to: String) -> String:

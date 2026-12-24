@@ -14,6 +14,9 @@ extends BaseScene
 @export var water: Texture2D
 @export var water_on_cat: Texture2D
 
+# How often the fridge was closed with the cat inside.
+var times_shut: int = 0
+
 
 func _init() -> void:
 	start = {
@@ -37,6 +40,8 @@ func _init() -> void:
 		"awake": "awake",
 		"asleep": "asleep",
 		"dead": "dead",
+		"dead to awake": "alive again",
+		"awake to awake": "alive",
 		"dry": "dry",
 		"wet": "wet",
 		"open": "open",
@@ -47,7 +52,7 @@ func _init() -> void:
 	rules = [
 		{
 			"node": "cat", "to": ["floor", "counter", "sink"],
-			"only_if": [_cat_is_awake],
+			"only_if": [_cat_is_not_shut_in, _cat_is_awake],
 			"then": _cat_gets_wet_or_dry,
 		},
 		{
@@ -70,11 +75,11 @@ func _init() -> void:
 		{ "node": "fridge", "to": ["open"] },
 		{
 			"node": "fridge", "to": ["closed"],
-			"then": _cat_dies_in_fridge,
+			"then": _cat_is_shut_in,
 		},
 		{
 			"node": "apple", "to": ["floor"],
-			"only_if": [_cat_is_awake, _cat_is_in_fridge],
+			"only_if": [_cat_is_not_shut_in, _cat_is_awake, _cat_is_in_fridge],
 		},
 		{
 			"node": "apple", "to": ["fridge"],
@@ -105,7 +110,23 @@ func picture_of(node: String) -> Texture2D:
 	return super(node)
 
 
+# With the door closed on the cat, nobody finds out how it is until it opens.
+func hidden_by(node: String, kind: String) -> String:
+	if node == "cat" and kind == "state" and _is_shut_in():
+		return "The fridge is closed, so nobody knows how the cat is."
+	return ""
+
+
+func _is_shut_in() -> bool:
+	return now["cat"]["location"] == "fridge" and now["fridge"]["state"] == "closed"
+
+
 # Conditions
+
+# This one goes before _cat_is_awake, which would give away how the cat is.
+func _cat_is_not_shut_in() -> String:
+	return "The fridge is closed, and the cat is inside." if _is_shut_in() else ""
+
 
 func _cat_is_alive() -> String:
 	return "The cat is dead." if now["cat"]["state"] == "dead" else ""
@@ -147,7 +168,14 @@ func _cat_gets_wet_or_dry() -> Array:
 	return []
 
 
-func _cat_dies_in_fridge() -> Array:
-	if now["cat"]["location"] == "fridge" and now["cat"]["state"] != "dead":
+# Schrödinger's cat. The first time the door closes on the cat, it dies. The
+# second time it comes back to life. After that it's a coin toss.
+func _cat_is_shut_in() -> Array:
+	if not _is_shut_in():
+		return []
+	times_shut += 1
+	var lives: bool = times_shut == 2 or (times_shut > 2 and randi() % 2 == 0)
+	if not lives:
 		return [["cat", "dead"]]
-	return []
+	# If it was only asleep, it stays asleep.
+	return [["cat", "awake"]] if now["cat"]["state"] == "dead" else []

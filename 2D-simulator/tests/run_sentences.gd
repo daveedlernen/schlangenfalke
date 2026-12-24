@@ -51,10 +51,11 @@ func _run() -> void:
 				mistake = not check["correction"].is_empty()
 				changes = check["set_node"]
 
-		var result: Dictionary = { "happened": PackedStringArray(), "refused": "" }
+		var result: Dictionary = { "happened": [], "revealed": [], "refused": "" }
 		if not mistake:
 			result = scene.apply(changes)
-		if _scene_now(scene) != parts[5]:
+		var either: Array = [parts[5].replace("awake/dead", "awake"), parts[5].replace("awake/dead", "dead")]
+		if not _scene_now(scene) in either:
 			problems.append("the scene is: %s" % _scene_now(scene))
 		if not key.is_empty() and problems.is_empty():
 			var written: Dictionary = await llm.write_text(parts[2], mistake, result, scene)
