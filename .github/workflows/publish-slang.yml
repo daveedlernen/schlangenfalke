@@ -1,5 +1,5 @@
 # Exports the game for the web on every push and publishes it to a folder of the
-# gh-pages branch, which GitHub Pages serves. dev publishes to slang/, and every
+# gh-pages branch, which GitHub Pages serves. master publishes to slang/, and every
 # other branch to a folder with its own name. Deleting a branch removes the
 # folder with its name.
 name: Publish slang
@@ -51,7 +51,7 @@ jobs:
       - name: Publish to gh-pages
         run: |
           case "$GITHUB_REF_NAME" in
-            dev) folder="slang" ;;
+            master) folder="slang" ;;
             *) folder="$GITHUB_REF_NAME" ;;
           esac
           pages="$RUNNER_TEMP/pages"
