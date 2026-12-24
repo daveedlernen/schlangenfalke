@@ -1,20 +1,27 @@
-# Exports the game for the web and publishes it to the slang/ folder of the
-# gh-pages branch, which GitHub Pages serves.
+# Exports the game for the web on every push and publishes it to a folder of the
+# gh-pages branch, which GitHub Pages serves. dev publishes to slang/, and every
+# other branch to a folder with its own name. Deleting a branch removes the
+# folder with its name.
 name: Publish slang
 
 on:
   push:
-    branches: [remote-testing]
+    branches: ["**"]
+  # GitHub only runs this one from the copy of this file on master.
+  delete:
 
 permissions:
   contents: write
 
-concurrency: publish-gh-pages
-
 jobs:
   publish:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A newer push to the same branch replaces a build that's still going.
+    concurrency:
+      group: publish-slang-${{ github.ref }}
+      cancel-in-progress: true
     env:
       GODOT_VERSION: "4.7"
     steps:
@@ -43,24 +50,62 @@ jobs:
 
       - name: Publish to gh-pages
         run: |
+          case "$GITHUB_REF_NAME" in
+            dev) folder="slang" ;;
+            *) folder="$GITHUB_REF_NAME" ;;
+          esac
           pages="$RUNNER_TEMP/pages"
-          if git ls-remote --exit-code --heads origin gh-pages; then
-            git fetch --depth 1 origin gh-pages
-            git worktree add --detach "$pages" FETCH_HEAD
-          else
-            git worktree add --orphan -b gh-pages "$pages"
-          fi
-          # Only slang/ is replaced, so anything else on gh-pages stays up.
-          rm -rf "$pages/slang"
-          cp -r "$RUNNER_TEMP/export" "$pages/slang"
-          touch "$pages/.nojekyll"
-          cd "$pages"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Nothing changed."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Publish slang from ${GITHUB_SHA::7}"
-          git push origin HEAD:gh-pages
+          # The push is refused if another branch published in the meantime. Then
+          # this starts over from the latest gh-pages.
+          for attempt in 1 2 3 4 5; do
+            rm -rf "$pages"
+            git worktree prune
+            git fetch --depth 1 origin gh-pages
+            git worktree add --detach "$pages" FETCH_HEAD
+            # Only this branch's folder is replaced, so the other pages stay up.
+            rm -rf "$pages/$folder"
+            mkdir -p "$pages/$folder"
+            cp -r "$RUNNER_TEMP/export/." "$pages/$folder/"
+            git -C "$pages" add -A
+            if git -C "$pages" diff --cached --quiet; then
+              echo "Nothing changed."
+              exit 0
+            fi
+            git -C "$pages" commit -m "Publish $folder/ from $GITHUB_REF_NAME ${GITHUB_SHA::7}"
+            if git -C "$pages" push origin HEAD:gh-pages; then
+              exit 0
+            fi
+          done
+          exit 1
+
+  remove:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BRANCH: ${{ github.event.ref }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+
+      - name: Remove the branch's folder
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin gh-pages
+            git reset --hard FETCH_HEAD
+            if [ ! -d "$BRANCH" ]; then
+              echo "There's no $BRANCH/ folder."
+              exit 0
+            fi
+            git rm -rq -- "$BRANCH"
+            git commit -m "Remove $BRANCH/, its branch was deleted"
+            if git push origin HEAD:gh-pages; then
+              exit 0
+            fi
+          done
+          exit 1
