@@ -53,6 +53,7 @@ func _ready() -> void:
 	export_button.visible = not Platform.in_browser
 	if Platform.in_browser:
 		_set_up_web_paste()
+		_set_up_web_fonts()
 	
 	reference_panel.popup()
 	
@@ -352,7 +353,7 @@ func _on_simulator_response(frame: String, raw_content: String) -> void:
 		# history so it never touches the world state, and leave the text in
 		# the box so it can be fixed and resubmitted.
 		state.messages.pop_back()
-		presenter.show_frame(state.current_frame, "✗ " + correction + "\n\nNochmal!")
+		presenter.show_frame(state.current_frame, "❌ " + correction + "\n\nNochmal!")
 		input.grab_focus()
 		input.caret_column = input.text.length()
 		return
@@ -411,3 +412,9 @@ func _on_web_paste(args: Array) -> void:
 		box.delete_text(from, box.get_selection_to_column())
 		box.caret_column = from
 	box.insert_text_at_caret(str(event.clipboardData.getData("text")).strip_escapes())
+
+
+# On your own machine Godot borrows emoji from the system's fonts. In a browser
+# it can't, so they come from the font in fonts/.
+func _set_up_web_fonts() -> void:
+	ThemeDB.fallback_font.fallbacks = [load("res://fonts/NotoColorEmoji.ttf")]
