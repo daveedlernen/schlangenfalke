@@ -3,7 +3,7 @@ extends Node
 
 const REVEAL_SPEED: float = 0.005
 
-@onready var output: RichTextLabel = $"../RichTextLabel"
+@onready var output: RichTextLabel = $"../Column/StoryScroll/RichTextLabel"
 
 var full_text: String = ""
 var reveal_index: int = 0

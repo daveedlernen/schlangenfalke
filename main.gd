@@ -1,14 +1,14 @@
 extends Control
 
-@onready var input: LineEdit = $LineEdit
+@onready var input: LineEdit = $Column/LineEdit
 @onready var api: ApiClient = $ApiClient
 @onready var presenter: Presenter = $Presenter
-@onready var story_dropdown: OptionButton = $FilePicker
-@onready var start_button: Button = $StartButton
-@onready var export_button: Button = $ExportButton
+@onready var story_dropdown: OptionButton = $Column/TopRow/FilePicker
+@onready var start_button: Button = $Column/TopRow/StartButton
+@onready var export_button: Button = $Column/TopRow/ExportButton
 @onready var reference_panel: PopupPanel = $ReferencePanel
-@onready var debug_button: Button = $DebugButton
-@onready var key_box: LineEdit = $KeyBox
+@onready var debug_button: Button = $Column/TopRow/DebugButton
+@onready var key_box: LineEdit = $Column/KeyBox
 
 var state := GameState.new()
 var system_prompt: String = ""

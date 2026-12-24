@@ -10,7 +10,7 @@ const MODEL: String = "google/gemma-4-26b-a4b-it"
 
 
 @onready var http: HTTPRequest = $HTTPRequest
-@onready var key_box: LineEdit = $"../KeyBox"
+@onready var key_box: LineEdit = $"../Column/KeyBox"
 
 # SIMULATOR: when true, send the simulator schema and skip the egg checks.
 var simulator_mode: bool = false

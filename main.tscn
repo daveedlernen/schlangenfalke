@@ -4,6 +4,9 @@
 [ext_resource type="Script" uid="uid://c6wjupvqijg6q" path="res://scripts/ApiClient.gd" id="2_h2yge"]
 [ext_resource type="Script" uid="uid://lb1h0oa1tins" path="res://Presenter.gd" id="3_1bvp3"]
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_story"]
+content_margin_top = 22.0
+
 [node name="Main" type="Control" unique_id=1459347749]
 layout_mode = 3
 anchors_preset = 15
@@ -12,28 +15,70 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_ig7tw")
-metadata/_edit_horizontal_guides_ = [350.0]
 
-[node name="LineEdit" type="LineEdit" parent="." unique_id=1677938888]
+[node name="Column" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.120000005
-anchor_top = 0.147
-anchor_right = 0.120000005
-anchor_bottom = 0.147
-offset_left = 100.759995
-offset_top = -73.256
-offset_right = 758.76
-offset_bottom = -16.255997
-theme_override_font_sizes/font_size = 39
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -536.0
+offset_top = 116.0
+offset_right = 536.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 18
 
-[node name="RichTextLabel" type="RichTextLabel" parent="." unique_id=268512351]
-layout_mode = 0
-offset_left = 166.0
-offset_top = 388.0
-offset_right = 1015.0
-offset_bottom = 1571.0
+[node name="TopRow" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="FilePicker" type="OptionButton" parent="Column/TopRow" unique_id=1992111912]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+
+[node name="StartButton" type="Button" parent="Column/TopRow" unique_id=337377446]
+custom_minimum_size = Vector2(150, 88)
+layout_mode = 2
+text = "Load"
+
+[node name="ExportButton" type="Button" parent="Column/TopRow" unique_id=965911922]
+custom_minimum_size = Vector2(180, 88)
+layout_mode = 2
+text = "Export"
+
+[node name="DebugButton" type="Button" parent="Column/TopRow" unique_id=1345015155]
+custom_minimum_size = Vector2(180, 88)
+layout_mode = 2
+text = "Debug"
+
+[node name="KeyBox" type="LineEdit" parent="Column"]
+visible = false
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+placeholder_text = "OpenRouter key"
+context_menu_enabled = false
+secret = true
+
+[node name="LineEdit" type="LineEdit" parent="Column" unique_id=1677938888]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+
+[node name="StoryScroll" type="ScrollContainer" parent="Column"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="RichTextLabel" type="RichTextLabel" parent="Column/StoryScroll" unique_id=268512351]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/normal_font_size = 40
+theme_override_styles/normal = SubResource("StyleBoxEmpty_story")
+fit_content = true
 
 [node name="ApiClient" type="Node" parent="." unique_id=665478027]
 script = ExtResource("2_h2yge")
@@ -42,41 +87,6 @@ script = ExtResource("2_h2yge")
 
 [node name="Presenter" type="Node" parent="." unique_id=1527049287]
 script = ExtResource("3_1bvp3")
-
-[node name="FilePicker" type="OptionButton" parent="." unique_id=1992111912]
-layout_mode = 0
-offset_left = 195.0
-offset_top = 45.0
-offset_right = 822.0
-offset_bottom = 112.0
-
-[node name="StartButton" type="Button" parent="." unique_id=337377446]
-layout_mode = 0
-offset_left = 845.0
-offset_top = 45.0
-offset_right = 954.09265
-offset_bottom = 104.0
-text = "Load"
-
-[node name="KeyBox" type="LineEdit" parent="."]
-visible = false
-layout_mode = 0
-offset_left = 195.0
-offset_top = 128.0
-offset_right = 822.0
-offset_bottom = 192.0
-theme_override_font_sizes/font_size = 32
-placeholder_text = "OpenRouter key"
-context_menu_enabled = false
-secret = true
-
-[node name="ExportButton" type="Button" parent="." unique_id=965911922]
-layout_mode = 0
-offset_left = 1045.0
-offset_top = 47.0
-offset_right = 1124.0039
-offset_bottom = 158.27277
-text = "Export"
 
 [node name="ReferencePanel" type="PopupPanel" parent="." unique_id=938746810]
 oversampling_override = 1.0
@@ -88,24 +98,16 @@ offset_top = 4.0
 offset_right = 96.0
 offset_bottom = 96.0
 
-[node name="DebugButton" type="Button" parent="." unique_id=1345015155]
-layout_mode = 0
-offset_left = 1044.0
-offset_top = 193.0
-offset_right = 1128.0
-offset_bottom = 316.0
-text = "Debug"
-
 [node name="BranchLabel" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -180.0
-offset_top = 4.0
+offset_left = -220.0
+offset_top = 26.0
 offset_right = -20.0
-offset_bottom = 43.0
+offset_bottom = 70.0
 grow_horizontal = 0
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 32
 text = "dev branch"
 horizontal_alignment = 2
