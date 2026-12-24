@@ -10,6 +10,7 @@ const MODEL: String = "google/gemma-4-26b-a4b-it"
 
 
 @onready var http: HTTPRequest = $HTTPRequest
+@onready var key_box: LineEdit = $"../KeyBox"
 
 # SIMULATOR: when true, send the simulator schema and skip the egg checks.
 var simulator_mode: bool = false
@@ -63,8 +64,14 @@ const SIMULATOR_SCHEMA: Dictionary = {
 
 func _ready() -> void:
 	http.request_completed.connect(_on_request_completed)
+	if Platform.in_browser:
+		# The browser unzips replies itself, and Godot fails when it tries again.
+		http.accept_gzip = false
 
 func get_api_key() -> String:
+	if Platform.in_browser:
+		return key_box.text.strip_edges()
+
 	var config: ConfigFile = ConfigFile.new()
 	var err: Error = config.load("res://keys/opkey.cfg")
 	if err != OK:

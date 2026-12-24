@@ -58,6 +58,18 @@ offset_right = 954.09265
 offset_bottom = 104.0
 text = "Load"
 
+[node name="KeyBox" type="LineEdit" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 195.0
+offset_top = 128.0
+offset_right = 822.0
+offset_bottom = 192.0
+theme_override_font_sizes/font_size = 32
+placeholder_text = "OpenRouter key"
+context_menu_enabled = false
+secret = true
+
 [node name="ExportButton" type="Button" parent="." unique_id=965911922]
 layout_mode = 0
 offset_left = 1045.0

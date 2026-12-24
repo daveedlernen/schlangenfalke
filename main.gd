@@ -8,6 +8,7 @@ extends Control
 @onready var export_button: Button = $ExportButton
 @onready var reference_panel: PopupPanel = $ReferencePanel
 @onready var debug_button: Button = $DebugButton
+@onready var key_box: LineEdit = $KeyBox
 
 var state := GameState.new()
 var system_prompt: String = ""
@@ -47,6 +48,11 @@ func _ready() -> void:
 	start_button.pressed.connect(_on_start_button_pressed)
 	export_button.pressed.connect(_on_export_button_pressed)
 	debug_button.pressed.connect(_on_debug_button_pressed)
+
+	key_box.visible = Platform.in_browser
+	export_button.visible = not Platform.in_browser
+	if Platform.in_browser:
+		_set_up_web_paste()
 	
 	reference_panel.popup()
 	
@@ -368,3 +374,40 @@ func _add_sim_scene_items() -> void:
 		if !dir.current_is_dir() and file_name.ends_with(".txt"):
 			story_dropdown.add_item(SIM_SCENE_PREFIX + file_name.trim_suffix(".txt"))
 		file_name = dir.get_next()
+
+
+# ---------------------------------------------------------------------------
+# BROWSER
+# ---------------------------------------------------------------------------
+
+# Has to stay in a variable, or the browser loses the callback.
+var _paste_callback: JavaScriptObject
+
+# Godot's web build catches Ctrl+V before the browser can act on it, and LineEdit
+# then pastes an old, usually empty, clipboard. This hides Ctrl+V (Cmd+V) from
+# Godot, so the browser sends its normal paste event, and puts that text in the box.
+func _set_up_web_paste() -> void:
+	JavaScriptBridge.eval("""
+		window.addEventListener("keydown", (event) => {
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
+				event.stopImmediatePropagation();
+			}
+		}, true);
+	""", true)
+	_paste_callback = JavaScriptBridge.create_callback(_on_web_paste)
+	JavaScriptBridge.get_interface("window").addEventListener("paste", _paste_callback)
+
+
+func _on_web_paste(args: Array) -> void:
+	var event: JavaScriptObject = args[0]
+	event.preventDefault()
+
+	var box: LineEdit = get_viewport().gui_get_focus_owner() as LineEdit
+	if box == null or not box.editable:
+		return
+
+	if box.has_selection():
+		var from: int = box.get_selection_from_column()
+		box.delete_text(from, box.get_selection_to_column())
+		box.caret_column = from
+	box.insert_text_at_caret(str(event.clipboardData.getData("text")).strip_escapes())

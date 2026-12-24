@@ -1,0 +1,66 @@
+# Exports the game for the web and publishes it to the slang/ folder of the
+# gh-pages branch, which GitHub Pages serves.
+name: Publish slang
+
+on:
+  push:
+    branches: [remote-testing]
+
+permissions:
+  contents: write
+
+concurrency: publish-gh-pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: "4.7"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Godot and its web export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable"
+          templates="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p "$RUNNER_TEMP/godot" "$templates"
+          cd "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 3 -o godot.zip "$base/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o templates.tpz "$base/Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          unzip -q godot.zip
+          mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" godot
+          unzip -qj templates.tpz "templates/web_nothreads_*" -d "$templates"
+          rm godot.zip templates.tpz
+
+      - name: Export the game
+        run: |
+          mkdir -p "$RUNNER_TEMP/export"
+          "$RUNNER_TEMP/godot/godot" --headless --path . --export-release Web "$RUNNER_TEMP/export/index.html"
+          test -s "$RUNNER_TEMP/export/index.html"
+          test -s "$RUNNER_TEMP/export/index.pck"
+          test -s "$RUNNER_TEMP/export/index.wasm"
+
+      - name: Publish to gh-pages
+        run: |
+          pages="$RUNNER_TEMP/pages"
+          if git ls-remote --exit-code --heads origin gh-pages; then
+            git fetch --depth 1 origin gh-pages
+            git worktree add --detach "$pages" FETCH_HEAD
+          else
+            git worktree add --orphan -b gh-pages "$pages"
+          fi
+          # Only slang/ is replaced, so anything else on gh-pages stays up.
+          rm -rf "$pages/slang"
+          cp -r "$RUNNER_TEMP/export" "$pages/slang"
+          touch "$pages/.nojekyll"
+          cd "$pages"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish slang from ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages
