@@ -95,3 +95,17 @@ offset_top = 193.0
 offset_right = 1128.0
 offset_bottom = 316.0
 text = "Debug"
+
+[node name="BranchLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -180.0
+offset_top = 4.0
+offset_right = -20.0
+offset_bottom = 43.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 28
+text = "dev branch"
+horizontal_alignment = 2
