@@ -54,6 +54,7 @@ func _ready() -> void:
 	if Platform.in_browser:
 		_set_up_web_paste()
 		_set_up_web_fonts()
+		_set_up_key_saving()
 	
 	reference_panel.popup()
 	
@@ -412,9 +413,29 @@ func _on_web_paste(args: Array) -> void:
 		box.delete_text(from, box.get_selection_to_column())
 		box.caret_column = from
 	box.insert_text_at_caret(str(event.clipboardData.getData("text")).strip_escapes())
+	box.text_changed.emit(box.text)   # inserting from code doesn't send this
 
 
 # On your own machine Godot borrows emoji from the system's fonts. In a browser
 # it can't, so they come from the font in fonts/.
 func _set_up_web_fonts() -> void:
 	ThemeDB.fallback_font.fallbacks = [load("res://fonts/NotoColorEmoji.ttf")]
+
+
+# The key is kept in the browser's session storage, which lasts through a refresh
+# and is erased when the tab is closed.
+const SAVED_KEY_NAME: String = "openrouter_key"
+
+func _set_up_key_saving() -> void:
+	var saved_key: Variant = JavaScriptBridge.get_interface("sessionStorage").getItem(SAVED_KEY_NAME)
+	if saved_key != null:
+		key_box.text = str(saved_key)
+	key_box.text_changed.connect(_save_key)
+
+
+func _save_key(key: String) -> void:
+	var storage: JavaScriptObject = JavaScriptBridge.get_interface("sessionStorage")
+	if key.is_empty():
+		storage.removeItem(SAVED_KEY_NAME)
+	else:
+		storage.setItem(SAVED_KEY_NAME, key)
