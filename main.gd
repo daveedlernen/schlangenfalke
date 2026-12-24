@@ -55,6 +55,7 @@ func _ready() -> void:
 		_set_up_web_paste()
 		_set_up_web_fonts()
 		_set_up_key_saving()
+		key_box.gui_input.connect(_on_key_box_gui_input)
 	
 	reference_panel.popup()
 	
@@ -439,3 +440,18 @@ func _save_key(key: String) -> void:
 		storage.removeItem(SAVED_KEY_NAME)
 	else:
 		storage.setItem(SAVED_KEY_NAME, key)
+
+
+# A phone only offers Paste on the browser's own text boxes, and the key box is
+# drawn by Godot. So tapping it with a finger opens the browser's text dialog.
+# Cancel, or OK with nothing in it, leaves the key as it was.
+func _on_key_box_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventScreenTouch and not event.pressed):
+		return
+
+	var answer: Variant = JavaScriptBridge.get_interface("window").prompt("OpenRouter key")
+	key_box.release_focus()   # otherwise the phone's keyboard opens afterward
+	if answer == null or str(answer).strip_edges().is_empty():
+		return
+	key_box.text = str(answer).strip_edges()
+	key_box.text_changed.emit(key_box.text)
