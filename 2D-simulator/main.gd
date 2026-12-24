@@ -1,0 +1,174 @@
+extends Control
+# Switches between the main menu and a scene. The Menu button is here because
+# it's on every screen.
+
+const MAIN_MENU: PackedScene = preload("res://main_menu.tscn")
+const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
+
+@onready var area: Control = $Area
+@onready var screen: Control = $Area/Screen
+@onready var dim: ColorRect = $Area/Dim
+@onready var menu_button: Button = $Area/MenuButton
+@onready var bars: Control = $Area/MenuButton/Bars
+@onready var menu_panel: PanelContainer = $Area/MenuPanel
+@onready var input_row: Button = $Area/MenuPanel/Rows/Input
+@onready var output_row: Button = $Area/MenuPanel/Rows/Output
+@onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
+@onready var picker: PanelContainer = $Area/Picker
+@onready var languages: VBoxContainer = $Area/Picker/Languages
+
+# The main menu or a scene, whichever is showing.
+var current: Control
+var in_scene: bool = false
+# The row whose list of languages is open, or null.
+var picking_for: Button = null
+
+
+func _ready() -> void:
+	menu_button.toggled.connect(_on_menu_toggled)
+	dim.gui_input.connect(_on_dim_input)
+	input_row.pressed.connect(_toggle_picker.bind(input_row))
+	output_row.pressed.connect(_toggle_picker.bind(output_row))
+	main_menu_row.pressed.connect(show_main_menu)
+	for language: String in Settings.LANGUAGES:
+		var button: Button = Button.new()
+		button.theme_type_variation = &"RowButton"
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.toggle_mode = true
+		button.text = Settings.LANGUAGES[language]["own"]
+		button.pressed.connect(_pick.bind(language))
+		languages.add_child(button)
+
+	for row: Button in [input_row, output_row]:
+		row.get_node("Arrow").draw.connect(_draw_arrow.bind(row.get_node("Arrow")))
+
+	get_window().size_changed.connect(_layout)
+	Web.visible_area_changed.connect(_layout)
+	_show_picked()
+	show_main_menu()
+
+
+func show_main_menu() -> void:
+	in_scene = false
+	var menu: Control = MAIN_MENU.instantiate()
+	menu.scene_picked.connect(show_scene)
+	# The key prompt covers everything, so the Menu waits until it's gone.
+	menu.prompt_changed.connect(func(open: bool) -> void:
+		menu_button.disabled = open
+		menu_button.modulate = Color(0.45, 0.45, 0.45) if open else Color.WHITE)
+	_show(menu)
+
+
+func show_scene(file: String) -> void:
+	in_scene = true
+	var scene_screen: Control = SCENE_SCREEN.instantiate()
+	scene_screen.open(load(file))
+	_show(scene_screen)
+
+
+func _show(new_screen: Control) -> void:
+	menu_button.button_pressed = false
+	if current != null:
+		# Out right away, so a scene cancels its request before the main menu makes one.
+		screen.remove_child(current)
+		current.queue_free()
+	current = new_screen
+	screen.add_child(current)
+	main_menu_row.visible = in_scene
+	_layout()
+
+
+# Wide is the desktop layout, with the text next to the picture. Otherwise it's
+# the phone layout, with the text under the picture.
+func _layout() -> void:
+	var window: Window = get_window()
+	if Web.in_browser:
+		window.content_scale_factor = DisplayServer.screen_get_scale()
+	var visible_area: Rect2 = Web.visible_area(Vector2(window.size) / window.content_scale_factor)
+	area.position = visible_area.position
+	area.size = visible_area.size
+	var wide: bool = area.size.x >= 700 and area.size.x > area.size.y
+
+	menu_button.add_theme_font_size_override("font_size", 18 if wide else 16)
+	menu_button.size = Vector2(120, 46) if wide else Vector2(108, 44)
+	bars.position = Vector2(22 if wide else 18, menu_button.size.y / 2 - 7)
+	var edge: float = 16
+	var top: float = 12
+	if wide:
+		edge = 24 if in_scene else 32
+		top = 19
+	elif in_scene:
+		edge = 12
+		top = 8
+	menu_button.position = Vector2(area.size.x - edge - menu_button.size.x, top)
+
+	for row: Button in menu_panel.get_node("Rows").get_children():
+		row.custom_minimum_size.y = 60 if wide else 54
+	var panel_width: float = 350 if wide else area.size.x - 32
+	menu_panel.size = Vector2(panel_width, 0)
+	menu_panel.position = Vector2(area.size.x - (edge if wide else 16.0) - panel_width, 80 if wide else 64)
+	_place_picker()
+
+	if current != null:
+		current.layout(wide)
+
+
+func _on_menu_toggled(open: bool) -> void:
+	dim.visible = open
+	menu_panel.visible = open
+	for bar: ColorRect in bars.get_children():
+		bar.color = Color("0c0c12") if open else Color("eceef2")
+	_close_picker()
+	_layout()
+
+
+func _on_dim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		menu_button.button_pressed = false
+
+
+# The box stays where it is, and the list of languages drops down from it.
+func _toggle_picker(row: Button) -> void:
+	if picking_for == row:
+		_close_picker()
+		return
+	picking_for = row
+	var picked: String = Settings.input_language if row == input_row else Settings.output_language
+	for i: int in languages.get_child_count():
+		(languages.get_child(i) as Button).set_pressed_no_signal(Settings.LANGUAGES.keys()[i] == picked)
+	picker.show()
+	_place_picker()
+
+
+func _place_picker() -> void:
+	if picking_for == null:
+		return
+	picker.size = Vector2(menu_panel.size.x, 0)
+	var below: float = picking_for.global_position.y - area.global_position.y + picking_for.size.y
+	picker.position = Vector2(menu_panel.position.x, minf(below, area.size.y - picker.size.y - 8))
+
+
+func _close_picker() -> void:
+	picking_for = null
+	picker.hide()
+
+
+func _pick(language: String) -> void:
+	if picking_for == input_row:
+		Settings.input_language = language
+	else:
+		Settings.output_language = language
+	Settings.save()
+	_show_picked()
+	_close_picker()
+
+
+func _show_picked() -> void:
+	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
+	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
+
+
+# A small triangle made of blocks, like the rest of the pixel art.
+func _draw_arrow(arrow: Control) -> void:
+	for row: int in 4:
+		arrow.draw_rect(Rect2(row * 2, row * 2, 14 - row * 4, 2), Color("0c0c12"))

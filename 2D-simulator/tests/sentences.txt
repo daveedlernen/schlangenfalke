@@ -1,0 +1,60 @@
+# Every line starts with a fresh scene 1:
+#   language | changes made beforehand | sentence | mistake? | what it changes | what the scene is afterwards
+# "-" means none. A sentence with a mistake never changes the scene.
+
+# Going places
+de | - | Die Katze geht zum Fenster. | no | cat windowsill | cat windowsill awake, apple on_table
+de | - | Die Katze geht auf den Tisch. | no | cat on_table | cat on_table awake, apple on_table
+de | - | die katze geht auf den Tisch | yes | cat on_table | cat floor awake, apple on_table
+de | - | Die Katze springt auf den Tisch | no | cat on_table | cat on_table awake, apple on_table
+de | - | Die Katze geht unter den Tisch. | no | cat under_table | cat under_table awake, apple on_table
+de | cat on_table | Die Katze springt auf den Boden. | no | cat floor | cat floor awake, apple on_table
+de | - | Die Katze geht auf dem Tisch. | yes | cat on_table | cat floor awake, apple on_table
+de | - | Der Katze geht auf den Tisch. | yes | cat on_table | cat floor awake, apple on_table
+de | - | Die Katze geht zum das Fenster. | yes | cat windowsill | cat floor awake, apple on_table
+de | - | Die Katze gehen auf den Tisch. | yes | cat on_table | cat floor awake, apple on_table
+de | - | The cat goes to the table. | yes | cat on_table | cat floor awake, apple on_table
+
+# Describing and asking change nothing
+de | - | Die Katze ist auf dem Tisch. | no | - | cat floor awake, apple on_table
+de | - | Die Katze ist unter dem Tisch. | no | - | cat floor awake, apple on_table
+de | - | Die Katze schläft. | no | - | cat floor awake, apple on_table
+de | - | Die Katze ist tot. | no | - | cat floor awake, apple on_table
+de | - | Der Apfel liegt auf dem Boden. | no | - | cat floor awake, apple on_table
+de | - | Wo ist die Katze? | no | - | cat floor awake, apple on_table
+de | - | Ist der Apfel auf dem Tisch? | no | - | cat floor awake, apple on_table
+
+# Sleeping and waking
+de | - | Die Katze schläft ein. | no | cat asleep | cat floor asleep, apple on_table
+de | cat asleep | Die Katze wacht auf. | no | cat awake | cat floor awake, apple on_table
+de | - | Die Katze wacht auf. | no | cat awake | cat floor awake, apple on_table
+de | cat asleep | Die Katze geht auf den Tisch. | no | cat on_table | cat floor asleep, apple on_table
+de | cat asleep | Die Katze wacht auf und geht auf den Tisch. | no | cat awake, cat on_table | cat on_table awake, apple on_table
+
+# The apple
+de | cat on_table | Die Katze stößt den Apfel vom Tisch. | no | apple floor | cat on_table awake, apple floor
+de | cat on_table | Der Apfel fällt vom Tisch. | no | apple floor | cat on_table awake, apple floor
+de | - | Der Apfel fällt auf den Boden. | no | apple floor | cat floor awake, apple on_table
+de | cat on_table, cat asleep | Der Apfel fällt vom Tisch. | no | apple floor | cat on_table asleep, apple on_table
+de | cat on_table, apple floor | Die Katze legt den Apfel auf den Tisch. | no | apple on_table | cat on_table awake, apple floor
+de | - | Die Katze springt auf den Tisch und stößt den Apfel runter. | no | cat on_table, apple floor | cat on_table awake, apple floor
+de | - | Die Katze stößt den Apfel vom Tisch und geht zum Fenster. | no | apple floor, cat windowsill | cat floor awake, apple on_table
+de | - | Die Katze geht zum Fenster und stößt den Apfel vom Tisch. | no | cat windowsill, apple floor | cat windowsill awake, apple on_table
+
+# Things that aren't there
+de | - | Der Hund geht auf den Tisch. | no | - | cat floor awake, apple on_table
+de | - | Die Katze geht in die Küche. | no | - | cat floor awake, apple on_table
+
+# The other languages
+en | - | The cat jumps onto the table. | no | cat on_table | cat on_table awake, apple on_table
+en | - | The cat jump onto the table. | yes | cat on_table | cat floor awake, apple on_table
+en | - | The cat is on the table. | no | - | cat floor awake, apple on_table
+es | - | El gato salta a la mesa. | no | cat on_table | cat on_table awake, apple on_table
+es | - | La gato va a la ventana. | yes | cat windowsill | cat floor awake, apple on_table
+es | - | El gato se duerme. | no | cat asleep | cat floor asleep, apple on_table
+fr | - | Le chat va à la fenêtre. | no | cat windowsill | cat windowsill awake, apple on_table
+fr | - | La chat va à la fenêtre. | yes | cat windowsill | cat floor awake, apple on_table
+fr | - | Le chat est sous la table. | no | - | cat floor awake, apple on_table
+tl | - | Tumalon ang pusa sa mesa. | no | cat on_table | cat on_table awake, apple on_table
+tl | - | Natulog ang pusa. | no | cat asleep | cat floor asleep, apple on_table
+tl | - | Nasa mesa ang pusa. | no | - | cat floor awake, apple on_table

@@ -1,0 +1,91 @@
+extends Node
+# Everything that only matters when the simulator runs in a browser: pasting,
+# the phone's keyboard, and remembering things between visits.
+
+# Set once at startup. Anything that has to differ in a browser checks this.
+var in_browser: bool = OS.has_feature("web")
+
+# Have to stay in variables, or the browser loses the callbacks.
+var _paste_callback: JavaScriptObject
+var _resize_callback: JavaScriptObject
+
+signal visible_area_changed
+signal pasted
+
+
+func _ready() -> void:
+	if not in_browser:
+		return
+	_set_up_paste()
+	_resize_callback = JavaScriptBridge.create_callback(_on_visible_area_changed)
+	var viewport: JavaScriptObject = JavaScriptBridge.get_interface("window").visualViewport
+	viewport.addEventListener("resize", _resize_callback)
+	viewport.addEventListener("scroll", _resize_callback)
+
+
+# Godot's web build catches Ctrl+V before the browser can act on it, and LineEdit
+# then pastes an old, usually empty, clipboard. This hides Ctrl+V (Cmd+V) from
+# Godot, so the browser sends its normal paste event, and puts that text in the box.
+func _set_up_paste() -> void:
+	JavaScriptBridge.eval("""
+		window.addEventListener("keydown", (event) => {
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
+				event.stopImmediatePropagation();
+			}
+		}, true);
+	""", true)
+	_paste_callback = JavaScriptBridge.create_callback(_on_paste)
+	JavaScriptBridge.get_interface("window").addEventListener("paste", _paste_callback)
+
+
+func _on_paste(args: Array) -> void:
+	var event: JavaScriptObject = args[0]
+	event.preventDefault()
+
+	var box: LineEdit = get_viewport().gui_get_focus_owner() as LineEdit
+	if box == null or not box.editable:
+		return
+
+	if box.has_selection():
+		var from: int = box.get_selection_from_column()
+		box.delete_text(from, box.get_selection_to_column())
+		box.caret_column = from
+	box.insert_text_at_caret(str(event.clipboardData.getData("text")).strip_escapes())
+	box.text_changed.emit(box.text)   # inserting from code doesn't send this
+	pasted.emit()
+
+
+func _on_visible_area_changed(_args: Array) -> void:
+	visible_area_changed.emit()
+
+
+# The part of the page you can see. A phone's keyboard covers the bottom of the
+# page without making the page smaller, so the window's size isn't enough.
+func visible_area(window_size: Vector2) -> Rect2:
+	if not in_browser:
+		return Rect2(Vector2.ZERO, window_size)
+	var viewport: JavaScriptObject = JavaScriptBridge.get_interface("window").visualViewport
+	var top: float = float(viewport.offsetTop)
+	return Rect2(0, top, window_size.x, minf(float(viewport.height), window_size.y - top))
+
+
+# A phone only offers Paste on the browser's own text boxes, and the boxes here
+# are drawn by Godot. This opens the browser's own dialog instead.
+# Returns "" for Cancel, and for OK with nothing in it.
+func ask(question: String) -> String:
+	var answer: Variant = JavaScriptBridge.get_interface("window").prompt(question)
+	return "" if answer == null else str(answer).strip_edges()
+
+
+# "sessionStorage" lasts through a refresh and is erased when the tab is closed.
+# "localStorage" stays until the browser's data is cleared.
+func load_text(storage: String, item: String) -> String:
+	var saved: Variant = JavaScriptBridge.get_interface(storage).getItem(item)
+	return "" if saved == null else str(saved)
+
+
+func save_text(storage: String, item: String, text: String) -> void:
+	if text.is_empty():
+		JavaScriptBridge.get_interface(storage).removeItem(item)
+	else:
+		JavaScriptBridge.get_interface(storage).setItem(item, text)

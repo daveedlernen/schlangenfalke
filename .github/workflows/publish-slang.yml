@@ -40,10 +40,11 @@ jobs:
           unzip -qj templates.tpz "templates/web_nothreads_*" -d "$templates"
           rm godot.zip templates.tpz
 
+      # On this branch that's the simulator, not slang.
       - name: Export the game
         run: |
           mkdir -p "$RUNNER_TEMP/export"
-          "$RUNNER_TEMP/godot/godot" --headless --path . --export-release Web "$RUNNER_TEMP/export/index.html"
+          "$RUNNER_TEMP/godot/godot" --headless --path 2D-simulator --export-release Web "$RUNNER_TEMP/export/index.html"
           test -s "$RUNNER_TEMP/export/index.html"
           test -s "$RUNNER_TEMP/export/index.pck"
           test -s "$RUNNER_TEMP/export/index.wasm"

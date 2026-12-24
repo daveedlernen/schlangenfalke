@@ -1,0 +1,219 @@
+extends Control
+# The frame around any scene: the picture, the text, the box you type in. This is
+# also where a turn happens, from your sentence to the line you read.
+
+const RED: Color = Color("ff7466")
+const PALE: Color = Color("fbf4e4")
+const GREY: Color = Color("878d9b")
+
+@onready var picture: Control = $Picture
+@onready var side: Panel = $Side
+@onready var text: ScrollContainer = $Text
+@onready var turns: VBoxContainer = $Text/Turns
+@onready var box: LineEdit = $Sentence
+@onready var send_button: Button = $Send
+
+var scene: BaseScene
+var wide: bool = true
+var busy: bool = false
+# The last few sentences, so the LLM knows who "sie" is.
+var before: PackedStringArray = []
+
+
+func open(file: PackedScene) -> void:
+	scene = file.instantiate()
+
+
+func _ready() -> void:
+	picture.add_child(scene)
+	send_button.pressed.connect(_send)
+	box.text_submitted.connect(func(_text: String) -> void: _send())
+	turns.minimum_size_changed.connect(_on_text_changed)
+	if not DisplayServer.is_touchscreen_available():
+		box.grab_focus()
+
+
+func _exit_tree() -> void:
+	Llm.cancel()
+
+
+# One turn. The correction and the change come back together, Godot applies the
+# scene's rules, and the text is written from what really happened.
+func _send() -> void:
+	var sentence: String = box.text.strip_edges()
+	if busy or sentence.is_empty():
+		return
+	_set_busy(true)
+	box.clear()
+	if DisplayServer.is_touchscreen_available():
+		box.release_focus()   # closes the keyboard, so you can see the picture
+	var turn: VBoxContainer = _new_turn()
+	var waiting: RichTextLabel = _add_line(turn, "…", GREY)
+
+	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
+	if not check["error"].is_empty():
+		_show_problem(waiting, check["error"])
+		if box.text.is_empty():
+			box.text = sentence
+			box.caret_column = sentence.length()
+		_set_busy(false)
+		return
+
+	var had_mistake: bool = not check["correction"].is_empty()
+	var result: Dictionary = { "happened": PackedStringArray(), "refused": "" }
+	if had_mistake:
+		waiting.hide()
+		_add_line(turn, mark_changes(sentence, check["correction"]), RED)
+		if not check["why"].is_empty():
+			_add_line(turn, _plain(check["why"]), RED, 0.8)
+		waiting = _add_line(turn, "…", GREY)
+	else:
+		result = scene.apply(check["set_node"])
+
+	var line: Dictionary = await Llm.write_text(sentence, had_mistake, result, scene)
+	if line["error"].is_empty():
+		waiting.text = _plain(line["text"])
+		waiting.add_theme_color_override("default_color", PALE)
+	else:
+		_show_problem(waiting, line["error"])
+	if not had_mistake:
+		before.append(sentence)
+		before = before.slice(-3)
+	_set_busy(false)
+
+
+func _set_busy(now_busy: bool) -> void:
+	busy = now_busy
+	send_button.disabled = busy
+
+
+func _show_problem(label: RichTextLabel, problem: String) -> void:
+	if problem == Llm.KEY_REFUSED:
+		problem = "Your key has stopped working. You can enter another one on the main menu."
+	label.text = problem
+	label.add_theme_color_override("default_color", GREY)
+
+
+func _new_turn() -> VBoxContainer:
+	for old: Control in turns.get_children():
+		old.modulate.a = 0.5
+	var turn: VBoxContainer = VBoxContainer.new()
+	turn.add_theme_constant_override("separation", 6)
+	turns.add_child(turn)
+	_show_turns()
+	return turn
+
+
+func _add_line(turn: VBoxContainer, line: String, color: Color, scale_by: float = 1.0) -> RichTextLabel:
+	var label: RichTextLabel = RichTextLabel.new()
+	label.bbcode_enabled = true
+	label.fit_content = true
+	label.scroll_active = false
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.text = line
+	label.add_theme_color_override("default_color", color)
+	label.set_meta("scale_by", scale_by)
+	turn.add_child(label)
+	_style_line(label)
+	return label
+
+
+func _style_line(label: RichTextLabel) -> void:
+	var font_size: int = roundi((22 if wide else 20) * float(label.get_meta("scale_by")))
+	label.add_theme_font_size_override("normal_font_size", font_size)
+	label.add_theme_font_size_override("bold_font_size", font_size)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
+
+
+# A phone only has room for the newest turn, under the picture. On a wide screen
+# the older ones stay above it, faded.
+func _show_turns() -> void:
+	turns.alignment = BoxContainer.ALIGNMENT_END if wide else BoxContainer.ALIGNMENT_CENTER
+	for i: int in turns.get_child_count():
+		var turn: Control = turns.get_child(i)
+		turn.visible = wide or i == turns.get_child_count() - 1
+		for label: RichTextLabel in turn.get_children():
+			_style_line(label)
+
+
+func _on_text_changed() -> void:
+	layout.call_deferred(wide)
+	await get_tree().process_frame
+	text.scroll_vertical = int(text.get_v_scroll_bar().max_value)
+
+
+func layout(is_wide: bool) -> void:
+	if wide != is_wide:
+		wide = is_wide
+		_show_turns()
+	side.visible = wide
+	send_button.text = "Send" if wide else "↑"
+	send_button.add_theme_font_size_override("font_size", 18 if wide else 24)
+	box.add_theme_font_size_override("font_size", 21 if wide else 16)
+
+	if wide:
+		var side_width: float = clampf(size.x / 4, 240, 380)
+		picture.size = Vector2(size.x - side_width, size.y - 86)
+		side.position = Vector2(picture.size.x, 0)
+		side.size = Vector2(side_width, picture.size.y)
+		text.position = Vector2(picture.size.x + 26, 84)
+		text.size = Vector2(side_width - 50, picture.size.y - 84 - 28)
+		box.position = Vector2(20, size.y - 68)
+		box.size = Vector2(size.x - 20 - 14 - 104 - 20, 50)
+		send_button.position = Vector2(size.x - 124, size.y - 68)
+		send_button.size = Vector2(104, 50)
+	else:
+		var text_height: float = clampf(turns.get_combined_minimum_size().y + 20, 52, size.y * 0.4)
+		var picture_height: float = minf(size.x * 400 / 390, size.y - text_height - 60)
+		picture.size = Vector2(size.x, picture_height)
+		text.position = Vector2(16, picture_height)
+		text.size = Vector2(size.x - 32, text_height)
+		box.position = Vector2(12, picture_height + text_height)
+		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
+		send_button.position = Vector2(size.x - 58, box.position.y)
+		send_button.size = Vector2(46, 48)
+	_fit_picture()
+
+
+# Every pixel of the drawing covers a whole number of pixels on the screen, so
+# they all stay the same size. The room continues past the edges of the view.
+func _fit_picture() -> void:
+	var view: Rect2 = scene.view_wide if wide else scene.view_tall
+	var density: float = get_window().content_scale_factor
+	var fit: float = minf(picture.size.x / view.size.x, picture.size.y / view.size.y)
+	var zoom: float = maxf(floorf(fit * density), 1) / density
+	scene.scale = Vector2(zoom, zoom)
+	scene.position = ((picture.size / 2 - view.get_center() * zoom) * density).round() / density
+
+
+func _plain(line: String) -> String:
+	return line.replace("[", "[lb]")
+
+
+# The corrected sentence, with the words that changed in bold.
+static func mark_changes(typed: String, corrected: String) -> String:
+	var old: PackedStringArray = typed.split(" ", false)
+	var new: PackedStringArray = corrected.split(" ", false)
+	# same[i][j] is how many words old and new still have in common from i and j on.
+	var same: Array = []
+	for i: int in old.size() + 1:
+		var row: Array = []
+		row.resize(new.size() + 1)
+		row.fill(0)
+		same.append(row)
+	for i: int in range(old.size() - 1, -1, -1):
+		for j: int in range(new.size() - 1, -1, -1):
+			same[i][j] = same[i + 1][j + 1] + 1 if old[i] == new[j] else maxi(same[i + 1][j], same[i][j + 1])
+
+	var words: PackedStringArray = []
+	var i: int = 0
+	for j: int in new.size():
+		while i < old.size() and old[i] != new[j] and same[i + 1][j] >= same[i][j + 1]:
+			i += 1
+		var word: String = new[j].replace("[", "[lb]")
+		if i < old.size() and old[i] == new[j]:
+			words.append(word)
+			i += 1
+		else:
+			words.append("[b]%s[/b]" % word)
+	return " ".join(words)
