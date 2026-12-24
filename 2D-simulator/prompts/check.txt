@@ -22,7 +22,7 @@ What never counts as a mistake:
 2. SET_NODE
 
 List what the sentence makes happen in the scene.
-- Only a sentence in which something happens belongs here: someone goes, jumps, falls, gets pushed, falls asleep, wakes up.
+- Only a sentence in which something happens belongs here: someone goes, jumps, falls, gets pushed, falls asleep, wakes up, or something gets opened, closed, turned on or turned off.
 - A sentence that only describes how things are makes nothing happen, even if it isn't true right now. "The cat is on the table", "The cat is sleeping" and "There is an apple on the floor" all give an empty list.
 - A question gives an empty list.
 - If the sentence has a mistake, still list what the learner meant.

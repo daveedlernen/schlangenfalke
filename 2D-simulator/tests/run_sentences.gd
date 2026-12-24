@@ -18,14 +18,18 @@ func _run() -> void:
 	var key: String = OS.get_environment("OPENROUTER_KEY")
 	var total: int = 0
 	var wrong: int = 0
+	var file: String = ""
 
 	for line: String in FileAccess.get_file_as_string("res://tests/sentences.txt").split("\n"):
-		if line.is_empty() or line.begins_with("#"):
+		if line.begins_with("== "):
+			file = "res://scenes/%s.tscn" % line.trim_prefix("== ")
+			print("\n" + line)
+		if line.is_empty() or line.begins_with("#") or line.begins_with("== "):
 			continue
 		var parts: PackedStringArray = line.split("|")
 		for i: int in parts.size():
 			parts[i] = parts[i].strip_edges()
-		var scene: Node = load("res://scenes/scene_1.tscn").instantiate()
+		var scene: Node = load(file).instantiate()
 		root.add_child(scene)
 		scene.apply(_changes(parts[1]))
 

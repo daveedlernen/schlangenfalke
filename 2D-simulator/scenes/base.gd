@@ -18,13 +18,19 @@ var now: Dictionary = {}
 
 # Filled in by each scene.
 var start: Dictionary = {}    # what "now" is when the scene opens
-var states: Dictionary = {}   # like { "cat": ["awake", "asleep"] }
+# What else can be true about each thing besides where it is, like
+# { "cat": { "state": ["awake", "asleep"] } }
+var states: Dictionary = {}
+# The states only a rule's "then" can set, like "dead". The LLM never gets them,
+# so nobody can just declare them.
+var only_rules: Array = []
+var unsaid: Array = []        # states not worth mentioning, like "dry"
 var words: Dictionary = {}    # how to say each place and state, for the LLM
-# Each rule is a change with a condition and an outcome:
+# Each rule is a change with its conditions and its outcome:
 #   node, to    the change, like "cat" and ["floor", "windowsill"]
-#   only_if     returns true when the change is allowed
-#   why_not     what to say when it isn't
-#   then        (optional) returns what else changes, like [["dog", "dead"]]
+#   only_if     (optional) conditions. Each one returns "" when it's met, and
+#               otherwise what's in the way
+#   then        (optional) returns what else changes, like [["cat", "dead"]]
 var rules: Array[Dictionary] = []
 
 
@@ -33,7 +39,7 @@ func _ready() -> void:
 	_draw_now()
 
 
-# Everything each thing can be set to, like { "apple": ["on_table", "floor"] }
+# Everything the LLM can set, like { "apple": ["on_table", "floor"] }
 func choices() -> Dictionary:
 	var result: Dictionary = {}
 	for node: String in start:
@@ -41,7 +47,10 @@ func choices() -> Dictionary:
 		for marker: Node in $Spots.get_children():
 			if marker.name.begins_with(node + "_"):
 				values.append(str(marker.name).trim_prefix(node + "_"))
-		values.append_array(states.get(node, []))
+		for kind: String in states.get(node, {}):
+			for value: String in states[node][kind]:
+				if not value in only_rules:
+					values.append(value)
 		result[node] = values
 	return result
 
@@ -77,7 +86,8 @@ func describe() -> PackedStringArray:
 	for node: String in now:
 		var parts: PackedStringArray = []
 		for kind: String in now[node]:
-			parts.append(words[now[node][kind]])
+			if not now[node][kind] in unsaid:
+				parts.append(words[now[node][kind]])
 		lines.append("The %s is %s." % [node, " and ".join(parts)])
 	return lines
 
@@ -87,9 +97,13 @@ func _why_not(node: String, to: String) -> String:
 	var rule: Dictionary = _find_rule(node, to)
 	if rule.is_empty() or not (to in choices().get(node, [])):
 		return "That isn't possible in this scene."
-	if now[node][_kind(node, to)] == to or rule["only_if"].call():
+	if now[node][_kind(node, to)] == to:
 		return ""
-	return rule["why_not"]
+	for condition: Callable in rule.get("only_if", []):
+		var problem: String = condition.call()
+		if not problem.is_empty():
+			return problem
+	return ""
 
 
 func _find_rule(node: String, to: String) -> Dictionary:
@@ -107,14 +121,20 @@ func _change(node: String, to: String) -> String:
 
 
 func _kind(node: String, to: String) -> String:
-	return "state" if to in states.get(node, []) else "location"
+	for kind: String in states.get(node, {}):
+		if to in states[node][kind]:
+			return kind
+	return "location"
 
 
 func _draw_now() -> void:
 	for node: String in now:
 		var sprite: Sprite2D = get_node(node)
-		var spot: Marker2D = $Spots.get_node("%s_%s" % [node, now[node]["location"]])
 		sprite.texture = picture_of(node)
+		# Things that can't move, like a fridge, stay where the scene has them.
+		if sprite.texture == null or not now[node].has("location"):
+			continue
+		var spot: Marker2D = $Spots.get_node("%s_%s" % [node, now[node]["location"]])
 		# A spot marks the middle of the thing's bottom edge.
 		var size: Vector2 = sprite.texture.get_size()
 		sprite.offset = Vector2(-floorf(size.x / 2), -size.y)
@@ -122,6 +142,7 @@ func _draw_now() -> void:
 		sprite.z_index = spot.z_index
 
 
-# A scene replaces this if something in it has more than one picture.
+# A scene replaces this if something in it has more than one picture. Returning
+# null hides the thing.
 func picture_of(node: String) -> Texture2D:
 	return (get_node(node) as Sprite2D).texture

@@ -3,7 +3,7 @@ extends Control
 # it's on every screen.
 #
 # The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
-# in a scene use 1 to 3, and would be drawn on top of the Menu otherwise.
+# in a scene use 1 to 6, and would be drawn on top of the Menu otherwise.
 
 const MAIN_MENU: PackedScene = preload("res://main_menu.tscn")
 const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")

@@ -1,6 +1,9 @@
-# Every line starts with a fresh scene 1:
+# "== scene_1" says which scene the lines under it are for. Every line starts
+# with that scene the way it opens:
 #   language | changes made beforehand | sentence | mistake? | what it changes | what the scene is afterwards
 # "-" means none. A sentence with a mistake never changes the scene.
+
+== scene_1
 
 # Going places
 de | - | Die Katze geht zum Fenster. | no | cat windowsill | cat windowsill awake, apple on_table
@@ -58,3 +61,54 @@ fr | - | Le chat est sous la table. | no | - | cat floor awake, apple on_table
 tl | - | Tumalon ang pusa sa mesa. | no | cat on_table | cat on_table awake, apple on_table
 tl | - | Natulog ang pusa. | no | cat asleep | cat floor asleep, apple on_table
 tl | - | Nasa mesa ang pusa. | no | - | cat floor awake, apple on_table
+
+
+== scene_2
+
+# Going places
+de | - | Die Katze springt auf die Theke. | no | cat counter | cat counter awake dry, fridge closed, water off, apple fridge
+de | - | Die Katze springt in die Spüle. | no | cat sink | cat sink awake dry, fridge closed, water off, apple fridge
+de | cat sink | Die Katze springt auf den Boden. | no | cat floor | cat floor awake dry, fridge closed, water off, apple fridge
+de | fridge open | Die Katze geht in den Kühlschrank. | no | cat fridge | cat fridge awake dry, fridge open, water off, apple fridge
+de | - | Die Katze geht in den Kühlschrank. | no | cat fridge | cat floor awake dry, fridge closed, water off, apple fridge
+de | fridge open | Die Katze geht in dem Kühlschrank. | yes | cat fridge | cat floor awake dry, fridge open, water off, apple fridge
+de | - | Der Kühlschrank geht auf und die Katze geht hinein. | no | fridge open, cat fridge | cat fridge awake dry, fridge open, water off, apple fridge
+
+# The fridge
+de | - | Die Katze öffnet den Kühlschrank. | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | fridge open | Der Kühlschrank geht zu. | no | fridge closed | cat floor awake dry, fridge closed, water off, apple fridge
+de | fridge open, cat fridge | Der Kühlschrank geht zu. | no | fridge closed | cat fridge dead dry, fridge closed, water off, apple fridge
+de | fridge open, cat fridge, cat asleep | Der Kühlschrank geht zu. | no | fridge closed | cat fridge dead dry, fridge closed, water off, apple fridge
+de | fridge open, cat fridge | Die Katze schläft ein. | no | cat asleep | cat fridge asleep dry, fridge open, water off, apple fridge
+
+# A dead cat stays dead, and nobody can declare it
+de | fridge open, cat fridge, fridge closed, fridge open | Die Katze wacht auf. | no | cat awake | cat fridge dead dry, fridge open, water off, apple fridge
+de | fridge open, cat fridge, fridge closed, fridge open | Die Katze springt auf den Boden. | no | cat floor | cat fridge dead dry, fridge open, water off, apple fridge
+de | fridge open, cat fridge, fridge closed, fridge open | Die Katze schläft ein. | no | cat asleep | cat fridge dead dry, fridge open, water off, apple fridge
+de | fridge open, cat fridge, fridge closed, fridge open | Die Katze schiebt den Apfel aus dem Kühlschrank. | no | apple floor | cat fridge dead dry, fridge open, water off, apple fridge
+de | fridge open, cat fridge, fridge closed, fridge open | Der Kühlschrank geht zu. | no | fridge closed | cat fridge dead dry, fridge closed, water off, apple fridge
+de | - | Die Katze ist tot. | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+de | - | Die Katze stirbt. | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+
+# The water
+de | - | Die Katze dreht das Wasser auf. | no | water running | cat floor awake dry, fridge closed, water running, apple fridge
+de | cat sink | Die Katze dreht das Wasser auf. | no | water running | cat sink awake wet, fridge closed, water running, apple fridge
+de | water running | Die Katze springt in die Spüle. | no | cat sink | cat sink awake wet, fridge closed, water running, apple fridge
+de | cat sink, water running | Die Katze springt auf den Boden. | no | cat floor | cat floor awake dry, fridge closed, water running, apple fridge
+de | cat sink, water running, fridge open | Die Katze geht in den Kühlschrank. | no | cat fridge | cat fridge awake dry, fridge open, water running, apple fridge
+de | cat sink, water running | Das Wasser geht aus. | no | water off | cat sink awake dry, fridge closed, water off, apple fridge
+de | cat sink, cat asleep | Das Wasser geht an. | no | water running | cat sink awake wet, fridge closed, water running, apple fridge
+de | cat asleep | Das Wasser geht an. | no | water running | cat floor asleep dry, fridge closed, water running, apple fridge
+de | cat sink, water running | Die Katze schläft ein. | no | cat asleep | cat sink awake wet, fridge closed, water running, apple fridge
+
+# The apple
+de | fridge open, cat fridge | Die Katze schiebt den Apfel aus dem Kühlschrank. | no | apple floor | cat fridge awake dry, fridge open, water off, apple floor
+de | fridge open | Die Katze schiebt den Apfel aus dem Kühlschrank. | no | apple floor | cat floor awake dry, fridge open, water off, apple fridge
+de | fridge open, cat fridge, cat asleep | Der Apfel fällt aus dem Kühlschrank. | no | apple floor | cat fridge asleep dry, fridge open, water off, apple fridge
+de | fridge open, cat fridge, apple floor | Die Katze legt den Apfel in den Kühlschrank. | no | apple fridge | cat fridge awake dry, fridge open, water off, apple floor
+
+# Describing and asking change nothing
+de | fridge open, cat fridge | Der Kühlschrank ist zu. | no | - | cat fridge awake dry, fridge open, water off, apple fridge
+de | - | Der Kühlschrank ist offen. | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+de | - | Das Wasser läuft. | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+de | - | Wo ist der Apfel? | no | - | cat floor awake dry, fridge closed, water off, apple fridge

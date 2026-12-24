@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://main_menu.gd" id="1"]
 [ext_resource type="Texture2D" path="res://images/scene_1_small.png" id="2"]
+[ext_resource type="Texture2D" path="res://images/scene_2_small.png" id="3"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -67,10 +68,12 @@ theme_type_variation = &"CardButton"
 disabled = true
 alignment = 0
 
-[node name="Picture" type="ColorRect" parent="List/Scene2"]
+[node name="Picture" type="TextureRect" parent="List/Scene2"]
+texture_filter = 1
 layout_mode = 0
 mouse_filter = 2
-color = Color(0.8039, 0.7333, 0.5843, 1)
+texture = ExtResource("3")
+expand_mode = 1
 
 [node name="Line" type="ColorRect" parent="List/Scene2"]
 layout_mode = 0
@@ -81,12 +84,6 @@ color = Color(0.047, 0.047, 0.0706, 1)
 layout_mode = 0
 theme_type_variation = &"BoldLabel"
 text = "Scene 2"
-vertical_alignment = 1
-
-[node name="Note" type="Label" parent="List/Scene2"]
-layout_mode = 0
-theme_override_colors/font_color = Color(0.365, 0.31, 0.2, 1)
-text = "Placeholder"
 vertical_alignment = 1
 
 [node name="Dim" type="ColorRect" parent="."]

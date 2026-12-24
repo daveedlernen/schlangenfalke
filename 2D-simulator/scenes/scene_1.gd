@@ -10,7 +10,7 @@ func _init() -> void:
 		"cat": { "location": "floor", "state": "awake" },
 		"apple": { "location": "on_table" },
 	}
-	states = { "cat": ["awake", "asleep"] }
+	states = { "cat": { "state": ["awake", "asleep"] } }
 	words = {
 		"floor": "on the floor",
 		"windowsill": "on the windowsill, at the window",
@@ -22,37 +22,34 @@ func _init() -> void:
 	rules = [
 		{
 			"node": "cat", "to": ["floor", "windowsill", "on_table", "under_table"],
-			"only_if": func() -> bool: return _cat_is("awake"),
-			"why_not": "The cat is asleep. It has to wake up first.",
+			"only_if": [_cat_is_awake],
 		},
-		{
-			"node": "cat", "to": ["asleep"],
-			"only_if": func() -> bool: return _cat_is("awake"),
-			"why_not": "The cat is already asleep.",
-		},
-		{
-			"node": "cat", "to": ["awake"],
-			"only_if": func() -> bool: return _cat_is("asleep"),
-			"why_not": "The cat is already awake.",
-		},
+		{ "node": "cat", "to": ["asleep"] },
+		{ "node": "cat", "to": ["awake"] },
 		{
 			"node": "apple", "to": ["floor"],
-			"only_if": func() -> bool: return _cat_is("awake") and now["cat"]["location"] == "on_table",
-			"why_not": "The cat has to be on the table and awake to knock the apple off.",
+			"only_if": [_cat_is_awake, _cat_is_on_table],
 		},
 		{
 			"node": "apple", "to": ["on_table"],
-			"only_if": func() -> bool: return false,
-			"why_not": "The apple can't go back on the table.",
+			"only_if": [_never],
 		},
 	]
 
 
 func picture_of(node: String) -> Texture2D:
 	if node == "cat":
-		return cat_asleep if _cat_is("asleep") else cat_awake
+		return cat_awake if now["cat"]["state"] == "awake" else cat_asleep
 	return super(node)
 
 
-func _cat_is(state: String) -> bool:
-	return now["cat"]["state"] == state
+func _cat_is_awake() -> String:
+	return "" if now["cat"]["state"] == "awake" else "The cat is asleep. It has to wake up first."
+
+
+func _cat_is_on_table() -> String:
+	return "" if now["cat"]["location"] == "on_table" else "The cat isn't on the table, so it can't reach the apple."
+
+
+func _never() -> String:
+	return "The apple can't go back on the table."

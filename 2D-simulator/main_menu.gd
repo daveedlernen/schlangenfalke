@@ -1,5 +1,5 @@
 extends Control
-# The list of scenes, and the prompt that asks for the key. Scene 1 stays grey
+# The list of scenes, and the prompt that asks for the key. The scenes stay grey
 # until OpenRouter has accepted the key.
 
 signal scene_picked(file: String)
@@ -8,7 +8,6 @@ signal prompt_changed(open: bool)
 @onready var header: ColorRect = $Header
 @onready var title: Label = $Header/Title
 @onready var list: VBoxContainer = $List
-@onready var scene_1: Button = $List/Scene1
 @onready var dim: ColorRect = $Dim
 @onready var prompt: PanelContainer = $Prompt
 @onready var key_box: LineEdit = $Prompt/Column/KeyBox
@@ -17,7 +16,8 @@ signal prompt_changed(open: bool)
 
 
 func _ready() -> void:
-	scene_1.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_1.tscn"))
+	$List/Scene1.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_1.tscn"))
+	$List/Scene2.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_2.tscn"))
 	use_button.pressed.connect(_use_key)
 	key_box.text_submitted.connect(func(_text: String) -> void: _use_key())
 	key_box.text_changed.connect(func(_text: String) -> void: message.hide())
@@ -26,7 +26,7 @@ func _ready() -> void:
 	# The box around the message grows by itself, but only shrinks when it's told to.
 	$Prompt/Column.minimum_size_changed.connect(func() -> void: prompt.set_deferred("size", Vector2(prompt.size.x, 0)))
 
-	_show_scene_1()
+	_show_scenes()
 	if Settings.key_works:
 		return
 	key_box.text = Settings.key
@@ -60,22 +60,17 @@ func layout(wide: bool) -> void:
 		label.add_theme_font_size_override("font_size", 28 if wide else 23)
 		label.position = Vector2(picture + 8 + (32 if wide else 20), 0)
 		label.size.y = picture + 8
-		var note: Label = card.get_node_or_null("Note")
-		if note != null:
-			note.add_theme_font_size_override("font_size", 18 if wide else 16)
-			label.position.y = -14
-			note.position = Vector2(label.position.x, 16)
-			note.size.y = picture + 8
 
 	prompt.size = Vector2(minf(460, size.x - 32), 0)
 	prompt.position.x = (size.x - prompt.size.x) / 2
 	prompt.position.y = maxf(16, (size.y - prompt.size.y) * 0.4)
 
 
-func _show_scene_1() -> void:
-	scene_1.disabled = not Settings.key_works
-	for part: String in ["Picture", "Name"]:
-		scene_1.get_node(part).modulate.a = 1.0 if Settings.key_works else 0.4
+func _show_scenes() -> void:
+	for card: Button in list.get_children():
+		card.disabled = not Settings.key_works
+		for part: String in ["Picture", "Name"]:
+			card.get_node(part).modulate.a = 1.0 if Settings.key_works else 0.4
 
 
 func _open_prompt(problem: String) -> void:
@@ -119,7 +114,7 @@ func _check(key: String) -> void:
 	dim.hide()
 	prompt.hide()
 	prompt_changed.emit(false)
-	_show_scene_1()
+	_show_scenes()
 
 
 # On a phone, tapping the box opens the browser's own dialog, because that's the

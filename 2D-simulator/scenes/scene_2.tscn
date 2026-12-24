@@ -1,0 +1,91 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/scene_2.gd" id="script"]
+[ext_resource type="Texture2D" path="res://images/kitchen.png" id="kitchen"]
+[ext_resource type="Texture2D" path="res://images/cat.png" id="cat"]
+[ext_resource type="Texture2D" path="res://images/cat_asleep.png" id="cat_asleep"]
+[ext_resource type="Texture2D" path="res://images/cat_small.png" id="small"]
+[ext_resource type="Texture2D" path="res://images/cat_small_wet.png" id="wet"]
+[ext_resource type="Texture2D" path="res://images/cat_small_asleep.png" id="nap"]
+[ext_resource type="Texture2D" path="res://images/cat_small_dead.png" id="dead"]
+[ext_resource type="Texture2D" path="res://images/cat_sink_asleep.png" id="sinknap"]
+[ext_resource type="Texture2D" path="res://images/fridge_open.png" id="open"]
+[ext_resource type="Texture2D" path="res://images/fridge_closed.png" id="closed"]
+[ext_resource type="Texture2D" path="res://images/water.png" id="water"]
+[ext_resource type="Texture2D" path="res://images/water_on_cat.png" id="water_on_cat"]
+[ext_resource type="Texture2D" path="res://images/sink.png" id="sink"]
+[ext_resource type="Texture2D" path="res://images/apple.png" id="apple"]
+
+[node name="Scene2" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+cat_awake = ExtResource("cat")
+cat_asleep = ExtResource("cat_asleep")
+small_awake = ExtResource("small")
+small_wet = ExtResource("wet")
+small_asleep = ExtResource("nap")
+small_dead = ExtResource("dead")
+sink_asleep = ExtResource("sinknap")
+fridge_open = ExtResource("open")
+fridge_closed = ExtResource("closed")
+water = ExtResource("water")
+water_on_cat = ExtResource("water_on_cat")
+view_wide = Rect2(-15, 2, 108, 78)
+view_tall = Rect2(0, 0, 78, 80)
+
+[node name="Kitchen" type="Sprite2D" parent="."]
+position = Vector2(-88, -60)
+texture = ExtResource("kitchen")
+centered = false
+
+[node name="apple" type="Sprite2D" parent="."]
+texture = ExtResource("apple")
+centered = false
+
+[node name="cat" type="Sprite2D" parent="."]
+texture = ExtResource("cat")
+centered = false
+
+[node name="SinkFront" type="Sprite2D" parent="."]
+z_index = 3
+position = Vector2(55, 40)
+texture = ExtResource("sink")
+centered = false
+
+[node name="water" type="Sprite2D" parent="."]
+z_index = 4
+position = Vector2(53, 18)
+texture = ExtResource("water")
+centered = false
+
+[node name="fridge" type="Sprite2D" parent="."]
+z_index = 3
+position = Vector2(0, 27)
+texture = ExtResource("closed")
+centered = false
+
+[node name="Spots" type="Node2D" parent="."]
+
+[node name="cat_floor" type="Marker2D" parent="Spots"]
+z_index = 5
+position = Vector2(39, 75)
+
+[node name="cat_counter" type="Marker2D" parent="Spots"]
+z_index = 4
+position = Vector2(37, 41)
+
+[node name="cat_sink" type="Marker2D" parent="Spots"]
+z_index = 2
+position = Vector2(63, 46)
+
+[node name="cat_fridge" type="Marker2D" parent="Spots"]
+z_index = 2
+position = Vector2(14, 62)
+
+[node name="apple_fridge" type="Marker2D" parent="Spots"]
+z_index = 1
+position = Vector2(13, 43)
+
+[node name="apple_floor" type="Marker2D" parent="Spots"]
+z_index = 6
+position = Vector2(12, 77)
