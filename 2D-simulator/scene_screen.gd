@@ -5,6 +5,13 @@ extends Control
 const RED: Color = Color("ff7466")
 const PALE: Color = Color("fbf4e4")
 const GREY: Color = Color("878d9b")
+const LIGHT_GREY: Color = Color("b9bdc8")
+
+# Font sizes: on a phone, on a wide screen.
+const OUTPUT_SIZE: Array[int] = [20, 22]
+const CORRECTION_SIZE: Array[int] = [17, 17]
+const WHY_SIZE: Array[int] = [14, 14]
+const TYPED_SIZE: Array[int] = [16, 17]
 
 @onready var picture: Control = $Picture
 @onready var side: Panel = $Side
@@ -38,7 +45,8 @@ func _exit_tree() -> void:
 
 
 # One turn. The correction and the change come back together, Godot applies the
-# scene's rules, and the text is written from what really happened.
+# scene's rules, and the text is written from what really happened. From top to
+# bottom, you see that text, the correction if there is one, and what you typed.
 func _send() -> void:
 	var sentence: String = box.text.strip_edges()
 	if busy or sentence.is_empty():
@@ -48,12 +56,14 @@ func _send() -> void:
 	if DisplayServer.is_touchscreen_available():
 		box.release_focus()   # closes the keyboard, so you can see the picture
 	var turn: VBoxContainer = _new_turn()
-	var waiting: RichTextLabel = _add_line(turn, "…", GREY)
+	var output: RichTextLabel = _add_line(turn, "…", GREY, OUTPUT_SIZE)
+	var typed: RichTextLabel = _add_line(turn, _plain(sentence), LIGHT_GREY, TYPED_SIZE, &"SansText")
 
 	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
 	if not check["error"].is_empty():
-		_show_problem(waiting, check["error"])
+		_show_problem(output, check["error"])
 		if box.text.is_empty():
+			typed.hide()   # it goes back into the box
 			box.text = sentence
 			box.caret_column = sentence.length()
 		_set_busy(false)
@@ -62,20 +72,19 @@ func _send() -> void:
 	var had_mistake: bool = not check["correction"].is_empty()
 	var result: Dictionary = { "happened": [], "revealed": [], "refused": "" }
 	if had_mistake:
-		waiting.hide()
-		_add_line(turn, mark_changes(sentence, check["correction"]), RED)
+		_add_line(turn, mark_changes(sentence, check["correction"]), RED, CORRECTION_SIZE, &"SansText")
 		if not check["why"].is_empty():
-			_add_line(turn, _plain(check["why"]), RED, 0.8)
-		waiting = _add_line(turn, "…", GREY)
+			_add_line(turn, _plain(check["why"]), RED, WHY_SIZE, &"SansText")
+		turn.move_child(typed, -1)
 	else:
 		result = scene.apply(check["set_node"])
 
 	var line: Dictionary = await Llm.write_text(sentence, had_mistake, result, scene)
 	if line["error"].is_empty():
-		waiting.text = _plain(line["text"])
-		waiting.add_theme_color_override("default_color", PALE)
+		output.text = _plain(line["text"])
+		output.add_theme_color_override("default_color", PALE)
 	else:
-		_show_problem(waiting, line["error"])
+		_show_problem(output, line["error"])
 	if not had_mistake:
 		before.append(sentence)
 		before = before.slice(-3)
@@ -104,22 +113,23 @@ func _new_turn() -> VBoxContainer:
 	return turn
 
 
-func _add_line(turn: VBoxContainer, line: String, color: Color, scale_by: float = 1.0) -> RichTextLabel:
+func _add_line(turn: VBoxContainer, line: String, color: Color, sizes: Array[int], type: StringName = &"") -> RichTextLabel:
 	var label: RichTextLabel = RichTextLabel.new()
+	label.theme_type_variation = type
 	label.bbcode_enabled = true
 	label.fit_content = true
 	label.scroll_active = false
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.text = line
 	label.add_theme_color_override("default_color", color)
-	label.set_meta("scale_by", scale_by)
+	label.set_meta("sizes", sizes)
 	turn.add_child(label)
 	_style_line(label)
 	return label
 
 
 func _style_line(label: RichTextLabel) -> void:
-	var font_size: int = roundi((22 if wide else 20) * float(label.get_meta("scale_by")))
+	var font_size: int = label.get_meta("sizes")[1 if wide else 0]
 	label.add_theme_font_size_override("normal_font_size", font_size)
 	label.add_theme_font_size_override("bold_font_size", font_size)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
@@ -136,10 +146,12 @@ func _show_turns() -> void:
 			_style_line(label)
 
 
+# Scrolls to the newest turn. If it's too tall to fit, you see it from the top,
+# where the output text is.
 func _on_text_changed() -> void:
 	layout.call_deferred(wide)
 	await get_tree().process_frame
-	text.scroll_vertical = int(text.get_v_scroll_bar().max_value)
+	text.scroll_vertical = int((turns.get_child(-1) as Control).position.y)
 
 
 func layout(is_wide: bool) -> void:
