@@ -1,6 +1,7 @@
 extends Node
-# Talks to OpenRouter. There are three requests:
+# Talks to OpenRouter. There are four requests:
 #   check_key         does this key work?
+#   transcribe        what you said into the mic, as text
 #   check_sentence    the correction and the change, together
 #   write_text        the line you read, after Godot has applied the rules
 
@@ -8,6 +9,8 @@ const CHAT_URL: String = "https://openrouter.ai/api/v1/chat/completions"
 # Returns info about the key it's called with. It doesn't use a model.
 const KEY_INFO_URL: String = "https://openrouter.ai/api/v1/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
+const TRANSCRIBE_URL: String = "https://openrouter.ai/api/v1/audio/transcriptions"
+const TRANSCRIBE_MODEL: String = "openai/whisper-large-v3-turbo"
 
 # What the LLM picks when a sentence is about something that isn't in the scene.
 # Without it, it uses the cat when the sentence is about a horse.
@@ -21,6 +24,23 @@ const UNREACHABLE: String = "Couldn't reach OpenRouter."
 func check_key(key: String) -> String:
 	var reply: Dictionary = await _request(KEY_INFO_URL, key, HTTPClient.METHOD_GET, "")
 	return reply["error"]
+
+
+# "wav" is a WAV file in base64. Returns { "error", "text" }.
+func transcribe(wav: String) -> Dictionary:
+	var reply: Dictionary = await _request_with_saved_key(TRANSCRIBE_URL, JSON.stringify({
+		"model": TRANSCRIBE_MODEL,
+		"input_audio": { "data": wav, "format": "wav" },
+		# Without this it guesses, and it can take a short German sentence for English.
+		"language": Settings.input_language,
+	}))
+	if not reply["error"].is_empty():
+		return reply
+	# It sometimes leaves two spaces between sentences.
+	var text: String = str(reply["body"].get("text", "")).replace("  ", " ").strip_edges()
+	if text.is_empty():
+		return { "error": "Didn't hear any words." }
+	return { "error": "", "text": text }
 
 
 # Returns { "error", "correction", "why", "set_node" }.
@@ -148,11 +168,8 @@ func _chat(system: String, user: String, schema_name: String, schema: Dictionary
 			{ "role": "user", "content": user },
 		],
 	}, "", false)   # false keeps the schema in order, so the correction comes first
-	var reply: Dictionary = await _request(CHAT_URL, Settings.key, HTTPClient.METHOD_POST, body)
+	var reply: Dictionary = await _request_with_saved_key(CHAT_URL, body)
 	if not reply["error"].is_empty():
-		if reply["error"] == KEY_REFUSED:
-			Settings.key_works = false
-			Settings.key_problem = KEY_REFUSED
 		return reply
 
 	var content: Variant = null
@@ -172,6 +189,15 @@ func _chat(system: String, user: String, schema_name: String, schema: Dictionary
 func cancel() -> void:
 	for http: Node in get_children():
 		http.queue_free()
+
+
+# Returns { "error", "body" }.
+func _request_with_saved_key(url: String, body: String) -> Dictionary:
+	var reply: Dictionary = await _request(url, Settings.key, HTTPClient.METHOD_POST, body)
+	if reply["error"] == KEY_REFUSED:
+		Settings.key_works = false
+		Settings.key_problem = KEY_REFUSED
+	return reply
 
 
 # Returns { "error", "body" }.
