@@ -205,6 +205,7 @@ func _set_busy(now_busy: bool) -> void:
 func _show_problem(label: RichTextLabel, problem: String) -> void:
 	if problem == Llm.KEY_REFUSED:
 		problem = "Your key has stopped working. You can enter another one on the main menu."
+	label.theme_type_variation = &"SansText"
 	label.text = problem
 	label.add_theme_color_override("default_color", GREY)
 

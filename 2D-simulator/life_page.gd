@@ -27,7 +27,7 @@ var stipend: bool = [true, false].pick_random()
 
 
 func show_new_life() -> void:
-	_start_page(CELL, "Heimatlos im Ausland")
+	_start_page(CELL, "Heimatlos im Ausland", &"PageTitle")
 	var choices: HBoxContainer = HBoxContainer.new()
 	choices.add_theme_constant_override("separation", 6)
 	column.add_child(choices)
@@ -47,7 +47,7 @@ func show_new_life() -> void:
 
 
 func show_release() -> void:
-	_start_page(OFFICE, "Release form")
+	_start_page(OFFICE, "Release form", &"PageTitle")
 	var card: VBoxContainer = _add_card()
 	_add_row(card, "Job", JOBS[job], func() -> void:
 		job = "guard" if job == "greeter" else "greeter"
@@ -67,7 +67,7 @@ func show_release() -> void:
 func show_day_over() -> void:
 	var life: Dictionary = Run.life
 	var today: Dictionary = life["today"]
-	_start_page(null, "Day %d" % life["day"])
+	_start_page(null, "Day %d" % life["day"], &"StoryTitle")
 
 	var money: VBoxContainer = _add_card()
 	if today["money"] > 0:
@@ -100,7 +100,7 @@ func show_day_over() -> void:
 
 
 func show_life_over(days: int) -> void:
-	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"])
+	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"], &"StoryTitle")
 	_add_button("New life", func() -> void:
 		gender = GENDERS.keys().pick_random()
 		job = JOBS.keys().pick_random()
@@ -110,14 +110,15 @@ func show_life_over(days: int) -> void:
 
 # The parts of a page
 
-func _start_page(image: Texture2D, title: String) -> void:
+# A StoryTitle is part of the story, like a chapter heading, so it has the story's font.
+func _start_page(image: Texture2D, title: String, type: StringName) -> void:
 	for old: Node in column.get_children():
 		column.remove_child(old)
 		old.queue_free()
 	drawing.texture = image
 	picture.visible = image != null
 	var label: Label = Label.new()
-	label.theme_type_variation = &"PageTitle"
+	label.theme_type_variation = type
 	label.text = title
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)
