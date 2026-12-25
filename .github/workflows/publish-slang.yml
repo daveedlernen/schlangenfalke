@@ -1,7 +1,7 @@
 # Exports the simulator for the web on every push and publishes it to a folder of
 # the gh-pages branch, which GitHub Pages serves. master publishes to
-# 2D-simulator/, and every other branch to a folder with its own name. Deleting a
-# branch removes the folder with its name, except for 2D-simulator/.
+# 2D-simulator/, the 2D-simulator branch to 2D-simulator-test/, and every other
+# branch to a folder with its own name. Deleting a branch removes its folder.
 # Slang isn't published from here. slang/ stays the way it is, and the slang branch
 # has the version that's on it.
 name: Publish the simulator
@@ -54,6 +54,7 @@ jobs:
         run: |
           case "$GITHUB_REF_NAME" in
             master) folder="2D-simulator" ;;
+            2D-simulator) folder="2D-simulator-test" ;;
             *) folder="$GITHUB_REF_NAME" ;;
           esac
           pages="$RUNNER_TEMP/pages"
@@ -83,13 +84,12 @@ jobs:
           exit 1
 
   remove:
-    # 2D-simulator/ is master's page, so it stays when the branch it's named
-    # after is deleted.
-    if: github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref != '2D-simulator'
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      BRANCH: ${{ github.event.ref }}
+      # 2D-simulator/ is master's page, so it stays.
+      FOLDER: ${{ github.event.ref == '2D-simulator' && '2D-simulator-test' || github.event.ref }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -102,12 +102,12 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin gh-pages
             git reset --hard FETCH_HEAD
-            if [ ! -d "$BRANCH" ]; then
-              echo "There's no $BRANCH/ folder."
+            if [ ! -d "$FOLDER" ]; then
+              echo "There's no $FOLDER/ folder."
               exit 0
             fi
-            git rm -rq -- "$BRANCH"
-            git commit -m "Remove $BRANCH/, its branch was deleted"
+            git rm -rq -- "$FOLDER"
+            git commit -m "Remove $FOLDER/, its branch was deleted"
             if git push origin HEAD:gh-pages; then
               exit 0
             fi
