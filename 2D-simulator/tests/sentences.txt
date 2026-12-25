@@ -143,3 +143,67 @@ de | - | Die Katze macht die Tür auf. | no | fridge open | cat floor awake dry,
 # Asking changes nothing
 de | - | Wo ist der Apfel? | no | - | cat floor awake dry, fridge closed, water off, apple fridge
 de | - | Ist der Kühlschrank offen? | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+
+
+== scene_3
+
+# The apple goes back and forth
+de | - | Die Katze gibt dem Hund den Apfel. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+de | - | Der Hund nimmt den Apfel. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+de | - | Der Hund klaut den Apfel. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+de | - | Der Hund bekommt den Apfel von der Katze. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+de | - | Der Hund hat den Apfel. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+de | - | Gib dem Hund den Apfel! | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+de | apple with_dog | Der Hund gibt der Katze den Apfel. | no | apple with_cat | cat left awake, dog right awake, apple with_cat
+de | apple with_dog | Der Apfel ist neben der Katze. | no | apple with_cat | cat left awake, dog right awake, apple with_cat
+de | - | Die Katze gibt den Hund den Apfel. | yes | apple with_dog | cat left awake, dog right awake, apple with_cat
+de | - | Die Katze gibt dem Hund der Apfel. | yes | apple with_dog | cat left awake, dog right awake, apple with_cat
+
+# Both have to be awake for that
+de | dog asleep | Die Katze gibt dem Hund den Apfel. | no | apple with_dog | cat left awake, dog right asleep, apple with_cat
+de | cat asleep | Der Hund nimmt den Apfel. | no | apple with_dog | cat left asleep, dog right awake, apple with_cat
+de | dog asleep | Der Hund wacht auf und nimmt den Apfel. | no | dog awake, apple with_dog | cat left awake, dog right awake, apple with_dog
+
+# Eating it
+de | - | Die Katze frisst den Apfel. | no | apple eaten_by_cat | cat left awake, dog right awake, apple eaten_by_cat
+de | apple with_dog | Der Hund frisst den Apfel. | no | apple eaten_by_dog | cat left awake, dog right awake, apple eaten_by_dog
+de | apple with_dog | Der Hund isst den Apfel. | no | apple eaten_by_dog | cat left awake, dog right awake, apple eaten_by_dog
+de | - | Der Hund frisst den Apfel. | no | apple eaten_by_dog | cat left awake, dog right awake, apple with_cat
+de | apple with_dog | Die Katze frisst den Apfel. | no | apple eaten_by_cat | cat left awake, dog right awake, apple with_dog
+de | cat asleep | Die Katze frisst den Apfel. | no | apple eaten_by_cat | cat left asleep, dog right awake, apple with_cat
+de | apple with_dog, dog asleep | Der Hund frisst den Apfel. | no | apple eaten_by_dog | cat left awake, dog right asleep, apple with_dog
+de | dog asleep | Die Katze frisst den Apfel. | no | apple eaten_by_cat | cat left awake, dog right asleep, apple eaten_by_cat
+de | - | Die Katze gibt dem Hund den Apfel und der Hund frisst ihn. | no | apple with_dog, apple eaten_by_dog | cat left awake, dog right awake, apple eaten_by_dog
+de | - | Der Hund frisst der Apfel. | yes | apple eaten_by_dog | cat left awake, dog right awake, apple with_cat
+
+# Once it's eaten, it's gone
+de | apple eaten_by_cat | Die Katze gibt dem Hund den Apfel. | no | apple with_dog | cat left awake, dog right awake, apple eaten_by_cat
+de | apple eaten_by_cat | Der Hund frisst den Apfel. | no | apple eaten_by_dog | cat left awake, dog right awake, apple eaten_by_cat
+de | apple eaten_by_cat | Wo ist der Apfel? | no | - | cat left awake, dog right awake, apple eaten_by_cat
+
+# Sleeping and waking
+de | - | Der Hund schläft. | no | dog asleep | cat left awake, dog right asleep, apple with_cat
+de | - | Die Katze schläft ein. | no | cat asleep | cat left asleep, dog right awake, apple with_cat
+de | - | Der Hund und die Katze schlafen. | no | dog asleep, cat asleep | cat left asleep, dog right asleep, apple with_cat
+de | cat asleep, dog asleep | Der Hund wacht auf. | no | dog awake | cat left asleep, dog right awake, apple with_cat
+de | dog asleep | Der Hund ist wach. | no | dog awake | cat left awake, dog right awake, apple with_cat
+
+# They stay on their sides
+de | - | Die Katze ist links. | no | cat left | cat left awake, dog right awake, apple with_cat
+de | - | Der Hund geht zur Katze. | no | - | cat left awake, dog right awake, apple with_cat
+de | - | Die Katze läuft zum Hund. | no | - | cat left awake, dog right awake, apple with_cat
+de | - | Die Katze geht nach rechts. | no | - | cat left awake, dog right awake, apple with_cat
+
+# Things that aren't there
+de | - | Das Pferd frisst den Apfel. | no | - | cat left awake, dog right awake, apple with_cat
+
+# Asking changes nothing
+de | - | Wer hat den Apfel? | no | - | cat left awake, dog right awake, apple with_cat
+de | - | Schläft der Hund? | no | - | cat left awake, dog right awake, apple with_cat
+
+# The other languages
+en | - | The cat gives the apple to the dog. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+en | - | The cat give the dog the apple. | yes | apple with_dog | cat left awake, dog right awake, apple with_cat
+es | - | El gato le da la manzana al perro. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+fr | - | Le chat donne la pomme au chien. | no | apple with_dog | cat left awake, dog right awake, apple with_dog
+tl | - | Ibinigay ng pusa ang mansanas sa aso. | no | apple with_dog | cat left awake, dog right awake, apple with_dog

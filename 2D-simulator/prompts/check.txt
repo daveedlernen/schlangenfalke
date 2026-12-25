@@ -35,7 +35,7 @@ In this game, whatever the player says becomes true. If the sentence "says" some
 - If several things happen, list them in the order they happen.
 - List only what the sentence itself says, not what else is true in the scene.
 - Don't judge whether something is allowed. List it anyway, and the game decides.
-- Never swap in something from the choices for something that isn't there. If the sentence is about someone or something that isn't in the choices, like a dog, the node is "not listed". If what it says about something isn't in the choices, like "The cat is in the garden" or "The cat is hungry", "to" is "not listed".
+- Never swap in something from the choices for something that isn't there. If the sentence is about someone or something that isn't in the choices, like a horse, the node is "not listed". If what it says about something isn't in the choices, like "The cat is in the garden" or "The cat is hungry", "to" is "not listed".
 - Pronouns refer to the sentences before.
 
 The choices, as node, to: what it means
@@ -60,7 +60,7 @@ The choices, as node, to: what it means
 - a noun without its capital letter
 - gender (der, die, das)
 - case. After "auf", "unter", "in", "an" and "neben", going somewhere takes the accusative ("auf den Tisch") and being somewhere takes the dative ("auf dem Tisch")
-- contractions: "zum" already contains "dem"
+- contractions. "zum" and "zur" are correct and already contain "dem" and "der", so "zum das" is wrong
 - verb forms
 - word order
 

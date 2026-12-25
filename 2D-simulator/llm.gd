@@ -10,7 +10,7 @@ const KEY_INFO_URL: String = "https://openrouter.ai/api/v1/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
 
 # What the LLM picks when a sentence is about something that isn't in the scene.
-# Without it, it takes the cat for a dog.
+# Without it, it uses the cat when the sentence is about a horse.
 const NOT_LISTED: String = "not listed"
 
 const KEY_REFUSED: String = "This key doesn't work."

@@ -184,6 +184,7 @@ func layout(is_wide: bool) -> void:
 		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
 		send_button.position = Vector2(size.x - 58, box.position.y)
 		send_button.size = Vector2(46, 48)
+	scene.set_wide(wide)
 	_fit_picture()
 
 

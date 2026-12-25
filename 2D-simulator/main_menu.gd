@@ -18,6 +18,7 @@ signal prompt_changed(open: bool)
 func _ready() -> void:
 	$List/Scene1.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_1.tscn"))
 	$List/Scene2.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_2.tscn"))
+	$List/Scene3.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_3.tscn"))
 	use_button.pressed.connect(_use_key)
 	key_box.text_submitted.connect(func(_text: String) -> void: _use_key())
 	key_box.text_changed.connect(func(_text: String) -> void: message.hide())
@@ -42,9 +43,11 @@ func layout(wide: bool) -> void:
 	title.add_theme_font_size_override("font_size", 30 if wide else 25)
 
 	var gap: float = 28 if wide else 18
-	# Smaller on a phone held sideways, so both scenes fit.
-	var picture: float = minf(156 if wide else 117, (size.y - header.offset_bottom - gap - 40) / 2)
-	var height: float = 2 * (picture + 8) + gap
+	var cards: int = list.get_child_count()
+	var gaps: float = gap * (cards - 1)
+	# Smaller on a phone held sideways, so every scene fits.
+	var picture: float = minf(156 if wide else 117, (size.y - header.offset_bottom - gaps - 24) / cards - 8)
+	var height: float = cards * (picture + 8) + gaps
 	list.add_theme_constant_override("separation", int(gap))
 	list.size = Vector2(minf(760, size.x - 64) if wide else size.x - 32, height)
 	list.position.x = (size.x - list.size.x) / 2

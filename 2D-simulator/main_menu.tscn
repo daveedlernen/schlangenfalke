@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://main_menu.gd" id="1"]
 [ext_resource type="Texture2D" path="res://images/scene_1_small.png" id="2"]
 [ext_resource type="Texture2D" path="res://images/scene_2_small.png" id="3"]
+[ext_resource type="Texture2D" path="res://images/scene_3_small.png" id="4"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -84,6 +85,30 @@ color = Color(0.047, 0.047, 0.0706, 1)
 layout_mode = 0
 theme_type_variation = &"BoldLabel"
 text = "Scene 2"
+vertical_alignment = 1
+
+[node name="Scene3" type="Button" parent="List"]
+layout_mode = 2
+theme_type_variation = &"CardButton"
+disabled = true
+alignment = 0
+
+[node name="Picture" type="TextureRect" parent="List/Scene3"]
+texture_filter = 1
+layout_mode = 0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+
+[node name="Line" type="ColorRect" parent="List/Scene3"]
+layout_mode = 0
+mouse_filter = 2
+color = Color(0.047, 0.047, 0.0706, 1)
+
+[node name="Name" type="Label" parent="List/Scene3"]
+layout_mode = 0
+theme_type_variation = &"BoldLabel"
+text = "Scene 3"
 vertical_alignment = 1
 
 [node name="Dim" type="ColorRect" parent="."]

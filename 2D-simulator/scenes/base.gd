@@ -7,11 +7,14 @@ extends Node2D
 # Each thing in the scene (a "node" in the prompts) has a Sprite2D with its name.
 # Each place it can be is a marker under Spots called <thing>_<place>. The
 # choices the LLM gets are read from those markers, so it can't ask for a place
-# that isn't drawn.
+# that isn't drawn. A scene can also have SpotsWide, with the same markers in other
+# positions, if things should be further apart on a wide screen.
 
 # The parts of the picture that have to fit on a wide and on a tall screen.
 @export var view_wide: Rect2
 @export var view_tall: Rect2
+
+var wide: bool = true
 
 # What's true right now, like { "cat": { "location": "floor", "state": "awake" } }
 var now: Dictionary = {}
@@ -44,6 +47,12 @@ var rules: Array[Dictionary] = []
 func _ready() -> void:
 	now = start.duplicate(true)
 	seen = start.duplicate(true)
+	_draw_now()
+
+
+# The screen calls this whenever its layout changes.
+func set_wide(is_wide: bool) -> void:
+	wide = is_wide
 	_draw_now()
 
 
@@ -173,13 +182,14 @@ func _kind(node: String, to: String) -> String:
 
 
 func _draw_now() -> void:
+	var spots: Node = $SpotsWide if wide and has_node("SpotsWide") else $Spots
 	for node: String in now:
 		var sprite: Sprite2D = get_node(node)
 		sprite.texture = picture_of(node)
 		# Things that can't move, like a fridge, stay where the scene has them.
 		if sprite.texture == null or not now[node].has("location"):
 			continue
-		var spot: Marker2D = $Spots.get_node("%s_%s" % [node, now[node]["location"]])
+		var spot: Marker2D = spots.get_node("%s_%s" % [node, now[node]["location"]])
 		# A spot marks the middle of the thing's bottom edge.
 		var size: Vector2 = sprite.texture.get_size()
 		sprite.offset = Vector2(-floorf(size.x / 2), -size.y)
