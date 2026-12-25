@@ -33,11 +33,14 @@ func transcribe(wav: String) -> Dictionary:
 		"input_audio": { "data": wav, "format": "wav" },
 		# Without this it guesses, and it can take a short German sentence for English.
 		"language": Settings.input_language,
+		# DeepInfra cuts the recording up at every pause and guesses each piece by itself.
+		"provider": { "ignore": ["deepinfra"] },
 	}))
 	if not reply["error"].is_empty():
 		return reply
-	# It sometimes leaves two spaces between sentences.
-	var text: String = str(reply["body"].get("text", "")).replace("  ", " ").strip_edges()
+	# Dots are pauses, not something you said.
+	var text: String = str(reply["body"].get("text", "")).replace("...", " ").replace("…", " ")
+	text = " ".join(text.split(" ", false))
 	if text.is_empty():
 		return { "error": "Didn't hear any words." }
 	return { "error": "", "text": text }

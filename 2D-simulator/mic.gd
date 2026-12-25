@@ -60,17 +60,40 @@ const SCRIPT: String = """
 			this.stop();
 		},
 
+		// Someone who's still looking for the next word leaves long pauses, and
+		// speech-to-text models write those as "..." or break the sentence up.
+		// This leaves at most 0.4 seconds of every pause.
+		shortenPauses(samples, rate) {
+			const size = rate / 50;   // 0.02 seconds
+			const loudness = [];
+			for (let at = 0; at < samples.length; at += size) {
+				const part = samples.subarray(at, at + size);
+				loudness.push(Math.sqrt(part.reduce((sum, sample) => sum + sample * sample, 0) / part.length));
+			}
+			// What counts as quiet depends on the noise in the room and how loud the voice is.
+			const sorted = [...loudness].sort((a, b) => a - b);
+			const noise = sorted[Math.floor(sorted.length * 0.1)];
+			const voice = sorted[Math.floor(sorted.length * 0.98)];
+			const quiet = Math.min(Math.max(noise * 3, voice * 0.05), voice * 0.3);
+
+			// Everything within 0.2 seconds of a sound stays.
+			const near = 10;
+			const keep = loudness.map((_, i) => loudness.slice(Math.max(0, i - near), i + near + 1).some((value) => value > quiet));
+			return samples.filter((_, i) => keep[Math.floor(i / size)]);
+		},
+
 		async toWav(blob) {
 			const rate = 16000;
 			// Decoding also converts the audio to this context's sample rate.
 			const context = new OfflineAudioContext(1, 1, rate);
 			const audio = await context.decodeAudioData(await blob.arrayBuffer());
-			const samples = new Float32Array(audio.length);
+			const mono = new Float32Array(audio.length);
 			for (let channel = 0; channel < audio.numberOfChannels; channel++) {
 				audio.getChannelData(channel).forEach((sample, i) => {
-					samples[i] += sample / audio.numberOfChannels;
+					mono[i] += sample / audio.numberOfChannels;
 				});
 			}
+			const samples = this.shortenPauses(mono, rate);
 
 			const size = samples.length * 2;
 			const view = new DataView(new ArrayBuffer(44 + size));
