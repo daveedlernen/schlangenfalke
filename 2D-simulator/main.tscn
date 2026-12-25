@@ -126,6 +126,22 @@ theme_type_variation = &"BoldLabel"
 horizontal_alignment = 2
 vertical_alignment = 1
 
+[node name="SendSpeech" type="Button" parent="Area/MenuPanel/Rows"]
+layout_mode = 2
+theme_type_variation = &"SettingButton"
+text = "Send speech right away:"
+alignment = 0
+
+[node name="Picked" type="Label" parent="Area/MenuPanel/Rows/SendSpeech"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -18.0
+theme_type_variation = &"BoldLabel"
+horizontal_alignment = 2
+vertical_alignment = 1
+
 [node name="MainMenu" type="Button" parent="Area/MenuPanel/Rows"]
 layout_mode = 2
 theme_type_variation = &"RowButton"

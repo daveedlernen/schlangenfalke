@@ -16,6 +16,7 @@ const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
 @onready var menu_panel: PanelContainer = $Area/MenuPanel
 @onready var input_row: Button = $Area/MenuPanel/Rows/Input
 @onready var output_row: Button = $Area/MenuPanel/Rows/Output
+@onready var send_speech_row: Button = $Area/MenuPanel/Rows/SendSpeech
 @onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
 @onready var picker: PanelContainer = $Area/Picker
 @onready var languages: VBoxContainer = $Area/Picker/Languages
@@ -32,6 +33,7 @@ func _ready() -> void:
 	dim.gui_input.connect(_on_dim_input)
 	input_row.pressed.connect(_toggle_picker.bind(input_row))
 	output_row.pressed.connect(_toggle_picker.bind(output_row))
+	send_speech_row.pressed.connect(_toggle_send_speech)
 	main_menu_row.pressed.connect(show_main_menu)
 	for language: String in Settings.LANGUAGES:
 		var button: Button = Button.new()
@@ -166,9 +168,17 @@ func _pick(language: String) -> void:
 	_close_picker()
 
 
+func _toggle_send_speech() -> void:
+	Settings.send_speech = not Settings.send_speech
+	Settings.save()
+	_show_picked()
+	_close_picker()
+
+
 func _show_picked() -> void:
 	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
 	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
+	send_speech_row.get_node("Picked").text = "On" if Settings.send_speech else "Off"
 
 
 # A small triangle made of blocks, like the rest of the pixel art.

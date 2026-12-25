@@ -1,7 +1,8 @@
 extends Control
 # The frame around any scene: the picture, the text, the box you type in. This is
 # also where a turn happens, from your sentence to the line you read. The mic
-# puts what you say in the box, so you can fix it before you send it.
+# puts what you say in the box, so you can fix it before you send it. A setting in
+# the Menu sends it right away instead.
 
 const RED: Color = Color("ff7466")
 const PALE: Color = Color("fbf4e4")
@@ -136,10 +137,12 @@ func _on_listening() -> void:
 func _on_recorded(wav: String) -> void:
 	_show_talking("Transcribing…", false)
 	var heard: Dictionary = await Llm.transcribe(wav)
-	if heard["error"].is_empty():
-		_stop_talking(heard["text"])
-	else:
+	if not heard["error"].is_empty():
 		_on_talk_failed(heard["error"])
+		return
+	_stop_talking(heard["text"])
+	if Settings.send_speech:
+		_send()
 
 
 func _on_talk_failed(problem: String) -> void:
