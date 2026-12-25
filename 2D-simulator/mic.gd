@@ -66,18 +66,27 @@ const SCRIPT: String = """
 		// Calls "done" once you've talked and then been silent for 3 seconds. That's
 		// longer than most pauses in the middle of a sentence.
 		watchForSilence(stream, done) {
+			// Leaves out the rumble below a voice and the hiss above it.
 			const context = new AudioContext();
+			const low = new BiquadFilterNode(context, { type: "highpass", frequency: 200 });
+			const high = new BiquadFilterNode(context, { type: "lowpass", frequency: 4000 });
 			const analyser = context.createAnalyser();
-			context.createMediaStreamSource(stream).connect(analyser);
+			context.createMediaStreamSource(stream).connect(low).connect(high).connect(analyser);
+
 			const samples = new Float32Array(analyser.fftSize);
-			const heard = [];
-			let lastSound = performance.now();
+			const last = [];     // the last 5 values
+			const steady = [];   // the middle one of those 5 each time, which skips clicks
+			let lastVoice = performance.now();
 			const timer = setInterval(() => {
 				analyser.getFloatTimeDomainData(samples);
-				heard.push(this.loudness(samples));
-				if (heard.at(-1) > this.quietLevel(heard, 6)) {
-					lastSound = performance.now();
-				} else if (performance.now() - lastSound > 3000) {
+				last.push(this.loudness(samples));
+				if (last.length > 5) {
+					last.shift();
+				}
+				steady.push(this.percentile(last, 0.5));
+				if (this.isVoice(steady)) {
+					lastVoice = performance.now();
+				} else if (performance.now() - lastVoice > 3000) {
 					done();
 				}
 			}, 50);
@@ -87,19 +96,24 @@ const SCRIPT: String = """
 			};
 		},
 
-		loudness(samples) {
-			return Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+		// Whether the newest value is a voice. A room is never completely silent, so
+		// this compares it with your voice so far and with the last 3 seconds.
+		// Until you've talked, "voice" is only the noise in the room, so everything
+		// counts as a voice and it keeps listening.
+		isVoice(steady) {
+			// As loud as the loudest 0.3 seconds.
+			const voice = [...steady].sort((a, b) => b - a)[Math.min(5, steady.length - 1)];
+			const recent = this.percentile(steady.slice(-60), 0.5);
+			const quiet = Math.max(voice * 0.15, Math.min(recent * 1.6, voice * 0.35));
+			return voice < 0.004 || steady.at(-1) > quiet;
 		},
 
-		// Anything up to this loud is a pause. It depends on the noise in the room
-		// and on how loud the voice is. "count" is how many of the values make up
-		// 0.3 seconds. A shorter sound, like a click, doesn't count as a voice, and
-		// without a voice this is lower than the noise, so nothing is a pause yet.
-		quietLevel(values, count) {
-			const sorted = [...values].sort((a, b) => a - b);
-			const noise = sorted[Math.floor(sorted.length * 0.1)];
-			const voice = sorted[Math.max(0, sorted.length - count)];
-			return Math.min(Math.max(noise * 3, voice * 0.05), voice * 0.3);
+		percentile(values, part) {
+			return [...values].sort((a, b) => a - b)[Math.floor(values.length * part)];
+		},
+
+		loudness(samples) {
+			return Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
 		},
 
 		// Someone who's still looking for the next word leaves long pauses, and
@@ -111,7 +125,10 @@ const SCRIPT: String = """
 			for (let at = 0; at < samples.length; at += size) {
 				loudness.push(this.loudness(samples.subarray(at, at + size)));
 			}
-			const quiet = this.quietLevel(loudness, 15);
+			// What counts as quiet depends on the noise in the room and how loud the voice is.
+			const noise = this.percentile(loudness, 0.1);
+			const voice = this.percentile(loudness, 0.98);
+			const quiet = Math.min(Math.max(noise * 3, voice * 0.05), voice * 0.3);
 
 			// Everything within 0.2 seconds of a sound stays.
 			const near = 10;
