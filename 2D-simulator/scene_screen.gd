@@ -118,7 +118,8 @@ func _update_controls() -> void:
 	box.editable = not talking
 
 
-# The first tap starts listening and the second one stops.
+# The first tap starts listening. It stops by itself when you've finished talking,
+# or with a second tap.
 func _on_talk_pressed() -> void:
 	if listening:
 		_show_talking("Transcribing…", false)
