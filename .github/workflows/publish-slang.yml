@@ -8,7 +8,8 @@ name: Publish the simulator
 
 on:
   push:
-    branches: ["**"]
+    # hello has its own workflow, publish-hello.yml, for its page.
+    branches: ["**", "!hello"]
   # GitHub only runs this one from the copy of this file on master.
   delete:
 
