@@ -29,6 +29,7 @@ func _start() -> void:
 	_test_food()
 	_test_time()
 	_test_work()
+	_test_sounds()
 	_test_store()
 	_test_night()
 	_test_pictures()
@@ -296,6 +297,30 @@ func _test_work() -> void:
 	_do("customer", "good_morning")
 	_check("it isn't morning after 12:00", run.life["money"], 1)
 	_check("lunch comes after that", place._is_serving(), true)
+
+
+func _test_sounds() -> void:
+	_new_life()
+	_do("player", "goes_work")
+	var heard: Dictionary = { "right": [], "wrong": [] }
+	var last: AudioStream = null
+	var repeated: bool = false
+	for i: int in 200:
+		run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+		var said: String = ["good_day", "goodbye", ""].pick_random()
+		if said.is_empty():
+			place.apply_mistake()
+		else:
+			place.apply([{ "node": "customer", "to": said }])
+		var sound: AudioStream = place.get_node("Sound").stream
+		var kind: String = "right" if said == "good_day" else "wrong"
+		if not sound in heard[kind]:
+			heard[kind].append(sound)
+		repeated = repeated or sound == last
+		last = sound
+	_check("four sounds for the right words", heard["right"].size() == 4 and heard["right"].all(func(sound: AudioStream) -> bool: return sound in place.right_sounds), true)
+	_check("five sounds for the wrong ones", heard["wrong"].size() == 5 and heard["wrong"].all(func(sound: AudioStream) -> bool: return sound in place.wrong_sounds), true)
+	_check("never the same one twice in a row", repeated, false)
 
 
 func _test_store() -> void:

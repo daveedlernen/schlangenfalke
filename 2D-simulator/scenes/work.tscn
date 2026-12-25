@@ -6,12 +6,23 @@
 [ext_resource type="Texture2D" path="res://images/life/guard.png" id="guard"]
 [ext_resource type="Texture2D" path="res://images/life/work.png" id="work"]
 [ext_resource type="Texture2D" path="res://images/life/till.png" id="till"]
+[ext_resource type="AudioStream" path="res://sounds/right_two_notes_up.wav" id="two_notes_up"]
+[ext_resource type="AudioStream" path="res://sounds/right_three_notes_up.wav" id="three_notes_up"]
+[ext_resource type="AudioStream" path="res://sounds/right_soft_bell.wav" id="soft_bell"]
+[ext_resource type="AudioStream" path="res://sounds/right_coin_in_the_till.wav" id="coin_in_the_till"]
+[ext_resource type="AudioStream" path="res://sounds/wrong_one_low_note.wav" id="one_low_note"]
+[ext_resource type="AudioStream" path="res://sounds/wrong_two_notes_down.wav" id="two_notes_down"]
+[ext_resource type="AudioStream" path="res://sounds/wrong_dull_thud.wav" id="dull_thud"]
+[ext_resource type="AudioStream" path="res://sounds/wrong_short_buzzer.wav" id="short_buzzer"]
+[ext_resource type="AudioStream" path="res://sounds/wrong_confused_hum.wav" id="confused_hum"]
 
 [node name="Work" type="Node2D"]
 texture_filter = 1
 script = ExtResource("script")
 greeter = ExtResource("greeter")
 guard = ExtResource("guard")
+right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("soft_bell"), ExtResource("coin_in_the_till")])
+wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
 
 [node name="Door" type="Sprite2D" parent="."]
 position = Vector2(-88, -60)
@@ -31,3 +42,5 @@ centered = false
 [node name="Customer" type="Node2D" parent="."]
 position = Vector2(53, 28)
 script = ExtResource("person")
+
+[node name="Sound" type="AudioStreamPlayer" parent="."]

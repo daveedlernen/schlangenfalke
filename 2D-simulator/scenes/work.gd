@@ -117,9 +117,13 @@ const PHRASES: Dictionary = {
 
 @export var greeter: Texture2D
 @export var guard: Texture2D
+# What the greeter hears after the right and the wrong words.
+@export var right_sounds: Array[AudioStream]
+@export var wrong_sounds: Array[AudioStream]
 
 # How the last customer reacted.
 var _reaction: String = ""
+var _was_right: bool = false
 # The price you just said.
 var _said_price: int = 0
 
@@ -188,6 +192,7 @@ func _say(said: String) -> String:
 	var person: Dictionary = Run.life["person"]
 	if _fits(said):
 		Run.earn()
+		_was_right = true
 		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
 	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
 		_reaction = "The customer looks at the clock. It's %s." % Run.clock()
@@ -227,19 +232,32 @@ func apply(changes: Array) -> Dictionary:
 	if not _is_serving():
 		return super(changes)
 	_reaction = _confusion()
+	_was_right = false
 	for change: Dictionary in changes:
 		if change["to"] == "price":
 			_said_price = int(change.get("number", 0))
 	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
 	if fitting.is_empty():
 		fitting = changes.filter(func(change: Dictionary) -> bool: return change["to"] == "price")
-	return super((fitting if not fitting.is_empty() else changes).slice(0, 1))
+	var result: Dictionary = super((fitting if not fitting.is_empty() else changes).slice(0, 1))
+	_play_one_of(right_sounds if _was_right else wrong_sounds)
+	return result
 
 
 # Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
 	_reaction = _confusion() if _is_serving() else "You stay where you are."
+	if _is_serving():
+		_play_one_of(wrong_sounds)
 	return super()
+
+
+# Never the same one twice in a row.
+func _play_one_of(sounds: Array[AudioStream]) -> void:
+	if Run.life["job"] != "greeter":
+		return
+	$Sound.stream = sounds.filter(func(sound: AudioStream) -> bool: return sound != $Sound.stream).pick_random()
+	$Sound.play()
 
 
 func line(result: Dictionary, _had_mistake: bool) -> String:
