@@ -1,5 +1,6 @@
 extends Node
-# Records the mic. It only works in a browser, which asks for permission the first time.
+# Records the mic until you stop it, or until you've been silent for a while. It
+# only works in a browser, which asks for permission the first time.
 
 signal listening
 # The recording, as a WAV file in base64.
@@ -31,8 +32,10 @@ const SCRIPT: String = """
 				}
 				const chunks = [];
 				const recorder = new MediaRecorder(stream);
+				const stopWatching = this.watchForSilence(stream, () => this.stop());
 				recorder.ondataavailable = (event) => chunks.push(event.data);
 				recorder.onstop = async () => {
+					stopWatching();
 					release();
 					try {
 						tell("recorded", await this.toWav(new Blob(chunks)));
@@ -60,6 +63,45 @@ const SCRIPT: String = """
 			this.stop();
 		},
 
+		// Calls "done" once you've talked and then been silent for 3 seconds. That's
+		// longer than most pauses in the middle of a sentence.
+		watchForSilence(stream, done) {
+			const context = new AudioContext();
+			const analyser = context.createAnalyser();
+			context.createMediaStreamSource(stream).connect(analyser);
+			const samples = new Float32Array(analyser.fftSize);
+			const heard = [];
+			let lastSound = performance.now();
+			const timer = setInterval(() => {
+				analyser.getFloatTimeDomainData(samples);
+				heard.push(this.loudness(samples));
+				if (heard.at(-1) > this.quietLevel(heard, 6)) {
+					lastSound = performance.now();
+				} else if (performance.now() - lastSound > 3000) {
+					done();
+				}
+			}, 50);
+			return () => {
+				clearInterval(timer);
+				context.close();
+			};
+		},
+
+		loudness(samples) {
+			return Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+		},
+
+		// Anything up to this loud is a pause. It depends on the noise in the room
+		// and on how loud the voice is. "count" is how many of the values make up
+		// 0.3 seconds. A shorter sound, like a click, doesn't count as a voice, and
+		// without a voice this is lower than the noise, so nothing is a pause yet.
+		quietLevel(values, count) {
+			const sorted = [...values].sort((a, b) => a - b);
+			const noise = sorted[Math.floor(sorted.length * 0.1)];
+			const voice = sorted[Math.max(0, sorted.length - count)];
+			return Math.min(Math.max(noise * 3, voice * 0.05), voice * 0.3);
+		},
+
 		// Someone who's still looking for the next word leaves long pauses, and
 		// speech-to-text models write those as "..." or break the sentence up.
 		// This leaves at most 0.4 seconds of every pause.
@@ -67,14 +109,9 @@ const SCRIPT: String = """
 			const size = rate / 50;   // 0.02 seconds
 			const loudness = [];
 			for (let at = 0; at < samples.length; at += size) {
-				const part = samples.subarray(at, at + size);
-				loudness.push(Math.sqrt(part.reduce((sum, sample) => sum + sample * sample, 0) / part.length));
+				loudness.push(this.loudness(samples.subarray(at, at + size)));
 			}
-			// What counts as quiet depends on the noise in the room and how loud the voice is.
-			const sorted = [...loudness].sort((a, b) => a - b);
-			const noise = sorted[Math.floor(sorted.length * 0.1)];
-			const voice = sorted[Math.floor(sorted.length * 0.98)];
-			const quiet = Math.min(Math.max(noise * 3, voice * 0.05), voice * 0.3);
+			const quiet = this.quietLevel(loudness, 15);
 
 			// Everything within 0.2 seconds of a sound stays.
 			const near = 10;
