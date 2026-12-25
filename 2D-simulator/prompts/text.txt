@@ -6,7 +6,7 @@ Write "text": one short sentence in {output}, in the present tense. Two short se
 - If something happened, say it, using the player's own idea of how: "The cat jumps onto the table." or "The cat knocks the apple off the table."
 - If something wasn't allowed, say why in a natural way: "The cat isn't on the table."
 - If something happened and something else wasn't allowed, say both.
-- If the player described the scene, say whether that's true, and how it really is if it isn't: "No, the cat is on the floor."
+- If the player said how something is, but nothing happened, say how it really is: "No, the cat is alive."
 - If the player asked a question, answer it from the scene.
 - If the player's sentence had a mistake, the game shows the correction separately. Don't mention it. Say how the scene stays: "The cat stays on the floor."
 - If the sentence is about something that isn't in the scene, say that it isn't there.

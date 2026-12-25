@@ -9,6 +9,10 @@ const CHAT_URL: String = "https://openrouter.ai/api/v1/chat/completions"
 const KEY_INFO_URL: String = "https://openrouter.ai/api/v1/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
 
+# What the LLM picks when a sentence is about something that isn't in the scene.
+# Without it, it takes the cat for a dog.
+const NOT_LISTED: String = "not listed"
+
 const KEY_REFUSED: String = "This key doesn't work."
 const UNREACHABLE: String = "Couldn't reach OpenRouter."
 
@@ -34,17 +38,19 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 	var schema: Dictionary = _object({
 		"correction": { "type": "string" },
 		"why": { "type": "string" },
+		"kind": { "type": "string", "enum": ["asks", "says"] },
 		"set_node": {
 			"type": "array",
 			"items": _object({
-				"node": { "type": "string", "enum": choices.keys() },
-				"to": { "type": "string", "enum": values },
+				"node": { "type": "string", "enum": choices.keys() + [NOT_LISTED] },
+				"to": { "type": "string", "enum": values + [NOT_LISTED] },
 			}),
 		},
 	})
 	var system: String = _prompt("check", {
 		"mistakes": _section("check", Settings.input_language),
 		"choices": "\n".join(choice_lines),
+		"hints": scene.hints,
 	})
 	var user: String = "Scene now:\n%s\n\nSentences before this one:\n%s\n\nNew sentence:\n%s" % [
 		"\n".join(scene.describe()),
@@ -57,8 +63,10 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 
 	var content: Dictionary = reply["content"]
 	var changes: Array = []
-	if content.get("set_node") is Array:
-		changes = content["set_node"].filter(func(change: Variant) -> bool: return change is Dictionary)
+	# Whatever you say becomes true. Only a question changes nothing.
+	if content.get("kind") != "asks" and content.get("set_node") is Array:
+		changes = content["set_node"].filter(func(change: Variant) -> bool:
+			return change is Dictionary and change.get("to") in choices.get(change.get("node"), []))
 	var correction: String = str(content.get("correction", "")).strip_edges()
 	return {
 		"error": "",

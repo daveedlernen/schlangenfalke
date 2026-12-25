@@ -32,6 +32,7 @@ var unsaid: Array = []        # states not worth mentioning, like "dry"
 # How to say each place and state, for the LLM. A change that needs its own words
 # can have them too, like "dead to awake".
 var words: Dictionary = {}
+var hints: String = ""        # what the LLM has to know about words like "the door"
 # Each rule is a change with its conditions and its outcome:
 #   node, to    the change, like "cat" and ["floor", "windowsill"]
 #   only_if     (optional) conditions. Each one returns "" when it's met, and

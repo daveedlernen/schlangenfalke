@@ -49,6 +49,7 @@ func _init() -> void:
 		"running": "running",
 		"off": "off",
 	}
+	hints = "There's only one door, the fridge's. If the door opens or closes, the node is fridge. What gets out of the fridge ends up on the floor."
 	rules = [
 		{
 			"node": "cat", "to": ["floor", "counter", "sink"],

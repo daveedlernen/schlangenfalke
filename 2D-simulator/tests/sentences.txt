@@ -19,12 +19,15 @@ de | - | Die Katze geht zum das Fenster. | yes | cat windowsill | cat floor awak
 de | - | Die Katze gehen auf den Tisch. | yes | cat on_table | cat floor awake, apple on_table
 de | - | The cat goes to the table. | yes | cat on_table | cat floor awake, apple on_table
 
-# Describing and asking change nothing
-de | - | Die Katze ist auf dem Tisch. | no | - | cat floor awake, apple on_table
-de | - | Die Katze ist unter dem Tisch. | no | - | cat floor awake, apple on_table
-de | - | Die Katze schläft. | no | - | cat floor awake, apple on_table
+# Saying how things are makes it so
+de | - | Die Katze ist auf dem Tisch. | no | cat on_table | cat on_table awake, apple on_table
+de | - | Die Katze ist unter dem Tisch. | no | cat under_table | cat under_table awake, apple on_table
+de | - | Die Katze schläft. | no | cat asleep | cat floor asleep, apple on_table
 de | - | Die Katze ist tot. | no | - | cat floor awake, apple on_table
-de | - | Der Apfel liegt auf dem Boden. | no | - | cat floor awake, apple on_table
+de | - | Der Apfel liegt auf dem Boden. | no | apple floor | cat floor awake, apple on_table
+de | cat on_table | Der Apfel liegt auf dem Boden. | no | apple floor | cat on_table awake, apple floor
+
+# Asking changes nothing
 de | - | Wo ist die Katze? | no | - | cat floor awake, apple on_table
 de | - | Ist der Apfel auf dem Tisch? | no | - | cat floor awake, apple on_table
 
@@ -52,16 +55,16 @@ de | - | Die Katze geht in die Küche. | no | - | cat floor awake, apple on_tabl
 # The other languages
 en | - | The cat jumps onto the table. | no | cat on_table | cat on_table awake, apple on_table
 en | - | The cat jump onto the table. | yes | cat on_table | cat floor awake, apple on_table
-en | - | The cat is on the table. | no | - | cat floor awake, apple on_table
+en | - | The cat is on the table. | no | cat on_table | cat on_table awake, apple on_table
 es | - | El gato salta a la mesa. | no | cat on_table | cat on_table awake, apple on_table
 es | - | La gato va a la ventana. | yes | cat windowsill | cat floor awake, apple on_table
 es | - | El gato se duerme. | no | cat asleep | cat floor asleep, apple on_table
 fr | - | Le chat va à la fenêtre. | no | cat windowsill | cat windowsill awake, apple on_table
 fr | - | La chat va à la fenêtre. | yes | cat windowsill | cat floor awake, apple on_table
-fr | - | Le chat est sous la table. | no | - | cat floor awake, apple on_table
+fr | - | Le chat est sous la table. | no | cat under_table | cat under_table awake, apple on_table
 tl | - | Tumalon ang pusa sa mesa. | no | cat on_table | cat on_table awake, apple on_table
 tl | - | Natulog ang pusa. | no | cat asleep | cat floor asleep, apple on_table
-tl | - | Nasa mesa ang pusa. | no | - | cat floor awake, apple on_table
+tl | - | Nasa mesa ang pusa. | no | cat on_table | cat on_table awake, apple on_table
 
 
 == scene_2
@@ -122,8 +125,21 @@ de | fridge open | Die Katze schiebt den Apfel aus dem Kühlschrank. | no | appl
 de | fridge open, cat fridge, cat asleep | Der Apfel fällt aus dem Kühlschrank. | no | apple floor | cat fridge asleep dry, fridge open, water off, apple fridge
 de | fridge open, cat fridge, apple floor | Die Katze legt den Apfel in den Kühlschrank. | no | apple fridge | cat fridge awake dry, fridge open, water off, apple floor
 
-# Describing and asking change nothing
-de | fridge open, cat fridge | Der Kühlschrank ist zu. | no | - | cat fridge awake dry, fridge open, water off, apple fridge
-de | - | Der Kühlschrank ist offen. | no | - | cat floor awake dry, fridge closed, water off, apple fridge
-de | - | Das Wasser läuft. | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+# Saying how things are makes it so
+de | fridge open, cat fridge | Der Kühlschrank ist zu. | no | fridge closed | cat fridge dead dry, fridge closed, water off, apple fridge
+de | - | Der Kühlschrank ist offen. | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | - | Die Kühlschranktür ist offen. | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | - | Das Wasser läuft. | no | water running | cat floor awake dry, fridge closed, water running, apple fridge
+de | - | Die Katze ist in der Spüle. | no | cat sink | cat sink awake dry, fridge closed, water off, apple fridge
+
+# Commands, "ich" and the door
+de | - | Mach den Kühlschrank auf! | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | fridge open | Mach den Kühlschrank zu! | no | fridge closed | cat floor awake dry, fridge closed, water off, apple fridge
+de | - | Ich mache den Kühlschrank auf. | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | - | Öffne die Tür! | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | - | Die Tür geht auf. | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+de | - | Die Katze macht die Tür auf. | no | fridge open | cat floor awake dry, fridge open, water off, apple fridge
+
+# Asking changes nothing
 de | - | Wo ist der Apfel? | no | - | cat floor awake dry, fridge closed, water off, apple fridge
+de | - | Ist der Kühlschrank offen? | no | - | cat floor awake dry, fridge closed, water off, apple fridge

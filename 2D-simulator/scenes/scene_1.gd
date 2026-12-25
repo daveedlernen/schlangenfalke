@@ -19,6 +19,7 @@ func _init() -> void:
 		"awake": "awake",
 		"asleep": "asleep",
 	}
+	hints = "The cat sits on the windowsill when it goes to the window."
 	rules = [
 		{
 			"node": "cat", "to": ["floor", "windowsill", "on_table", "under_table"],
