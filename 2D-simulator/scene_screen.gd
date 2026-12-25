@@ -1,6 +1,7 @@
 extends Control
 # The frame around any scene: the picture, the text, the box you type in. This is
-# also where a turn happens, from your sentence to the line you read.
+# also where a turn happens, from your sentence to the line you read. The mic
+# puts what you say in the box, so you can fix it before you send it.
 
 const RED: Color = Color("ff7466")
 const PALE: Color = Color("fbf4e4")
@@ -18,11 +19,17 @@ const TYPED_SIZE: Array[int] = [16, 17]
 @onready var text: ScrollContainer = $Text
 @onready var turns: VBoxContainer = $Text/Turns
 @onready var box: LineEdit = $Sentence
+@onready var talk_button: Button = $Talk
 @onready var send_button: Button = $Send
 
 var scene: BaseScene
 var wide: bool = true
 var busy: bool = false
+# True from tapping the mic until the text is in the box.
+var talking: bool = false
+var listening: bool = false
+# What was in the box before you tapped the mic. It comes back if talking fails.
+var text_before_talking: String = ""
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
 
@@ -34,13 +41,20 @@ func open(file: PackedScene) -> void:
 func _ready() -> void:
 	picture.add_child(scene)
 	send_button.pressed.connect(_send)
+	talk_button.pressed.connect(_on_talk_pressed)
+	talk_button.draw.connect(_draw_talk_icon)
+	Mic.listening.connect(_on_listening)
+	Mic.recorded.connect(_on_recorded)
+	Mic.failed.connect(_on_talk_failed)
 	box.text_submitted.connect(func(_text: String) -> void: _send())
+	box.text_changed.connect(func(_text: String) -> void: _fit_box_text())
 	turns.minimum_size_changed.connect(_on_text_changed)
 	if not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
 
 func _exit_tree() -> void:
+	Mic.cancel()
 	Llm.cancel()
 
 
@@ -49,7 +63,7 @@ func _exit_tree() -> void:
 # bottom, you see that text, the correction if there is one, and what you typed.
 func _send() -> void:
 	var sentence: String = box.text.strip_edges()
-	if busy or sentence.is_empty():
+	if busy or talking or sentence.is_empty():
 		return
 	_set_busy(true)
 	box.clear()
@@ -93,7 +107,80 @@ func _send() -> void:
 
 func _set_busy(now_busy: bool) -> void:
 	busy = now_busy
-	send_button.disabled = busy
+	_update_controls()
+
+
+func _update_controls() -> void:
+	send_button.disabled = busy or talking
+	talk_button.disabled = busy or (talking and not listening)
+	talk_button.queue_redraw()
+	box.editable = not talking
+
+
+# The first tap starts listening and the second one stops.
+func _on_talk_pressed() -> void:
+	if listening:
+		_show_talking("Transcribing…", false)
+		Mic.stop()
+		return
+	text_before_talking = box.text
+	box.clear()
+	_show_talking("Waiting for the mic…", false)
+	Mic.start()
+
+
+func _on_listening() -> void:
+	_show_talking("Listening…", true)
+
+
+func _on_recorded(wav: String) -> void:
+	_show_talking("Transcribing…", false)
+	var heard: Dictionary = await Llm.transcribe(wav)
+	if heard["error"].is_empty():
+		_stop_talking(heard["text"])
+	else:
+		_on_talk_failed(heard["error"])
+
+
+func _on_talk_failed(problem: String) -> void:
+	_stop_talking(text_before_talking)
+	_show_problem(_add_line(_new_turn(), "", GREY, OUTPUT_SIZE), problem)
+
+
+func _show_talking(status: String, now_listening: bool) -> void:
+	talking = true
+	listening = now_listening
+	box.placeholder_text = status
+	_fit_box_text()
+	_update_controls()
+
+
+func _stop_talking(new_text: String) -> void:
+	talking = false
+	listening = false
+	box.placeholder_text = ""
+	_update_controls()
+	box.text = new_text
+	box.caret_column = new_text.length()
+	_fit_box_text()
+	if not DisplayServer.is_touchscreen_available():
+		box.grab_focus()   # so Enter sends it
+
+
+# A mic made of blocks, like the rest of the pixel art. While it listens, it's a
+# red square that stops it.
+func _draw_talk_icon() -> void:
+	if listening:
+		talk_button.draw_rect(Rect2((talk_button.size / 2 - Vector2(8, 8)).floor(), Vector2(16, 16)), RED)
+		return
+	var color: Color = talk_button.get_theme_color("font_disabled_color" if talk_button.disabled else "font_color")
+	var corner: Vector2 = (talk_button.size / 2 - Vector2(7, 12)).floor()
+	for part: Rect2 in [
+		Rect2(2, 0, 3, 7),   # the mic
+		Rect2(0, 4, 1, 4), Rect2(6, 4, 1, 4), Rect2(1, 8, 5, 1),   # the holder
+		Rect2(3, 9, 1, 2), Rect2(1, 11, 5, 1),   # the stand
+	]:
+		talk_button.draw_rect(Rect2(corner + part.position * 2, part.size * 2), color)
 
 
 func _show_problem(label: RichTextLabel, problem: String) -> void:
@@ -161,7 +248,6 @@ func layout(is_wide: bool) -> void:
 	side.visible = wide
 	send_button.text = "Send" if wide else "↑"
 	send_button.add_theme_font_size_override("font_size", 18 if wide else 24)
-	box.add_theme_font_size_override("font_size", 21 if wide else 16)
 
 	if wide:
 		var side_width: float = clampf(size.x / 4, 240, 380)
@@ -171,7 +257,9 @@ func layout(is_wide: bool) -> void:
 		text.position = Vector2(picture.size.x + 26, 84)
 		text.size = Vector2(side_width - 50, picture.size.y - 84 - 28)
 		box.position = Vector2(20, size.y - 68)
-		box.size = Vector2(size.x - 20 - 14 - 104 - 20, 50)
+		box.size = Vector2(size.x - 20 - 14 - 50 - 10 - 104 - 20, 50)
+		talk_button.position = Vector2(size.x - 184, size.y - 68)
+		talk_button.size = Vector2(50, 50)
 		send_button.position = Vector2(size.x - 124, size.y - 68)
 		send_button.size = Vector2(104, 50)
 	else:
@@ -181,11 +269,33 @@ func layout(is_wide: bool) -> void:
 		text.position = Vector2(16, picture_height)
 		text.size = Vector2(size.x - 32, text_height)
 		box.position = Vector2(12, picture_height + text_height)
-		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
+		box.size = Vector2(size.x - 12 - 8 - 46 - 8 - 46 - 12, 48)
+		talk_button.position = Vector2(size.x - 112, box.position.y)
+		talk_button.size = Vector2(46, 48)
 		send_button.position = Vector2(size.x - 58, box.position.y)
 		send_button.size = Vector2(46, 48)
+	_fit_box_text()
 	scene.set_wide(wide)
 	_fit_picture()
+
+
+# On a phone, a sentence that's too long for the box gets smaller letters, so you
+# can see all of it.
+func _fit_box_text() -> void:
+	var font_size: int = 21 if wide else 16
+	if not wide:
+		var font: Font = box.get_theme_font("font")
+		var room: float = box.size.x - box.get_theme_stylebox("normal").get_minimum_size().x - 2
+		while font_size > 12 and font.get_string_size(box.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
+			font_size -= 1
+	if font_size == box.get_theme_font_size("font_size"):
+		return
+	box.add_theme_font_size_override("font_size", font_size)
+	# The box stays scrolled to where the caret was in the old size. This scrolls
+	# it back to the start, and from there only as far as the caret needs.
+	var caret: int = box.caret_column
+	box.caret_column = 0
+	box.caret_column = caret
 
 
 # Every pixel of the drawing covers a whole number of pixels on the screen, so

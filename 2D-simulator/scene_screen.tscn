@@ -33,6 +33,10 @@ theme_override_constants/separation = 18
 layout_mode = 0
 keep_editing_on_text_submit = true
 
+[node name="Talk" type="Button" parent="."]
+layout_mode = 0
+theme_type_variation = &"SendButton"
+
 [node name="Send" type="Button" parent="."]
 layout_mode = 0
 theme_type_variation = &"SendButton"
