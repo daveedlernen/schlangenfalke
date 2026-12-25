@@ -89,3 +89,8 @@ func save_text(storage: String, item: String, text: String) -> void:
 		JavaScriptBridge.get_interface(storage).removeItem(item)
 	else:
 		JavaScriptBridge.get_interface(storage).setItem(item, text)
+
+
+# The folder the page is in, like "/schlangenfalke/dev/".
+func folder() -> String:
+	return str(JavaScriptBridge.get_interface("location").pathname).get_base_dir()

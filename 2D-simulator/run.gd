@@ -1,0 +1,422 @@
+extends Node
+# The life you're in: the day, the clock, your money, your hunger, your energy, your
+# Gesundheit and what you own. The numbers of the game are at the top of this file, and
+# only this file changes a life. A place asks whether something is allowed, and then
+# tells this file that you did it.
+
+const BLOCKS: Array[String] = ["morning", "midday", "afternoon", "evening"]
+const MIDDAY: int = 1
+const AFTERNOON: int = 2
+const EVENING: int = 3
+
+# Every waking block lasts four hours, starting at 6:00. A sentence uses up 24
+# minutes, right or wrong.
+const SENTENCES: int = 10
+const MINUTES: int = 24
+const FIRST_HOUR: int = 6
+# The end of the midday block is lunch, or two more customers.
+const LUNCH_SENTENCES: int = 2
+
+const STIPEND: int = 1
+# What a customer who got the right words pays you.
+const WAGES: Dictionary = { "greeter": 1, "guard": 1, "cashier": 2 }
+
+const START_HUNGER: int = 4
+const BLOCK_HUNGER: int = 2
+const NIGHT_HUNGER: int = 2
+const MAX_HUNGER: int = 10
+# Going to bed with more than this is a hungry night.
+const HUNGRY: int = 5
+
+const START_HEALTH: int = 3
+const MAX_HEALTH: int = 5
+const BASE_ENERGY: int = 4
+const MAX_ENERGY: int = 10
+const COSTS: Dictionary = {
+	"work": 4, "interview": 2, "store": 1, "cook": 1, "cat": 1, "book": 1, "ad": 1, "apply": 1,
+}
+
+const FOOD: Dictionary = {
+	"apple": { "price": 2, "fills": 2 },
+	"tuna": { "price": 4, "fills": 3 },
+	"sausage": { "price": 6, "fills": 5 },
+}
+const SOUP: int = 4
+# Every week, food costs €1 more and the soup fills you up 1 less.
+const WEEK: int = 7
+
+const ADS: int = 3
+const QUESTIONS: int = 8
+const RIGHT_ANSWERS: int = 6
+
+const SAVED_NAME: String = "heimatlos_life"
+const SAVED_FILE: String = "user://life.json"   # only used outside a browser
+
+const TOO_TIRED: String = "You're too tired for that today."
+
+# Empty when there's no life. new_life() shows what's in it.
+var life: Dictionary = {}
+# Off in the tests, so they don't touch your own life.
+var saves: bool = true
+
+
+func _ready() -> void:
+	_load()
+
+
+func exists() -> bool:
+	return not life.is_empty()
+
+
+func new_life(gender: String, job: String, stipend: bool) -> void:
+	life = {
+		"gender": gender,
+		"job": job,
+		"stipend": stipend,
+		"day": 0,
+		"block": 0,        # which of the BLOCKS it is
+		"used": 0,         # how many of its sentences are gone
+		"place": "home",   # or work, cafeteria, store, interview, bed
+		"money": 0,
+		"hunger": START_HUNGER,
+		"energy": 0,
+		"health": START_HEALTH,
+		"fridge": { "apple": 1 },
+		"fridge_open": true,
+		"pan": 0,          # cooked sausages
+		"basket": {},
+		"ads": 0,          # how many job ads you've read
+		"applied": false,
+		"asked": 0,        # how far the interview is
+		"right": 0,
+		"overtime": false,
+		"person": {},      # who's in front of you at work
+		"today": {},
+	}
+	_wake_up()
+	save()
+
+
+func _wake_up() -> void:
+	var stipend: int = STIPEND if life["stipend"] else 0
+	# What the page at the end of the day needs, and what you can only do once a day.
+	life["today"] = {
+		"money": life["money"],
+		"stipend": stipend,
+		"earned": 0,
+		"bought": {},
+		"worked": false,
+		"soup": false,
+		"cat": false,
+		"book": false,
+	}
+	life["day"] += 1
+	life["block"] = 0
+	life["used"] = 0
+	life["place"] = "home"
+	life["fridge_open"] = true
+	life["overtime"] = false
+	life["money"] += stipend
+	life["energy"] = mini(MAX_ENERGY, BASE_ENERGY + life["health"])
+
+
+# Time
+
+func clock() -> String:
+	var minutes: int = (FIRST_HOUR + life["block"] * 4) * 60 + life["used"] * MINUTES
+	return "%02d:%02d" % [minutes / 60, minutes % 60]
+
+
+func sentences_left() -> int:
+	return SENTENCES - life["used"]
+
+
+func use_sentence() -> void:
+	life["used"] += 1
+	if sentences_left() <= 0:
+		next_block()
+
+
+# When the evening is over you're in bed, wherever you were.
+func next_block() -> void:
+	life["used"] = 0
+	_get_hungry(BLOCK_HUNGER)
+	if life["block"] == EVENING:
+		life["place"] = "bed"
+		return
+	life["block"] += 1
+	if life["block"] == EVENING and life["place"] != "home":
+		_come_home()
+
+
+func weeks() -> int:
+	return (life["day"] - 1) / WEEK
+
+
+func _get_hungry(amount: int) -> void:
+	life["hunger"] = mini(MAX_HUNGER, life["hunger"] + amount)
+
+
+# Going places. This never uses up a sentence.
+
+func why_not_go(place: String) -> String:
+	var block: int = life["block"]
+	match place:
+		"work":
+			if life["today"]["worked"]:
+				return "You've already worked today."
+			if block > MIDDAY or (block == MIDDAY and sentences_left() <= LUNCH_SENTENCES):
+				return "It's too late. Your shift is from 10:00 to 14:00."
+		"cafeteria":
+			if block > MIDDAY:
+				return "The cafeteria only serves lunch, until 14:00."
+			if life["today"]["soup"]:
+				return "You've already had your soup today."
+		"store":
+			if block == 0:
+				return "The store isn't open yet. It opens at 10:00."
+			if block == EVENING:
+				return "The store is closed. It's open until 18:00."
+		"interview":
+			if not life["applied"]:
+				return "Nobody has invited you to an interview."
+			if block > AFTERNOON or (block == AFTERNOON and sentences_left() < QUESTIONS):
+				return "It's too late. The interview was at 14:00."
+		"bed":
+			if life["place"] != "home":
+				return "Your bed is at home."
+	return why_not_spend(place) if COSTS.has(place) else ""
+
+
+func go(place: String) -> void:
+	var from: String = life["place"]
+	match place:
+		"home":
+			_come_home()
+			# Shopping and the interview take up the whole afternoon.
+			if life["block"] == AFTERNOON and from in ["store", "interview"]:
+				next_block()
+			elif life["block"] == MIDDAY and from in ["work", "cafeteria"]:
+				next_block()
+			return
+		"bed":
+			while life["place"] != "bed":
+				next_block()
+			return
+		"work", "cafeteria":
+			if life["block"] == 0:
+				next_block()
+		"interview":
+			while life["block"] < AFTERNOON:
+				next_block()
+	if COSTS.has(place):
+		_spend(place)
+	if place == "work":
+		life["today"]["worked"] = true
+	if place == "interview":
+		life["asked"] = 0
+		life["right"] = 0
+	life["place"] = place
+
+
+func _come_home() -> void:
+	_pay()
+	life["place"] = "home"
+	life["fridge_open"] = true
+
+
+# Energy
+
+func why_not_spend(on: String) -> String:
+	return "" if life["energy"] >= COSTS[on] else TOO_TIRED
+
+
+func _spend(on: String) -> void:
+	life["energy"] -= COSTS[on]
+
+
+# Food
+
+func price(item: String) -> int:
+	return FOOD[item]["price"] + weeks()
+
+
+func soup_fills() -> int:
+	return maxi(0, SOUP - weeks())
+
+
+func has(item: String) -> bool:
+	return life["fridge"].has(item)
+
+
+func eat(item: String) -> void:
+	if item == "sausage":
+		life["pan"] -= 1
+	else:
+		_take(life["fridge"], item)
+	life["hunger"] = maxi(0, life["hunger"] - FOOD[item]["fills"])
+
+
+func cook() -> void:
+	_spend("cook")
+	_take(life["fridge"], "sausage")
+	life["pan"] += 1
+
+
+func eat_soup() -> void:
+	life["today"]["soup"] = true
+	life["hunger"] = maxi(0, life["hunger"] - soup_fills())
+
+
+# The store
+
+func basket_total() -> int:
+	var total: int = 0
+	for item: String in life["basket"]:
+		total += life["basket"][item] * price(item)
+	return total
+
+
+func put_in_basket(item: String) -> void:
+	life["basket"][item] = life["basket"].get(item, 0) + 1
+
+
+func put_back(item: String) -> void:
+	_take(life["basket"], item)
+
+
+# Whatever is in the basket is paid for on the way out.
+func _pay() -> void:
+	life["money"] -= basket_total()
+	for item: String in life["basket"]:
+		var amount: int = life["basket"][item]
+		life["fridge"][item] = life["fridge"].get(item, 0) + amount
+		var bought: Dictionary = life["today"]["bought"]
+		bought[item] = bought.get(item, 0) + amount * price(item)
+	life["basket"] = {}
+
+
+func _take(from: Dictionary, item: String) -> void:
+	from[item] -= 1
+	if from[item] <= 0:
+		from.erase(item)
+
+
+# Work
+
+func earn() -> void:
+	var wage: int = WAGES[life["job"]]
+	life["money"] += wage
+	life["today"]["earned"] += wage
+
+
+# The evening
+
+func be_with_cat() -> void:
+	_spend("cat")
+	life["today"]["cat"] = true
+
+
+func feed_cat() -> void:
+	_take(life["fridge"], "tuna")
+	be_with_cat()
+
+
+func read_book() -> void:
+	_spend("book")
+	life["today"]["book"] = true
+
+
+# A better job
+
+func read_ad() -> void:
+	_spend("ad")
+	life["ads"] += 1
+
+
+func apply_for_job() -> void:
+	_spend("apply")
+	life["applied"] = true
+
+
+# Returns true when that was the last question.
+func answer(was_right: bool) -> bool:
+	life["asked"] += 1
+	if was_right:
+		life["right"] += 1
+	if life["asked"] < QUESTIONS:
+		return false
+	life["applied"] = false
+	if was_hired():
+		life["job"] = "cashier"
+	return true
+
+
+func was_hired() -> bool:
+	return life["right"] >= RIGHT_ANSWERS
+
+
+# The night
+
+func is_hungry_night() -> bool:
+	return life["hunger"] > HUNGRY
+
+
+# The cat and the book only help if you don't go to bed hungry.
+func health_after_night() -> int:
+	if is_hungry_night():
+		return life["health"] - 1
+	var gained: int = int(life["today"]["cat"]) + int(life["today"]["book"])
+	return mini(MAX_HEALTH, life["health"] + gained)
+
+
+# Returns how many days you lived if you don't wake up again, and otherwise 0.
+func sleep() -> int:
+	life["health"] = health_after_night()
+	if life["health"] <= 0:
+		var days: int = life["day"]
+		life = {}
+		save()
+		return days
+	_get_hungry(NIGHT_HUNGER)
+	_wake_up()
+	save()
+	return 0
+
+
+# Saving. In a browser every branch's page shares the same storage, so the name has the
+# page's folder in it.
+
+func save() -> void:
+	if not saves:
+		return
+	var text: String = "" if life.is_empty() else JSON.stringify(life)
+	if Web.in_browser:
+		Web.save_text("localStorage", SAVED_NAME + Web.folder(), text)
+		return
+	var file: FileAccess = FileAccess.open(SAVED_FILE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(text)
+
+
+func _load() -> void:
+	var text: String = ""
+	if Web.in_browser:
+		text = Web.load_text("localStorage", SAVED_NAME + Web.folder())
+	elif FileAccess.file_exists(SAVED_FILE):
+		text = FileAccess.get_file_as_string(SAVED_FILE)
+	if text.is_empty():
+		return
+	var saved: Variant = JSON.parse_string(text)
+	if saved is Dictionary and saved.has("today"):
+		life = _whole_numbers(saved)
+
+
+# JSON turns every number into a float, and there are only whole ones in a life.
+func _whole_numbers(value: Variant) -> Variant:
+	if value is float:
+		return int(value)
+	if value is Dictionary:
+		for key: Variant in value:
+			value[key] = _whole_numbers(value[key])
+	return value

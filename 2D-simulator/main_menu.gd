@@ -3,6 +3,8 @@ extends Control
 # until OpenRouter has accepted the key.
 
 signal scene_picked(file: String)
+signal new_life_picked
+signal life_picked
 signal prompt_changed(open: bool)
 
 @onready var header: ColorRect = $Header
@@ -16,6 +18,11 @@ signal prompt_changed(open: bool)
 
 
 func _ready() -> void:
+	$List/NewLife.pressed.connect(func() -> void: new_life_picked.emit())
+	$List/Life.pressed.connect(func() -> void: life_picked.emit())
+	$List/Life.visible = Run.exists()
+	if Run.exists():
+		$List/Life/Name.text = "Continue day %d" % Run.life["day"]
 	$List/Scene1.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_1.tscn"))
 	$List/Scene2.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_2.tscn"))
 	$List/Scene3.pressed.connect(func() -> void: scene_picked.emit("res://scenes/scene_3.tscn"))
@@ -43,10 +50,10 @@ func layout(wide: bool) -> void:
 	title.add_theme_font_size_override("font_size", 30 if wide else 25)
 
 	var gap: float = 28 if wide else 18
-	var cards: int = list.get_child_count()
+	var cards: int = list.get_children().filter(func(card: Button) -> bool: return card.visible).size()
 	var gaps: float = gap * (cards - 1)
 	# Smaller on a phone held sideways, so every scene fits.
-	var picture: float = minf(156 if wide else 117, (size.y - header.offset_bottom - gaps - 24) / cards - 8)
+	var picture: float = minf(156 if wide else 117, (size.y - header.offset_bottom - gaps - 40) / cards - 8)
 	var height: float = cards * (picture + 8) + gaps
 	list.add_theme_constant_override("separation", int(gap))
 	list.size = Vector2(minf(760, size.x - 64) if wide else size.x - 32, height)

@@ -1,0 +1,275 @@
+extends LifeScene
+# The door of the supermarket, where every customer needs the right words from you. The
+# greeter says hello, goodbye and you're welcome, the guard shouts, and the cashier also
+# says prices. Whoever gets the right words pays, and then the next one comes.
+
+const LOOKS: Array[String] = ["plum", "teal", "rust", "forest"]
+
+# Who comes for each job. "expects" is what fits, "scene" is what you read when they come.
+const PEOPLE: Dictionary = {
+	"arrives": {
+		"expects": ["hello", "good_morning", "good_day"],
+		"scene": [
+			"A customer comes in.", "An old man comes in out of the rain.", "A woman with two empty bags comes in.",
+			"A customer comes in and looks at you.", "A student comes in with headphones on.",
+		],
+		"thanks": ["The greeting comes right back to you.", "The customer smiles and goes in.", "You get a nod and a smile."],
+	},
+	"leaves": {
+		"expects": ["goodbye"],
+		"scene": [
+			"A customer leaves with a full bag.", "An old woman is on her way out.", "A customer has everything and goes to the door.",
+		],
+		"thanks": ["The customer waves and leaves.", "The customer smiles on the way out."],
+	},
+	"thanks": {
+		"expects": ["you_are_welcome"],
+		"scene": [
+			"You hold the door for someone. „Danke schön!“", "You pick up a glove that someone dropped. „Vielen Dank!“",
+		],
+		"thanks": ["A friendly nod.", "The customer smiles and goes on."],
+	},
+	"pays": {
+		"expects": ["right_price"],
+		"scene": ["The groceries come to €%d. The customer waits for the price."],
+		"thanks": ["The customer counts out the coins.", "The customer pays and packs up."],
+	},
+	"smokes": {
+		"expects": ["no_smoking"],
+		"scene": ["Someone lights a cigarette in the doorway.", "A man walks in with a cigarette."],
+		"thanks": ["The cigarette goes out."],
+	},
+	"runs": {
+		"expects": ["no_running"],
+		"scene": ["A boy runs through the door.", "Someone is running between the shelves."],
+		"thanks": ["The running stops."],
+	},
+	"takes photos": {
+		"expects": ["no_photos"],
+		"scene": ["Someone takes photos of the other customers.", "A tourist takes a photo of you."],
+		"thanks": ["The camera disappears into a pocket."],
+	},
+	"touches": {
+		"expects": ["no_touching"],
+		"scene": ["Someone puts both hands on the clean glass door.", "Someone reaches for the alarm button."],
+		"thanks": ["The hands go back into the pockets."],
+	},
+	"sneaks off": {
+		"expects": ["stop"],
+		"scene": ["Someone walks out without paying.", "Someone goes through the door for staff.", "A man climbs over the barrier."],
+		"thanks": ["The person stops and turns around."],
+	},
+}
+const COMING: Dictionary = {
+	"greeter": ["arrives", "leaves", "arrives", "thanks"],
+	"guard": ["smokes", "runs", "takes photos", "touches", "sneaks off"],
+	"cashier": ["arrives", "pays", "thanks", "pays", "leaves"],
+}
+
+const MEANS: Dictionary = {
+	"hello": "a greeting for any time of the day, like \"Hallo\", \"Willkommen\" or \"Kann ich Ihnen helfen?\"",
+	"good_morning": "good morning",
+	"good_day": "good day, like \"Guten Tag\"",
+	"good_evening": "good evening or good night",
+	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
+	"you_are_welcome": "you're welcome, like \"Bitte schön\" or \"Gern geschehen\"",
+	"right_price": "the right price, which is €%d",
+	"wrong_price": "any other price",
+	"stop": "to stop or stand still, like \"Halt!\" or \"Stehen bleiben!\"",
+	"no_smoking": "not to smoke, or to put the cigarette out",
+	"no_running": "not to run, or to slow down",
+	"no_photos": "not to take photos, or to put the camera away",
+	"no_touching": "not to touch it, or to keep the hands off",
+}
+# What the game understands without asking the LLM.
+const PHRASES: Dictionary = {
+	"hello": ["Hallo", "Willkommen", "Herzlich willkommen", "Grüß Gott"],
+	"good_morning": ["Guten Morgen", "Morgen", "Schönen guten Morgen"],
+	"good_day": ["Guten Tag", "Tag", "Schönen guten Tag", "Mahlzeit"],
+	"good_evening": ["Guten Abend", "Gute Nacht"],
+	"goodbye": [
+		"Auf Wiedersehen", "Wiedersehen", "Tschüss", "Ciao", "Schönen Tag noch", "Einen schönen Tag noch",
+		"Bis bald", "Bis zum nächsten Mal", "Auf Wiedersehen und einen schönen Tag noch",
+	],
+	"you_are_welcome": ["Bitte", "Bitte schön", "Bitteschön", "Bitte sehr", "Gern geschehen", "Gerne", "Gern", "Kein Problem"],
+	"stop": ["Halt", "Stopp", "Stop", "Stehen bleiben", "Bleiben Sie stehen", "Halt stehen bleiben"],
+	"no_smoking": ["Nicht rauchen", "Rauchen verboten", "Bitte nicht rauchen", "Hier nicht rauchen", "Machen Sie die Zigarette aus"],
+	"no_running": ["Nicht rennen", "Nicht laufen", "Bitte nicht rennen", "Langsam", "Rennen verboten"],
+	"no_photos": ["Nicht fotografieren", "Keine Fotos", "Bitte nicht fotografieren", "Fotografieren verboten", "Keine Fotos bitte"],
+	"no_touching": ["Nicht anfassen", "Nicht berühren", "Bitte nicht anfassen", "Anfassen verboten", "Finger weg", "Hände weg"],
+}
+const NUMBERS: Array[String] = [
+	"null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
+	"dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn", "zwanzig",
+]
+
+@export var greeter: Texture2D
+@export var guard: Texture2D
+
+# How the last customer reacted.
+var _reaction: String = ""
+
+
+func _ready() -> void:
+	super()
+	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
+	if Run.life["person"].is_empty() and _is_serving():
+		_next_person()
+		_draw_now()
+
+
+func _is_serving() -> bool:
+	var life: Dictionary = Run.life
+	return life["block"] == Run.MIDDAY and (life["overtime"] or Run.sentences_left() > Run.LUNCH_SENTENCES)
+
+
+func _is_lunch() -> bool:
+	return Run.life["block"] == Run.MIDDAY and not _is_serving()
+
+
+func _next_person() -> void:
+	var before: Dictionary = Run.life["person"]
+	var kinds: Array = COMING[Run.life["job"]].filter(func(kind: String) -> bool:
+		return kind in ["arrives", "pays"] or kind != before.get("kind"))
+	var looks: Array = LOOKS.filter(func(look: String) -> bool: return look != before.get("look"))
+	var kind: String = kinds.pick_random()
+	var scenes: Array = PEOPLE[kind]["scene"].filter(func(text: String) -> bool:
+		return text != before.get("scene") or PEOPLE[kind]["scene"].size() == 1)
+	Run.life["person"] = {
+		"kind": kind, "look": looks.pick_random(), "scene": scenes.pick_random(), "price": randi_range(3, 20),
+	}
+
+
+func deeds() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _is_serving():
+		var words_for_job: Array = MEANS.keys().slice(0, 6)
+		if Run.life["job"] == "guard":
+			words_for_job = MEANS.keys().slice(8)
+		elif Run.life["job"] == "cashier":
+			words_for_job = MEANS.keys().slice(0, 8)
+		for said: String in words_for_job:
+			var means: String = MEANS[said]
+			if said == "right_price":
+				means = means % Run.life["person"]["price"]
+			result.append(_deed("customer", said, "the player tells the customer " + means, _say.bind(said)))
+		return result
+	if _is_lunch():
+		result.append(_deed("player", "works_on", "the player keeps working or works through lunch", _work_on))
+	result.append_array(_going_to(["cafeteria", "store", "interview", "home"]))
+	return result
+
+
+func _say(said: String) -> String:
+	var person: Dictionary = Run.life["person"]
+	var fits: bool = said in PEOPLE[person["kind"]]["expects"]
+	if said == "good_morning" and Run.life["used"] * Run.MINUTES >= 120:
+		fits = false
+	if fits:
+		Run.earn()
+		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
+	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
+		_reaction = "The customer looks at the clock. It's %s." % Run.clock()
+	elif said == "wrong_price":
+		_reaction = "The customer looks at the €%d on the till and shakes their head." % person["price"]
+	else:
+		_reaction = _confusion()
+	return ""
+
+
+func _confusion() -> String:
+	if Run.life["job"] == "guard":
+		return "The person looks at you and carries on."
+	return "The customer looks confused and walks on."
+
+
+func _work_on() -> String:
+	Run.life["overtime"] = true
+	_is_free = true
+	_reaction = "You skip lunch and stay at the door."
+	return ""
+
+
+func apply(changes: Array) -> Dictionary:
+	_reaction = _confusion() if _is_serving() else ""
+	return super(changes)
+
+
+# Someone who gets a wrong sentence walks on without paying.
+func apply_mistake() -> Dictionary:
+	_reaction = _confusion() if _is_serving() else "You stay where you are."
+	return super()
+
+
+func line(result: Dictionary, _had_mistake: bool) -> String:
+	return result["refused"] if _reaction.is_empty() else _reaction
+
+
+func finish_turn() -> void:
+	var was_serving: bool = _is_serving()
+	super()
+	if Run.life["place"] == "work" and _is_serving():
+		_next_person()
+	elif was_serving:
+		Run.life["person"] = {}
+	Run.save()
+	_draw_now()
+
+
+func opening() -> String:
+	if not _is_serving():
+		return what_is_next()
+	var starts: Dictionary = {
+		"greeter": "You put on the red vest and stand at the door. Every customer needs the right words from you.",
+		"guard": "You put on the cap and stand at the door. When someone does something wrong, you shout.",
+		"cashier": "You sit down at the till. Every customer needs the right words from you.",
+	}
+	return "%s\n%s" % [starts[Run.life["job"]], what_is_next()]
+
+
+func what_is_next() -> String:
+	if _is_serving():
+		var person: Dictionary = Run.life["person"]
+		var text: String = person["scene"]
+		return text % person["price"] if text.contains("%d") else text
+	if _is_lunch():
+		return "It's your lunch break. You can go to the cafeteria or keep working."
+	return "Your shift is over. Where do you go?"
+
+
+func read(sentence: String) -> Dictionary:
+	if not _is_serving():
+		return {}
+	var known: Dictionary = PHRASES.duplicate()
+	if Run.life["person"]["kind"] == "pays":
+		var price: int = Run.life["person"]["price"]
+		known["right_price"] = []
+		for amount: String in [NUMBERS[price], str(price)]:
+			for phrase: String in ["%s Euro", "%s Euro bitte", "Das macht %s Euro", "Das macht %s Euro bitte", "Das sind %s Euro", "Das kostet %s Euro"]:
+				known["right_price"].append(phrase % amount)
+	var offered: Array = choices()["customer"]
+	for said: String in known:
+		if not said in offered:
+			continue
+		for phrase: String in known[said]:
+			match compare(sentence, phrase):
+				"same":
+					return _read_as("customer", said)
+				"case":
+					return _read_as("customer", said, phrase + ("!" if said != "right_price" else "."), CAPITALS)
+	return {}
+
+
+func describe() -> PackedStringArray:
+	var lines: PackedStringArray = super()
+	lines.append("The player is at work, at the door of the supermarket.")
+	lines.append(what_is_next())
+	return lines
+
+
+func draw() -> void:
+	$Heimatlos.texture = guard if Run.life["job"] == "guard" else greeter
+	$Heimatlos.position.y = 77 - $Heimatlos.texture.get_height()
+	$Till.visible = Run.life["job"] == "cashier"
+	for look: String in LOOKS:
+		get_node(look).visible = _is_serving() and Run.life["person"].get("look") == look

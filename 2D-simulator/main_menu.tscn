@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" path="res://images/scene_1_small.png" id="2"]
 [ext_resource type="Texture2D" path="res://images/scene_2_small.png" id="3"]
 [ext_resource type="Texture2D" path="res://images/scene_3_small.png" id="4"]
+[ext_resource type="Texture2D" path="res://images/life/small.png" id="5"]
+[ext_resource type="Texture2D" path="res://images/life/small_home.png" id="6"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -38,6 +40,54 @@ vertical_alignment = 1
 
 [node name="List" type="VBoxContainer" parent="."]
 layout_mode = 0
+
+[node name="Life" type="Button" parent="List"]
+layout_mode = 2
+theme_type_variation = &"CardButton"
+disabled = true
+alignment = 0
+
+[node name="Picture" type="TextureRect" parent="List/Life"]
+texture_filter = 1
+layout_mode = 0
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Line" type="ColorRect" parent="List/Life"]
+layout_mode = 0
+mouse_filter = 2
+color = Color(0.047, 0.047, 0.0706, 1)
+
+[node name="Name" type="Label" parent="List/Life"]
+layout_mode = 0
+theme_type_variation = &"BoldLabel"
+text = "Continue"
+vertical_alignment = 1
+
+[node name="NewLife" type="Button" parent="List"]
+layout_mode = 2
+theme_type_variation = &"CardButton"
+disabled = true
+alignment = 0
+
+[node name="Picture" type="TextureRect" parent="List/NewLife"]
+texture_filter = 1
+layout_mode = 0
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Line" type="ColorRect" parent="List/NewLife"]
+layout_mode = 0
+mouse_filter = 2
+color = Color(0.047, 0.047, 0.0706, 1)
+
+[node name="Name" type="Label" parent="List/NewLife"]
+layout_mode = 0
+theme_type_variation = &"BoldLabel"
+text = "New life"
+vertical_alignment = 1
 
 [node name="Scene1" type="Button" parent="List"]
 layout_mode = 2

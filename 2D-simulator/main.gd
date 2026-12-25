@@ -1,12 +1,16 @@
 extends Control
-# Switches between the main menu and a scene. The Menu button is here because
-# it's on every screen.
+# Switches between the main menu, a scene and the pages of a life. The Menu button is
+# here because it's on every screen.
 #
 # The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
 # in a scene use 1 to 6, and would be drawn on top of the Menu otherwise.
 
 const MAIN_MENU: PackedScene = preload("res://main_menu.tscn")
 const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
+const LIFE_PAGE: PackedScene = preload("res://life_page.tscn")
+const LIFE_THEME: Theme = preload("res://life_theme.tres")
+const BACKGROUND: Color = Color("23262e")
+const LIFE_BACKGROUND: Color = Color("1a1014")
 
 @onready var area: Control = $Area
 @onready var screen: Control = $Area/Screen
@@ -20,9 +24,10 @@ const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
 @onready var picker: PanelContainer = $Area/Picker
 @onready var languages: VBoxContainer = $Area/Picker/Languages
 
-# The main menu or a scene, whichever is showing.
+# The main menu, a scene or a page of a life, whichever is showing.
 var current: Control
 var in_scene: bool = false
+var in_life: bool = false
 # The row whose list of languages is open, or null.
 var picking_for: Button = null
 
@@ -53,8 +58,11 @@ func _ready() -> void:
 
 func show_main_menu() -> void:
 	in_scene = false
+	in_life = false
 	var menu: Control = MAIN_MENU.instantiate()
 	menu.scene_picked.connect(show_scene)
+	menu.new_life_picked.connect(show_new_life)
+	menu.life_picked.connect(show_life)
 	# The key prompt covers everything, so the Menu waits until it's gone.
 	menu.prompt_changed.connect(func(open: bool) -> void:
 		menu_button.disabled = open
@@ -66,7 +74,30 @@ func show_scene(file: String) -> void:
 	in_scene = true
 	var scene_screen: Control = SCENE_SCREEN.instantiate()
 	scene_screen.open(load(file))
+	scene_screen.day_over.connect(show_life)
 	_show(scene_screen)
+
+
+func show_new_life() -> void:
+	_show_page().show_new_life()
+
+
+# Goes on wherever the life is: in one of its places, or in bed.
+func show_life() -> void:
+	in_life = true
+	if Run.life["place"] == "bed":
+		_show_page().show_day_over()
+	else:
+		show_scene(LifeScene.SCENES[Run.life["place"]])
+
+
+func _show_page() -> Control:
+	in_scene = true
+	in_life = true
+	var page: Control = LIFE_PAGE.instantiate()
+	page.life_goes_on.connect(show_life)
+	_show(page)
+	return page
 
 
 func _show(new_screen: Control) -> void:
@@ -78,6 +109,11 @@ func _show(new_screen: Control) -> void:
 	current = new_screen
 	screen.add_child(current)
 	main_menu_row.visible = in_scene
+	# A life is always in German, with English text.
+	input_row.visible = not in_life
+	output_row.visible = not in_life
+	area.theme = LIFE_THEME if in_life else null
+	RenderingServer.set_default_clear_color(LIFE_BACKGROUND if in_life else BACKGROUND)
 	_layout()
 
 

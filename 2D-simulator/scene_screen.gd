@@ -2,6 +2,12 @@ extends Control
 # The frame around any scene: the picture, the text, the box you type in. This is
 # also where a turn happens, from your sentence to the line you read.
 
+# Your evening is over, and you go to bed.
+signal day_over
+
+const STATUS: PackedScene = preload("res://status.tscn")
+const STATUS_HEIGHT: float = 78
+
 const RED: Color = Color("ff7466")
 const PALE: Color = Color("fbf4e4")
 const GREY: Color = Color("878d9b")
@@ -19,10 +25,15 @@ const TYPED_SIZE: Array[int] = [16, 17]
 @onready var turns: VBoxContainer = $Text/Turns
 @onready var box: LineEdit = $Sentence
 @onready var send_button: Button = $Send
+@onready var tags: Control = $Tags
+@onready var note: PanelContainer = $Note
 
 var scene: BaseScene
+# Only in a life: the strip with the day, your money and how you're doing.
+var status: Control = null
 var wide: bool = true
 var busy: bool = false
+var is_bedtime: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
 
@@ -36,6 +47,11 @@ func _ready() -> void:
 	send_button.pressed.connect(_send)
 	box.text_submitted.connect(func(_text: String) -> void: _send())
 	turns.minimum_size_changed.connect(_on_text_changed)
+	if scene is LifeScene:
+		status = STATUS.instantiate()
+		add_child(status)
+		_add_line(_new_turn(), scene.opening(), PALE, OUTPUT_SIZE)
+		_show_life()
 	if not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
@@ -48,6 +64,9 @@ func _exit_tree() -> void:
 # scene's rules, and the text is written from what really happened. From top to
 # bottom, you see that text, the correction if there is one, and what you typed.
 func _send() -> void:
+	if is_bedtime:
+		day_over.emit()
+		return
 	var sentence: String = box.text.strip_edges()
 	if busy or sentence.is_empty():
 		return
@@ -59,7 +78,9 @@ func _send() -> void:
 	var output: RichTextLabel = _add_line(turn, "…", GREY, OUTPUT_SIZE)
 	var typed: RichTextLabel = _add_line(turn, _plain(sentence), LIGHT_GREY, TYPED_SIZE, &"SansText")
 
-	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
+	var check: Dictionary = scene.read(sentence)
+	if check.is_empty():
+		check = await Llm.check_sentence(sentence, before, scene)
 	if not check["error"].is_empty():
 		_show_problem(output, check["error"])
 		if box.text.is_empty():
@@ -70,25 +91,110 @@ func _send() -> void:
 		return
 
 	var had_mistake: bool = not check["correction"].is_empty()
-	var result: Dictionary = { "happened": [], "revealed": [], "refused": "" }
+	var result: Dictionary
+	var place: String = _place()
 	if had_mistake:
 		_add_line(turn, mark_changes(sentence, check["correction"]), RED, CORRECTION_SIZE, &"SansText")
 		if not check["why"].is_empty():
 			_add_line(turn, _plain(check["why"]), RED, WHY_SIZE, &"SansText")
 		turn.move_child(typed, -1)
+		result = scene.apply_mistake()
 	else:
 		result = scene.apply(check["set_node"])
-
-	var line: Dictionary = await Llm.write_text(sentence, had_mistake, result, scene)
-	if line["error"].is_empty():
-		output.text = _plain(line["text"])
-		output.add_theme_color_override("default_color", PALE)
-	else:
-		_show_problem(output, line["error"])
-	if not had_mistake:
 		before.append(sentence)
 		before = before.slice(-3)
+
+	if _place() != place:
+		_leave_place(output)
+	else:
+		await _write(output, sentence, had_mistake, result)
+		_finish_turn(turn)
 	_set_busy(false)
+
+
+# The text for what happened. A place in a life has some of it ready.
+func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: Dictionary) -> void:
+	var text_now: String = scene.line(result, had_mistake)
+	if text_now.is_empty():
+		var written: Dictionary = await Llm.write_text(sentence, had_mistake, result, scene)
+		if not written["error"].is_empty():
+			_show_problem(output, written["error"])
+			return
+		text_now = written["text"]
+	output.text = _plain(text_now)
+	output.add_theme_color_override("default_color", PALE)
+
+
+# The rest of this is only for a life, where time passes and you go places.
+
+func _place() -> String:
+	return Run.life["place"] if scene is LifeScene else ""
+
+
+# Your sentence took you somewhere else. You read what it's like there.
+func _leave_place(output: RichTextLabel) -> void:
+	scene.finish_turn()
+	if _place() == "bed":
+		day_over.emit()
+		return
+	_open_place()
+	output.text = scene.opening()
+	output.add_theme_color_override("default_color", PALE)
+	_show_life()
+
+
+# Time passes, and that can end the evening or close the place you're in.
+func _finish_turn(turn: VBoxContainer) -> void:
+	if not scene is LifeScene:
+		return
+	var place: String = _place()
+	scene.finish_turn()
+	var next: String = scene.what_is_next()
+	if _place() == "bed":
+		next = "It's 22:00, and you can't keep your eyes open."
+		is_bedtime = true
+		box.hide()
+	elif _place() != place:
+		_open_place()
+		next = scene.opening()
+	if not next.is_empty():
+		_add_line(turn, next, PALE, OUTPUT_SIZE)
+	_show_life()
+	layout(wide)
+
+
+func _open_place() -> void:
+	picture.remove_child(scene)
+	scene.queue_free()
+	scene = load(LifeScene.SCENES[_place()]).instantiate()
+	picture.add_child(scene)
+	before.clear()
+	layout(wide)
+
+
+func _show_life() -> void:
+	status.show_life()
+	var on_phone: PackedStringArray = scene.note()
+	note.visible = not on_phone.is_empty()
+	if note.visible:
+		$Note/Lines/Title.text = on_phone[0]
+		$Note/Lines/Text.text = on_phone[1]
+	for old: Node in tags.get_children():
+		old.free()
+	for tag: Dictionary in scene.tags():
+		var label: Label = Label.new()
+		label.theme_type_variation = &"Tag"
+		label.text = tag["text"]
+		label.set_meta("at", tag["at"])
+		tags.add_child(label)
+	_place_tags()
+
+
+func _place_tags() -> void:
+	for label: Label in tags.get_children():
+		label.add_theme_font_size_override("font_size", 19 if wide else 14)
+		label.size = Vector2.ZERO
+		label.position = (scene.position + label.get_meta("at") * scene.scale - label.size / 2).round()
 
 
 func _set_busy(now_busy: bool) -> void:
@@ -159,44 +265,44 @@ func layout(is_wide: bool) -> void:
 		wide = is_wide
 		_show_turns()
 	side.visible = wide
-	send_button.text = "Send" if wide else "↑"
-	send_button.add_theme_font_size_override("font_size", 18 if wide else 24)
+	send_button.text = "Go to bed" if is_bedtime else "Send" if wide else "↑"
+	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
+	var status_height: float = 0.0 if status == null else STATUS_HEIGHT
 
 	if wide:
 		var side_width: float = clampf(size.x / 4, 240, 380)
 		picture.size = Vector2(size.x - side_width, size.y - 86)
 		side.position = Vector2(picture.size.x, 0)
 		side.size = Vector2(side_width, picture.size.y)
-		text.position = Vector2(picture.size.x + 26, 84)
-		text.size = Vector2(side_width - 50, picture.size.y - 84 - 28)
+		text.position = Vector2(picture.size.x + 26, 84 + status_height)
+		text.size = Vector2(side_width - 50, picture.size.y - text.position.y - 28)
 		box.position = Vector2(20, size.y - 68)
 		box.size = Vector2(size.x - 20 - 14 - 104 - 20, 50)
 		send_button.position = Vector2(size.x - 124, size.y - 68)
 		send_button.size = Vector2(104, 50)
 	else:
 		var text_height: float = clampf(turns.get_combined_minimum_size().y + 20, 52, size.y * 0.4)
-		var picture_height: float = minf(size.x * 400 / 390, size.y - text_height - 60)
+		var picture_height: float = minf(size.x * 400 / 390, size.y - status_height - text_height - 60)
 		picture.size = Vector2(size.x, picture_height)
-		text.position = Vector2(16, picture_height)
+		text.position = Vector2(16, picture_height + status_height)
 		text.size = Vector2(size.x - 32, text_height)
-		box.position = Vector2(12, picture_height + text_height)
+		box.position = Vector2(12, text.position.y + text_height)
 		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
 		send_button.position = Vector2(size.x - 58, box.position.y)
 		send_button.size = Vector2(46, 48)
+	if is_bedtime:
+		send_button.position.x = box.position.x
+		send_button.size.x = size.x - box.position.x * 2
 	scene.set_wide(wide)
-	_fit_picture()
-
-
-# Every pixel of the drawing covers a whole number of pixels on the screen, so
-# they all stay the same size. The room continues past the edges of the view.
-func _fit_picture() -> void:
-	var view: Rect2 = scene.view_wide if wide else scene.view_tall
-	var density: float = get_window().content_scale_factor
-	var fit: float = minf(picture.size.x / view.size.x, picture.size.y / view.size.y)
-	var zoom: float = maxf(floorf(fit * density), 1) / density
-	scene.scale = Vector2(zoom, zoom)
-	scene.position = ((picture.size / 2 - view.get_center() * zoom) * density).round() / density
+	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
+	if status != null:
+		status.position = Vector2(picture.size.x + 4, 76) if wide else Vector2(0, picture.size.y)
+		status.size = Vector2(side.size.x - 4 if wide else size.x, status_height)
+		note.position = Vector2(24, 19) if wide else Vector2(12, 8)
+		note.size = Vector2(minf(280, size.x - 12 - 108 - 24), 0)
+		tags.size = picture.size
+		_place_tags()
 
 
 func _plain(line: String) -> String:

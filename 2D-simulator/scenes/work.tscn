@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/work.gd" id="script"]
+[ext_resource type="Texture2D" path="res://images/life/greeter.png" id="greeter"]
+[ext_resource type="Texture2D" path="res://images/life/guard.png" id="guard"]
+[ext_resource type="Texture2D" path="res://images/life/work.png" id="work"]
+[ext_resource type="Texture2D" path="res://images/life/till.png" id="till"]
+[ext_resource type="Texture2D" path="res://images/life/person_plum.png" id="person_plum"]
+[ext_resource type="Texture2D" path="res://images/life/person_teal.png" id="person_teal"]
+[ext_resource type="Texture2D" path="res://images/life/person_rust.png" id="person_rust"]
+[ext_resource type="Texture2D" path="res://images/life/person_forest.png" id="person_forest"]
+
+[node name="Work" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+greeter = ExtResource("greeter")
+guard = ExtResource("guard")
+
+[node name="Door" type="Sprite2D" parent="."]
+position = Vector2(-88, -60)
+texture = ExtResource("work")
+centered = false
+
+[node name="Heimatlos" type="Sprite2D" parent="."]
+position = Vector2(9, 28)
+texture = ExtResource("greeter")
+centered = false
+
+[node name="Till" type="Sprite2D" parent="."]
+position = Vector2(29, 55)
+texture = ExtResource("till")
+centered = false
+
+[node name="plum" type="Sprite2D" parent="."]
+position = Vector2(53, 28)
+texture = ExtResource("person_plum")
+centered = false
+
+[node name="teal" type="Sprite2D" parent="."]
+position = Vector2(53, 28)
+texture = ExtResource("person_teal")
+centered = false
+
+[node name="rust" type="Sprite2D" parent="."]
+position = Vector2(53, 28)
+texture = ExtResource("person_rust")
+centered = false
+
+[node name="forest" type="Sprite2D" parent="."]
+position = Vector2(53, 28)
+texture = ExtResource("person_forest")
+centered = false

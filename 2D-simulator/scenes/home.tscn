@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/home.gd" id="script"]
+[ext_resource type="Texture2D" path="res://images/life/home_day.png" id="home_day"]
+[ext_resource type="Texture2D" path="res://images/life/home_night.png" id="home_night"]
+[ext_resource type="Texture2D" path="res://images/life/fridge_open.png" id="fridge_open"]
+[ext_resource type="Texture2D" path="res://images/life/fridge_closed.png" id="fridge_closed"]
+[ext_resource type="Texture2D" path="res://images/life/heimatlos.png" id="heimatlos"]
+[ext_resource type="Texture2D" path="res://images/life/heimatlos_back.png" id="heimatlos_back"]
+[ext_resource type="Texture2D" path="res://images/life/apple.png" id="apple"]
+[ext_resource type="Texture2D" path="res://images/life/tuna.png" id="tuna"]
+[ext_resource type="Texture2D" path="res://images/life/sausage.png" id="sausage"]
+[ext_resource type="Texture2D" path="res://images/life/book.png" id="book"]
+[ext_resource type="Texture2D" path="res://images/life/cat.png" id="cat"]
+[ext_resource type="Texture2D" path="res://images/life/pan.png" id="pan"]
+[ext_resource type="Texture2D" path="res://images/life/open_book.png" id="open_book"]
+
+[node name="Home" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+room_by_day = ExtResource("home_day")
+room_by_night = ExtResource("home_night")
+fridge_open = ExtResource("fridge_open")
+fridge_closed = ExtResource("fridge_closed")
+front = ExtResource("heimatlos")
+back = ExtResource("heimatlos_back")
+
+[node name="Room" type="Sprite2D" parent="."]
+position = Vector2(-88, -60)
+texture = ExtResource("home_day")
+centered = false
+
+[node name="Fridge" type="Sprite2D" parent="."]
+position = Vector2(0, 16)
+texture = ExtResource("fridge_open")
+centered = false
+
+[node name="apple" type="Sprite2D" parent="."]
+position = Vector2(8, 32)
+texture = ExtResource("apple")
+centered = false
+
+[node name="tuna" type="Sprite2D" parent="."]
+position = Vector2(7, 53)
+texture = ExtResource("tuna")
+centered = false
+
+[node name="sausage" type="Sprite2D" parent="."]
+position = Vector2(7, 46)
+texture = ExtResource("sausage")
+centered = false
+
+[node name="Book" type="Sprite2D" parent="."]
+position = Vector2(9, 12)
+texture = ExtResource("book")
+centered = false
+
+[node name="Cat" type="Sprite2D" parent="."]
+position = Vector2(28, 21)
+texture = ExtResource("cat")
+centered = false
+
+[node name="Pan" type="Sprite2D" parent="."]
+position = Vector2(57, 26)
+texture = ExtResource("pan")
+centered = false
+
+[node name="Heimatlos" type="Sprite2D" parent="."]
+position = Vector2(30, 28)
+texture = ExtResource("heimatlos")
+centered = false
+
+[node name="OpenBook" type="Sprite2D" parent="."]
+position = Vector2(31, 50)
+texture = ExtResource("open_book")
+centered = false
