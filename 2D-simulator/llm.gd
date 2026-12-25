@@ -51,28 +51,32 @@ func transcribe(wav: String) -> Dictionary:
 func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScene) -> Dictionary:
 	var choices: Dictionary = scene.choices()
 	var values: Array = []
-	var choice_lines: PackedStringArray = []
 	for node: String in choices:
 		for value: String in choices[node]:
-			choice_lines.append("- %s, %s: the %s is %s" % [node, value, node, scene.words[value]])
 			if not values.has(value):
 				values.append(value)
 
-	var schema: Dictionary = _object({
+	var change: Dictionary = {
+		"node": { "type": "string", "enum": choices.keys() + [NOT_LISTED] },
+		"to": { "type": "string", "enum": values + [NOT_LISTED] },
+	}
+	if scene.tells_numbers:
+		change["number"] = { "type": "integer" }
+	var answer: Dictionary = {
 		"correction": { "type": "string" },
 		"why": { "type": "string" },
 		"kind": { "type": "string", "enum": ["asks", "says"] },
 		"set_node": {
 			"type": "array",
-			"items": _object({
-				"node": { "type": "string", "enum": choices.keys() + [NOT_LISTED] },
-				"to": { "type": "string", "enum": values + [NOT_LISTED] },
-			}),
+			"items": _object(change),
 		},
-	})
-	var system: String = _prompt("check", {
-		"mistakes": _section("check", Settings.input_language),
-		"choices": "\n".join(choice_lines),
+	}
+	if not scene.tells_questions:
+		answer.erase("kind")
+	var schema: Dictionary = _object(answer)
+	var system: String = _prompt(scene.check_prompt, scene, {
+		"mistakes": _section("check", scene.input_language()),
+		"choices": "\n".join(scene.choice_lines()),
 		"hints": scene.hints,
 	})
 	var user: String = "Scene now:\n%s\n\nSentences before this one (already checked, maybe in another language):\n%s\n\nNew sentence:\n%s" % [
@@ -124,7 +128,7 @@ func write_text(sentence: String, had_mistake: bool, result: Dictionary, scene: 
 	if not scene.out_of_sight.is_empty():
 		user += "\n\nWhat nobody knows, you don't know either. Don't answer yes or no about it, and don't say that anything happened to it."
 	var schema: Dictionary = _object({ "text": { "type": "string" } })
-	var reply: Dictionary = await _chat(_prompt("text", {}), user, "text", schema)
+	var reply: Dictionary = await _chat(_prompt(scene.text_prompt, scene, { "hints": scene.text_hints }), user, "text", schema)
 	if not reply["error"].is_empty():
 		return reply
 	return { "error": "", "text": str(reply["content"].get("text", "")).strip_edges() }
@@ -140,10 +144,10 @@ func _object(properties: Dictionary) -> Dictionary:
 
 
 # The part of prompts/<file>.txt before the first "== ", with its {blanks} filled in.
-func _prompt(file: String, blanks: Dictionary) -> String:
+func _prompt(file: String, scene: BaseScene, blanks: Dictionary) -> String:
 	var text: String = FileAccess.get_file_as_string("res://prompts/%s.txt" % file)
-	blanks["input"] = Settings.LANGUAGES[Settings.input_language]["english"]
-	blanks["output"] = Settings.LANGUAGES[Settings.output_language]["english"]
+	blanks["input"] = Settings.LANGUAGES[scene.input_language()]["english"]
+	blanks["output"] = Settings.LANGUAGES[scene.output_language()]["english"]
 	return text.get_slice("\n== ", 0).format(blanks).strip_edges()
 
 

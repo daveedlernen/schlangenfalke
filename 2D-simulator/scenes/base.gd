@@ -38,6 +38,14 @@ var unsaid: Array = []        # states not worth mentioning, like "dry"
 # can have them too, like "dead to awake".
 var words: Dictionary = {}
 var hints: String = ""        # what the LLM has to know about words like "the door"
+var text_hints: String = ""   # what it has to know to write the text
+# Which files in prompts/ the scene uses.
+var check_prompt: String = "check"
+var text_prompt: String = "text"
+# Whether the LLM has to tell a question apart, because a question changes nothing.
+var tells_questions: bool = true
+# Whether it has to tell the number in a sentence, like a price.
+var tells_numbers: bool = false
 # Each rule is a change with its conditions and its outcome:
 #   node, to    the change, like "cat" and ["floor", "windowsill"]
 #   only_if     (optional) conditions. Each one returns "" when it's met, and
@@ -58,6 +66,14 @@ func set_wide(is_wide: bool) -> void:
 	_draw_now()
 
 
+func input_language() -> String:
+	return Settings.input_language
+
+
+func output_language() -> String:
+	return Settings.output_language
+
+
 # Everything the LLM can set, like { "apple": ["on_table", "floor"] }
 func choices() -> Dictionary:
 	var result: Dictionary = {}
@@ -72,6 +88,16 @@ func choices() -> Dictionary:
 					values.append(value)
 		result[node] = values
 	return result
+
+
+# The same as a list for the prompt, with what each one means.
+func choice_lines() -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var all: Dictionary = choices()
+	for node: String in all:
+		for value: String in all[node]:
+			lines.append("- %s, %s: the %s is %s" % [node, value, node, words[value]])
+	return lines
 
 
 # Goes through the changes in order and stops at the first one that isn't
@@ -203,3 +229,12 @@ func _draw_now() -> void:
 # null hides the thing.
 func picture_of(node: String) -> Texture2D:
 	return (get_node(node) as Sprite2D).texture
+
+
+# Every pixel of the drawing covers a whole number of pixels on the screen, so
+# they all stay the same size. The room continues past the edges of the view.
+static func fit(drawing: Node2D, view: Rect2, space: Vector2, density: float) -> void:
+	var fitting: float = minf(space.x / view.size.x, space.y / view.size.y)
+	var zoom: float = maxf(floorf(fitting * density), 1) / density
+	drawing.scale = Vector2(zoom, zoom)
+	drawing.position = ((space / 2 - view.get_center() * zoom) * density).round() / density

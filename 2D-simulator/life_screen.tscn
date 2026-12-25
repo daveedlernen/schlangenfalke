@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://life_screen.gd" id="1"]
+[ext_resource type="PackedScene" path="res://turn_list.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://status.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://phrase_menu.tscn" id="4"]
+
+[node name="LifeScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Picture" type="Control" parent="."]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 0
+
+[node name="Tags" type="Control" parent="."]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Side" type="Panel" parent="."]
+layout_mode = 0
+theme_type_variation = &"SidePanel"
+
+[node name="Text" parent="." instance=ExtResource("2")]
+layout_mode = 0
+
+[node name="Sentence" type="LineEdit" parent="."]
+layout_mode = 0
+keep_editing_on_text_submit = true
+
+[node name="Send" type="Button" parent="."]
+layout_mode = 0
+theme_type_variation = &"SendButton"
+text = "Send"
+
+[node name="Status" parent="." instance=ExtResource("3")]
+layout_mode = 0
+
+[node name="PhraseMenu" parent="." instance=ExtResource("4")]
+layout_mode = 0

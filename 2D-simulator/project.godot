@@ -18,8 +18,10 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 Web="*res://web.gd"
 Settings="*res://settings.gd"
+Typewriter="*res://typewriter.gd"
 Llm="*res://llm.gd"
 Mic="*res://mic.gd"
+Run="*res://run.gd"
 
 [display]
 

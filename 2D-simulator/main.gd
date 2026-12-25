@@ -1,12 +1,21 @@
 extends Control
-# Switches between the main menu and a scene. The Menu button is here because
-# it's on every screen.
+# Switches between the main menu, the 2D simulator and Heimatlos. The 2D simulator has a
+# list of scenes and a screen for each scene. Heimatlos has a list too, some pages and the
+# screen of a life, and it looks different. The Menu button is here because it's on every
+# screen.
 #
 # The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
-# in a scene use 1 to 6, and would be drawn on top of the Menu otherwise.
+# in a scene use 1 to 6, and would be drawn on top of the Menu otherwise. The page with
+# the typewriters has 11, because it covers everything.
 
 const MAIN_MENU: PackedScene = preload("res://main_menu.tscn")
+const MENU_PAGE: PackedScene = preload("res://menu_page.tscn")
 const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
+const LIFE_SCREEN: PackedScene = preload("res://life_screen.tscn")
+const LIFE_PAGE: PackedScene = preload("res://life_page.tscn")
+const HEIMATLOS_THEME: Theme = preload("res://life_theme.tres")
+const BACKGROUND: Color = Color("23262e")
+const HEIMATLOS_BACKGROUND: Color = Color("1a1014")
 
 @onready var area: Control = $Area
 @onready var screen: Control = $Area/Screen
@@ -17,13 +26,17 @@ const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
 @onready var input_row: Button = $Area/MenuPanel/Rows/Input
 @onready var output_row: Button = $Area/MenuPanel/Rows/Output
 @onready var send_speech_row: Button = $Area/MenuPanel/Rows/SendSpeech
+@onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
 @onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
 @onready var picker: PanelContainer = $Area/Picker
 @onready var languages: VBoxContainer = $Area/Picker/Languages
+@onready var typewriter_page: Control = $Area/TypewriterPage
 
-# The main menu or a scene, whichever is showing.
+# The screen that's showing.
 var current: Control
-var in_scene: bool = false
+var in_heimatlos: bool = false
+# Whether it has the bar with the title on top, like the main menu.
+var has_header: bool = false
 # The row whose list of languages is open, or null.
 var picking_for: Button = null
 
@@ -34,6 +47,8 @@ func _ready() -> void:
 	input_row.pressed.connect(_toggle_picker.bind(input_row))
 	output_row.pressed.connect(_toggle_picker.bind(output_row))
 	send_speech_row.pressed.connect(_toggle_send_speech)
+	typewriter_row.pressed.connect(_open_typewriters)
+	typewriter_page.closed.connect(_show_picked)
 	main_menu_row.pressed.connect(show_main_menu)
 	for language: String in Settings.LANGUAGES:
 		var button: Button = Button.new()
@@ -46,6 +61,7 @@ func _ready() -> void:
 
 	for row: Button in [input_row, output_row]:
 		row.get_node("Arrow").draw.connect(_draw_arrow.bind(row.get_node("Arrow")))
+	typewriter_row.get_node("Arrow").draw.connect(_draw_side_arrow.bind(typewriter_row.get_node("Arrow")))
 
 	get_window().size_changed.connect(_layout)
 	Web.visible_area_changed.connect(_layout)
@@ -54,21 +70,76 @@ func _ready() -> void:
 
 
 func show_main_menu() -> void:
-	in_scene = false
+	in_heimatlos = false
+	has_header = true
 	var menu: Control = MAIN_MENU.instantiate()
-	menu.scene_picked.connect(show_scene)
+	menu.heimatlos_picked.connect(show_lives)
+	menu.simulator_picked.connect(show_scenes)
 	# The key prompt covers everything, so the Menu waits until it's gone.
 	menu.prompt_changed.connect(func(open: bool) -> void:
 		menu_button.disabled = open
 		menu_button.modulate = Color(0.45, 0.45, 0.45) if open else Color.WHITE)
 	_show(menu)
+	main_menu_row.hide()
+
+
+# The 2D simulator
+
+func show_scenes() -> void:
+	in_heimatlos = false
+	has_header = true
+	var page: Control = MENU_PAGE.instantiate()
+	page.set_title("2D simulator")
+	page.add_card("Scene 1", preload("res://images/scene_1_small.png"), show_scene.bind("res://scenes/scene_1.tscn"))
+	page.add_card("Scene 2", preload("res://images/scene_2_small.png"), show_scene.bind("res://scenes/scene_2.tscn"))
+	page.add_card("Scene 3", preload("res://images/scene_3_small.png"), show_scene.bind("res://scenes/scene_3.tscn"))
+	_show(page)
 
 
 func show_scene(file: String) -> void:
-	in_scene = true
+	in_heimatlos = false
+	has_header = false
 	var scene_screen: Control = SCENE_SCREEN.instantiate()
 	scene_screen.open(load(file))
 	_show(scene_screen)
+
+
+# Heimatlos
+
+func show_lives() -> void:
+	in_heimatlos = true
+	has_header = true
+	var page: Control = MENU_PAGE.instantiate()
+	page.set_title("Heimatlos")
+	if Run.exists():
+		page.add_card("Continue day %d" % Run.life["day"], preload("res://images/life/small_home.png"), show_life)
+	page.add_card("New life", preload("res://images/life/small.png"), show_new_life)
+	_show(page)
+
+
+func show_new_life() -> void:
+	_show_life_page().show_new_life()
+
+
+# Goes on wherever the life is: in one of its places, or in bed.
+func show_life() -> void:
+	if Run.life["place"] == "bed":
+		_show_life_page().show_day_over()
+		return
+	in_heimatlos = true
+	has_header = false
+	var life_screen: Control = LIFE_SCREEN.instantiate()
+	life_screen.day_over.connect(show_life)
+	_show(life_screen)
+
+
+func _show_life_page() -> Control:
+	in_heimatlos = true
+	has_header = false
+	var page: Control = LIFE_PAGE.instantiate()
+	page.life_goes_on.connect(show_life)
+	_show(page)
+	return page
 
 
 func _show(new_screen: Control) -> void:
@@ -78,8 +149,16 @@ func _show(new_screen: Control) -> void:
 		screen.remove_child(current)
 		current.queue_free()
 	current = new_screen
+	# Before the screen is added, so it's drawn in the right colors from the start.
+	area.theme = HEIMATLOS_THEME if in_heimatlos else null
+	RenderingServer.set_default_clear_color(HEIMATLOS_BACKGROUND if in_heimatlos else BACKGROUND)
 	screen.add_child(current)
-	main_menu_row.visible = in_scene
+	main_menu_row.show()
+	# Heimatlos is always in German, with English text, and it doesn't have the mic.
+	input_row.visible = not in_heimatlos
+	output_row.visible = not in_heimatlos
+	send_speech_row.visible = not in_heimatlos
+	typewriter_row.visible = in_heimatlos
 	_layout()
 
 
@@ -97,14 +176,8 @@ func _layout() -> void:
 	menu_button.add_theme_font_size_override("font_size", 18 if wide else 16)
 	menu_button.size = Vector2(120, 46) if wide else Vector2(108, 44)
 	bars.position = Vector2(22 if wide else 18, menu_button.size.y / 2 - 7)
-	var edge: float = 16
-	var top: float = 12
-	if wide:
-		edge = 24 if in_scene else 32
-		top = 19
-	elif in_scene:
-		edge = 12
-		top = 8
+	var edge: float = 24 if wide else 12
+	var top: float = 19 if wide else 12 if has_header else 8
 	menu_button.position = Vector2(area.size.x - edge - menu_button.size.x, top)
 
 	for row: Button in menu_panel.get_node("Rows").get_children():
@@ -116,6 +189,7 @@ func _layout() -> void:
 
 	if current != null:
 		current.layout(wide)
+	typewriter_page.layout(wide)
 
 
 func _on_menu_toggled(open: bool) -> void:
@@ -130,6 +204,11 @@ func _on_menu_toggled(open: bool) -> void:
 func _on_dim_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		menu_button.button_pressed = false
+
+
+func _open_typewriters() -> void:
+	menu_button.button_pressed = false
+	typewriter_page.open()
 
 
 # The box stays where it is, and the list of languages drops down from it.
@@ -179,9 +258,16 @@ func _show_picked() -> void:
 	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
 	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
 	send_speech_row.get_node("Picked").text = "On" if Settings.send_speech else "Off"
+	typewriter_row.get_node("Picked").text = Typewriter.NAMES[Settings.typewriter]
 
 
-# A small triangle made of blocks, like the rest of the pixel art.
+# Small triangles made of blocks, like the rest of the pixel art.
+
 func _draw_arrow(arrow: Control) -> void:
 	for row: int in 4:
 		arrow.draw_rect(Rect2(row * 2, row * 2, 14 - row * 4, 2), Color("0c0c12"))
+
+
+func _draw_side_arrow(arrow: Control) -> void:
+	for column: int in 4:
+		arrow.draw_rect(Rect2(4 + column * 2, -3 + column * 2, 2, 14 - column * 4), Color("0c0c12"))

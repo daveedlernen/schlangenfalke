@@ -276,6 +276,53 @@ border_width_bottom = 4
 border_color = Color(0.04706, 0.04706, 0.07059, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="menu_background"]
+bg_color = Color(0.9255, 0.8627, 0.7255, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="menu_header"]
+bg_color = Color(0.1373, 0.149, 0.1804, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="heimatlos_card"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.2902, 0.1647, 0.1333, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.07059, 0.04314, 0.0549, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="heimatlos_card_hover"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.3725, 0.2196, 0.1725, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.07059, 0.04314, 0.0549, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="heimatlos_card_off"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.5137, 0.4078, 0.3412, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.07059, 0.04314, 0.0549, 1)
+anti_aliasing = false
+
 [resource]
 default_font = SubResource("inter_regular")
 default_font_size = 18
@@ -369,3 +416,16 @@ SansText/fonts/normal_font = SubResource("inter_regular")
 SansText/fonts/bold_font = SubResource("inter_bold")
 SidePanel/base_type = &"Panel"
 SidePanel/styles/panel = SubResource("side_lines")
+MenuBackground/base_type = &"Panel"
+MenuBackground/styles/panel = SubResource("menu_background")
+MenuHeader/base_type = &"Panel"
+MenuHeader/styles/panel = SubResource("menu_header")
+MenuTitle/base_type = &"BoldLabel"
+MenuTitle/colors/font_color = Color(0.9255, 0.9333, 0.949, 1)
+HeimatlosCard/base_type = &"CardButton"
+HeimatlosCard/colors/font_color = Color(0.9843, 0.9569, 0.8941, 1)
+HeimatlosCard/styles/normal = SubResource("heimatlos_card")
+HeimatlosCard/styles/hover = SubResource("heimatlos_card_hover")
+HeimatlosCard/styles/pressed = SubResource("heimatlos_card_hover")
+HeimatlosCard/styles/hover_pressed = SubResource("heimatlos_card_hover")
+HeimatlosCard/styles/disabled = SubResource("heimatlos_card_off")
