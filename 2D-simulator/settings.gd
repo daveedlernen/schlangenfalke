@@ -1,5 +1,5 @@
 extends Node
-# The languages and the key. Everything else asks this file for them.
+# The languages, the typewriter and the key. Everything else asks this file for them.
 
 # "own" is what the menu shows. "english" is what the prompts use.
 const LANGUAGES: Dictionary = {
@@ -17,6 +17,8 @@ const SAVED_FILE: String = "user://settings.cfg"   # only used outside a browser
 
 var input_language: String = "de"
 var output_language: String = "en"
+# One of the names in typewriter.gd.
+var typewriter: String = "touch_of_bright"
 var key: String = ""
 # True once OpenRouter has accepted the key, false again if it's ever refused.
 var key_works: bool = false
@@ -28,6 +30,7 @@ func _ready() -> void:
 	if Web.in_browser:
 		input_language = _known(Web.load_text("localStorage", "2d_input_language"), input_language)
 		output_language = _known(Web.load_text("localStorage", "2d_output_language"), output_language)
+		typewriter = _known_typewriter(Web.load_text("localStorage", "2d_typewriter"))
 		key = Web.load_text("sessionStorage", SAVED_KEY_NAME)
 		return
 
@@ -35,6 +38,7 @@ func _ready() -> void:
 	if file.load(SAVED_FILE) == OK:
 		input_language = _known(str(file.get_value("languages", "input", "")), input_language)
 		output_language = _known(str(file.get_value("languages", "output", "")), output_language)
+		typewriter = _known_typewriter(str(file.get_value("sounds", "typewriter", "")))
 		key = str(file.get_value("auth", "api_key", ""))
 
 
@@ -42,15 +46,21 @@ func save() -> void:
 	if Web.in_browser:
 		Web.save_text("localStorage", "2d_input_language", input_language)
 		Web.save_text("localStorage", "2d_output_language", output_language)
+		Web.save_text("localStorage", "2d_typewriter", typewriter)
 		Web.save_text("sessionStorage", SAVED_KEY_NAME, key)
 		return
 
 	var file: ConfigFile = ConfigFile.new()
 	file.set_value("languages", "input", input_language)
 	file.set_value("languages", "output", output_language)
+	file.set_value("sounds", "typewriter", typewriter)
 	file.set_value("auth", "api_key", key)
 	file.save(SAVED_FILE)
 
 
 func _known(language: String, otherwise: String) -> String:
 	return language if LANGUAGES.has(language) else otherwise
+
+
+func _known_typewriter(saved: String) -> String:
+	return saved if Typewriter.NAMES.has(saved) else typewriter

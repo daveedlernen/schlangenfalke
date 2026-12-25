@@ -55,6 +55,7 @@ func _ready() -> void:
 		phrase_menu = PHRASE_MENU.instantiate()
 		add_child(phrase_menu)
 		box.text_changed.connect(func(_text: String) -> void: phrase_menu.close())
+		Typewriter.listen_to(box)
 		phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
 			if is_open and DisplayServer.is_touchscreen_available():
 				box.release_focus())   # closes the keyboard, so there's room for the list

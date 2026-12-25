@@ -29,6 +29,8 @@ func _start() -> void:
 	_test_food()
 	_test_time()
 	_test_work()
+	_test_sounds()
+	_test_typewriters()
 	_test_store()
 	_test_night()
 	_test_pictures()
@@ -296,6 +298,54 @@ func _test_work() -> void:
 	_do("customer", "good_morning")
 	_check("it isn't morning after 12:00", run.life["money"], 1)
 	_check("lunch comes after that", place._is_serving(), true)
+
+
+func _test_sounds() -> void:
+	_new_life()
+	_do("player", "goes_work")
+	var heard: Dictionary = { "right": [], "wrong": [] }
+	var last: AudioStream = null
+	var repeated: bool = false
+	for i: int in 200:
+		run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+		var said: String = ["good_day", "goodbye", ""].pick_random()
+		if said.is_empty():
+			place.apply_mistake()
+		else:
+			place.apply([{ "node": "customer", "to": said }])
+		var sound: AudioStream = place.get_node("Sound").stream
+		var kind: String = "right" if said == "good_day" else "wrong"
+		if not sound in heard[kind]:
+			heard[kind].append(sound)
+		repeated = repeated or sound == last
+		last = sound
+	_check("four sounds for the right words", heard["right"].size() == 4 and heard["right"].all(func(sound: AudioStream) -> bool: return sound in place.right_sounds), true)
+	_check("five sounds for the wrong ones", heard["wrong"].size() == 5 and heard["wrong"].all(func(sound: AudioStream) -> bool: return sound in place.wrong_sounds), true)
+	_check("never the same one twice in a row", repeated, false)
+
+
+func _test_typewriters() -> void:
+	var typewriter: Node = root.get_node("Typewriter")
+	var names: Array = typewriter.NAMES.keys()
+	var folders: Array = Array(DirAccess.get_directories_at("res://sounds/typewriter"))
+	names.sort()
+	folders.sort()
+	_check("every typewriter has a folder with sounds", folders, names)
+	_check("and a name of its own", range(names.size()).all(func(i: int) -> bool: return typewriter.NAMES.values().count(typewriter.NAMES.values()[i]) == 1), true)
+	var missing: Array = []
+	for which: String in names:
+		typewriter.use(which)
+		var clacks: Array = typewriter.players.map(func(player: AudioStreamPlayer) -> AudioStream: return player.stream)
+		if null in clacks or clacks.any(func(clack: AudioStream) -> bool: return clacks.count(clack) > 1):
+			missing.append(which)
+	_check("with five different clacks", missing, [])
+	typewriter.use(root.get_node("Settings").typewriter)
+	var heard: Array = []
+	for i: int in 200:
+		typewriter.clack()
+		heard.append(typewriter.last)
+	_check("never the same clack twice in a row", range(1, 200).any(func(i: int) -> bool: return heard[i] == heard[i - 1]), false)
+	_check("all five get heard", range(5).all(func(i: int) -> bool: return i in heard), true)
 
 
 func _test_store() -> void:

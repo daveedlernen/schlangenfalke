@@ -164,6 +164,14 @@ content_margin_bottom = 8.0
 bg_color = Color(0.8118, 0.5608, 0.1098, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="row_dark"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
+bg_color = Color(0.2902, 0.1647, 0.1333, 1)
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="row_focus"]
 content_margin_left = 0.0
 content_margin_top = 0.0
@@ -370,6 +378,12 @@ RowButton/styles/pressed = SubResource("row_on")
 RowButton/styles/hover_pressed = SubResource("row_on")
 RowButton/styles/disabled = SubResource("row")
 RowButton/styles/focus = SubResource("row_focus")
+NoiseRow/base_type = &"RowButton"
+NoiseRow/colors/font_pressed_color = Color(0.9843, 0.9412, 0.8235, 1)
+NoiseRow/colors/font_hover_pressed_color = Color(0.9843, 0.9412, 0.8235, 1)
+NoiseRow/font_sizes/font_size = 18
+NoiseRow/styles/pressed = SubResource("row_dark")
+NoiseRow/styles/hover_pressed = SubResource("row_dark")
 SettingButton/base_type = &"RowButton"
 SettingButton/colors/font_color = Color(0.3725, 0.2902, 0.1647, 1)
 SettingButton/colors/font_hover_color = Color(0.3725, 0.2902, 0.1647, 1)
