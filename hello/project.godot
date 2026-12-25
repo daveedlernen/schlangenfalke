@@ -14,6 +14,13 @@ config/name="Hello"
 run/main_scene="res://hello.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[display]
+
+window/size/viewport_width=680
+window/size/viewport_height=760
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
