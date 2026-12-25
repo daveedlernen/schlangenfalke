@@ -9,6 +9,7 @@ Check whether the new sentence is correct {input}.
 - If it isn't, "correction" is the whole sentence with its mistakes fixed, in {input}. Fix only what's wrong and keep the rest word for word. "why" says what was wrong in one short sentence in {output}.
 - A sentence in another language is a mistake. Its correction is the {input} sentence with the same meaning.
 - Only the language counts. A sentence that is false, silly, rude or impossible in the scene is not a mistake.
+- In "why", the reason has to be true. After "zu", "mit", "bei", "von", "aus" and "nach" it's always the dative, also for a movement.
 - Use the scene to tell a movement from a location. A verb that takes someone to a new place needs the form for movement.
 
 What counts as a mistake:
@@ -22,21 +23,17 @@ What never counts as a mistake:
 - a short answer to a question
 - a correct sentence that could also be said in a more natural way
 
-2. KIND
+2. SET_NODE
 
-Decide what kind of sentence it is:
-- "asks": the player only wants to know something, like "Where is the cat?" or "What does the apple cost?"
-- "says": it's anything else. A question that asks for something or offers something is also "says", like "Can I have an apple?" or "Can I help you?"
-
-3. SET_NODE
-
-List what the player does or says with this sentence, using the choices below. For "asks" the list is empty.
+List what the player does or says with this sentence, using the choices below.
+- A polite question that asks for something or offers something counts, like "Can I have an apple?" or "Can I help you?"
+- If the player only wants to know something, like "Where is the cat?" or "What does the apple cost?", the list is empty.
 - It makes no difference how it's said. "I eat the apple", "I want to eat the apple", "I'm eating the apple now" and "The apple, please" can all mean the same choice.
 - If the sentence has a mistake, still list what the learner meant.
 - If the player does several things, list them in the order they happen.
 - List only what the sentence itself says. Don't add steps that would have to happen first.
 - Don't judge whether something is allowed or possible right now. List it anyway, and the game decides.
-- Never swap in something from the choices for something that isn't there. If the sentence is about something that no choice fits, like buying a car, the node is "not listed" and "to" is "not listed".
+- Never swap in something from the choices for something that isn't there. If no choice fits the sentence, like "I buy a car", "I'm hungry" or "I'm tired", the node is "not listed" and "to" is "not listed".
 - Pronouns refer to the sentences before and to the scene.
 
 The choices, as node, to: what it means

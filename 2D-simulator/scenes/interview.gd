@@ -34,7 +34,8 @@ func _answer() -> String:
 func apply(changes: Array) -> Dictionary:
 	_text = ""
 	var was_over: bool = _is_over()
-	var result: Dictionary = super(changes)
+	# Two sentences can both answer the question, but it's still one answer.
+	var result: Dictionary = super(changes if was_over else changes.slice(0, 1))
 	if _text.is_empty() and not was_over:
 		_text = "The manager waits, but that doesn't answer the question."
 		_finish(false)

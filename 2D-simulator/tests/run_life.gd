@@ -263,6 +263,10 @@ func _test_work() -> void:
 	_do("player", "goes_work")
 	_make_mistake()
 	_check("a customer who gets a mistake doesn't pay", run.life["money"], 1)
+	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+	place.apply([{ "node": "customer", "to": "good_day" }, { "node": "customer", "to": "hello" }])
+	_check("two greetings in one sentence pay once", run.life["money"], 2)
+	run.life["money"] = 1
 	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
 	_do("customer", "good_day")
 	_check("a customer who gets the wrong words doesn't pay", run.life["money"], 1)
@@ -339,6 +343,7 @@ func _test_better_job() -> void:
 		_make_mistake()
 	for i: int in 6:
 		_do("question", "answered")
+	_check("the interview is over", run.life["asked"], 8)
 	_check("6 of 8 is enough", run.life["job"], "cashier")
 	_check("there's time for the store", _do("player", "goes_store"), "")
 
@@ -368,7 +373,7 @@ func _test_reading() -> void:
 	_do("player", "goes_work")
 	run.life["person"] = { "kind": "pays", "look": "plum", "scene": "", "price": 7 }
 	_check("Das macht sieben Euro.", _said("Das macht sieben Euro."), ["right_price", ""])
-	_check("Acht Euro, bitte.", _said("Acht Euro, bitte."), [])
+	_check("Acht Euro, bitte.", _said("Acht Euro, bitte."), ["wrong_price", ""])
 	run.life["block"] = run.AFTERNOON
 	_do("player", "goes_store")
 	_check("der Apfel", _said("der Apfel"), ["in_basket", ""])

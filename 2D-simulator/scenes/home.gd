@@ -48,7 +48,7 @@ func deeds() -> Array[Dictionary]:
 		_deed("book", "read", "the player reads the book", _read_book),
 		_deed("job_ad", "read", "the player reads a job ad or looks for a new job on the phone", _read_ad),
 		_deed("application", "sent", "the player applies for the job or writes the application", _apply_for_job),
-		_deed("player", "waits", "the player waits, rests or does nothing until later", _wait),
+		_deed("player", "waits", "the player lets time pass, like \"Ich warte\" or \"Ich mache eine Pause\"", _wait),
 	])
 	result.append_array(_going_to(["work", "cafeteria", "store", "interview", "bed"]))
 	return result

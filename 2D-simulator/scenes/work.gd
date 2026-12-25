@@ -75,7 +75,7 @@ const MEANS: Dictionary = {
 	"you_are_welcome": "you're welcome, like \"Bitte schön\" or \"Gern geschehen\"",
 	"right_price": "the right price, which is €%d",
 	"wrong_price": "any other price",
-	"stop": "to stop or stand still, like \"Halt!\" or \"Stehen bleiben!\"",
+	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
 	"no_smoking": "not to smoke, or to put the cigarette out",
 	"no_running": "not to run, or to slow down",
 	"no_photos": "not to take photos, or to put the camera away",
@@ -162,10 +162,7 @@ func deeds() -> Array[Dictionary]:
 
 func _say(said: String) -> String:
 	var person: Dictionary = Run.life["person"]
-	var fits: bool = said in PEOPLE[person["kind"]]["expects"]
-	if said == "good_morning" and Run.life["used"] * Run.MINUTES >= 120:
-		fits = false
-	if fits:
+	if _fits(said):
 		Run.earn()
 		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
 	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
@@ -175,6 +172,12 @@ func _say(said: String) -> String:
 	else:
 		_reaction = _confusion()
 	return ""
+
+
+func _fits(said: String) -> bool:
+	if said == "good_morning" and Run.clock() >= "12:00":
+		return false
+	return said in PEOPLE[Run.life["person"]["kind"]]["expects"]
 
 
 func _confusion() -> String:
@@ -190,9 +193,14 @@ func _work_on() -> String:
 	return ""
 
 
+# "Guten Tag, willkommen!" says two things, but it's still one customer.
 func apply(changes: Array) -> Dictionary:
-	_reaction = _confusion() if _is_serving() else ""
-	return super(changes)
+	_reaction = ""
+	if not _is_serving():
+		return super(changes)
+	_reaction = _confusion()
+	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
+	return super((fitting if not fitting.is_empty() else changes).slice(0, 1))
 
 
 # Someone who gets a wrong sentence walks on without paying.
@@ -242,11 +250,13 @@ func read(sentence: String) -> Dictionary:
 		return {}
 	var known: Dictionary = PHRASES.duplicate()
 	if Run.life["person"]["kind"] == "pays":
-		var price: int = Run.life["person"]["price"]
 		known["right_price"] = []
-		for amount: String in [NUMBERS[price], str(price)]:
-			for phrase: String in ["%s Euro", "%s Euro bitte", "Das macht %s Euro", "Das macht %s Euro bitte", "Das sind %s Euro", "Das kostet %s Euro"]:
-				known["right_price"].append(phrase % amount)
+		known["wrong_price"] = []
+		for price: int in range(1, NUMBERS.size()):
+			var which: String = "right_price" if price == Run.life["person"]["price"] else "wrong_price"
+			for amount: String in [NUMBERS[price], str(price)]:
+				for phrase: String in ["%s Euro", "%s Euro bitte", "Das macht %s Euro", "Das macht %s Euro bitte", "Das sind %s Euro", "Das kostet %s Euro"]:
+					known[which].append(phrase % amount)
 	var offered: Array = choices()["customer"]
 	for said: String in known:
 		if not said in offered:
@@ -256,7 +266,7 @@ func read(sentence: String) -> Dictionary:
 				"same":
 					return _read_as("customer", said)
 				"case":
-					return _read_as("customer", said, phrase + ("!" if said != "right_price" else "."), CAPITALS)
+					return _read_as("customer", said, phrase + ("." if said.ends_with("price") else "!"), CAPITALS)
 	return {}
 
 

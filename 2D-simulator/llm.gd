@@ -33,7 +33,7 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 			if not values.has(value):
 				values.append(value)
 
-	var schema: Dictionary = _object({
+	var answer: Dictionary = {
 		"correction": { "type": "string" },
 		"why": { "type": "string" },
 		"kind": { "type": "string", "enum": ["asks", "says"] },
@@ -44,7 +44,10 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 				"to": { "type": "string", "enum": values + [NOT_LISTED] },
 			}),
 		},
-	})
+	}
+	if not scene.tells_questions:
+		answer.erase("kind")
+	var schema: Dictionary = _object(answer)
 	var system: String = _prompt(scene.check_prompt, scene, {
 		"mistakes": _section("check", scene.input_language()),
 		"choices": "\n".join(scene.choice_lines()),

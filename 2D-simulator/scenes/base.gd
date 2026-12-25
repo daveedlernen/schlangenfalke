@@ -40,6 +40,8 @@ var text_hints: String = ""   # what it has to know to write the text
 # Which files in prompts/ the scene uses.
 var check_prompt: String = "check"
 var text_prompt: String = "text"
+# Whether the LLM has to tell a question apart, because a question changes nothing.
+var tells_questions: bool = true
 # Each rule is a change with its conditions and its outcome:
 #   node, to    the change, like "cat" and ["floor", "windowsill"]
 #   only_if     (optional) conditions. Each one returns "" when it's met, and

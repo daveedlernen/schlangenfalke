@@ -48,6 +48,7 @@ func _init() -> void:
 	view_tall = TALL
 	check_prompt = "life_check"
 	text_prompt = "life_text"
+	tells_questions = false   # "Kann ich eine Suppe haben?" gets you a soup
 
 
 # A place replaces these.
