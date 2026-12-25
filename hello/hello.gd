@@ -91,6 +91,7 @@ const MIC_SCRIPT: String = """
 
 @onready var key_box: LineEdit = $Scroll/Center/Column/KeyBox
 @onready var test_button: Button = $Scroll/Center/Column/TestButton
+@onready var deutsch_button: CheckBox = $Scroll/Center/Column/Languages/Deutsch
 @onready var talk_button: Button = $Scroll/Center/Column/TalkButton
 @onready var result_label: Label = $Scroll/Center/Column/Result
 @onready var said_label: Label = $Scroll/Center/Column/Said
@@ -206,6 +207,8 @@ func _answer(wav_base64: String) -> void:
 	result_label.text = "Transcribing..."
 	var heard: Dictionary = await _request(TRANSCRIBE_URL, {
 		"model": TRANSCRIBE_MODEL,
+		# Without this it guesses, and it can take a short German sentence for English.
+		"language": "de" if deutsch_button.button_pressed else "en",
 		"input_audio": { "data": wav_base64, "format": "wav" },
 	})
 	if not heard["error"].is_empty():

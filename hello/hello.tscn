@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://hello.gd" id="1"]
 
+[sub_resource type="ButtonGroup" id="languages"]
+
 [node name="Hello" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -47,6 +49,24 @@ secret = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "Test"
+
+[node name="Languages" type="HBoxContainer" parent="Scroll/Center/Column"]
+layout_mode = 2
+theme_override_constants/separation = 48
+alignment = 1
+
+[node name="English" type="CheckBox" parent="Scroll/Center/Column/Languages"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+button_group = SubResource("languages")
+text = "English"
+
+[node name="Deutsch" type="CheckBox" parent="Scroll/Center/Column/Languages"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+button_pressed = true
+button_group = SubResource("languages")
+text = "Deutsch"
 
 [node name="TalkButton" type="Button" parent="Scroll/Center/Column"]
 layout_mode = 2
