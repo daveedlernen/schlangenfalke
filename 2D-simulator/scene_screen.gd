@@ -167,8 +167,11 @@ func _stop_talking(new_text: String) -> void:
 	box.text = new_text
 	box.caret_column = new_text.length()
 	_fit_box_text()
-	if not DisplayServer.is_touchscreen_available():
-		box.grab_focus()   # so Enter sends it
+	# So Enter sends it. With a touchscreen, focusing the box would open the keyboard.
+	if DisplayServer.is_touchscreen_available():
+		send_button.grab_focus(true)   # true hides the yellow frame
+	else:
+		box.grab_focus()
 
 
 # A mic made of blocks, like the rest of the pixel art. While it listens, it's a
