@@ -1,7 +1,7 @@
 extends Node
 # The life you're in: the day, the clock, your money, your hunger, your energy, your
-# Gesundheit and what you own. The numbers of the game are at the top of this file, and
-# only this file changes a life. A place asks whether something is allowed, and then
+# Gesundheit and what you own. The numbers of the game are at the top of this file, except
+# for the food, which is in food.gd. Only this file changes a life. A place asks whether something is allowed, and then
 # tells this file that you did it.
 
 const BLOCKS: Array[String] = ["morning", "midday", "afternoon", "evening"]
@@ -36,11 +36,6 @@ const COSTS: Dictionary = {
 	"work": 4, "interview": 2, "store": 1, "cook": 1, "cat": 1, "book": 1, "ad": 1, "apply": 1,
 }
 
-const FOOD: Dictionary = {
-	"apple": { "price": 2, "fills": 2 },
-	"tuna": { "price": 4, "fills": 3 },
-	"sausage": { "price": 6, "fills": 5 },
-}
 const SOUP: int = 4
 # Every week, food costs €1 more and the soup fills you up 1 less.
 const WEEK: int = 7
@@ -83,7 +78,8 @@ func new_life(gender: String, job: String, stipend: bool) -> void:
 		"health": START_HEALTH,
 		"fridge": { "apple": 1 },
 		"fridge_open": true,
-		"pan": 0,          # cooked sausages
+		"pan": {},         # what's cooked and ready to eat
+		"stock": [],       # what the store has today
 		"basket": {},
 		"ads": 0,          # how many job ads you've read
 		"applied": false,
@@ -116,6 +112,7 @@ func _wake_up() -> void:
 	life["place"] = "home"
 	life["fridge_open"] = true
 	life["overtime"] = false
+	life["stock"] = Food.pick_stock()
 	life["money"] += stipend
 	life["energy"] = mini(MAX_ENERGY, BASE_ENERGY + life["health"])
 
@@ -238,7 +235,7 @@ func _spend(on: String) -> void:
 # Food
 
 func price(item: String) -> int:
-	return FOOD[item]["price"] + weeks()
+	return Food.ALL[item]["price"] + weeks()
 
 
 func soup_fills() -> int:
@@ -250,17 +247,14 @@ func has(item: String) -> bool:
 
 
 func eat(item: String) -> void:
-	if item == "sausage":
-		life["pan"] -= 1
-	else:
-		_take(life["fridge"], item)
-	life["hunger"] = maxi(0, life["hunger"] - FOOD[item]["fills"])
+	_take(life["pan"] if Food.is_raw(item) else life["fridge"], item)
+	life["hunger"] = maxi(0, life["hunger"] - Food.ALL[item]["fills"])
 
 
-func cook() -> void:
+func cook(item: String) -> void:
 	_spend("cook")
-	_take(life["fridge"], "sausage")
-	life["pan"] += 1
+	_take(life["fridge"], item)
+	life["pan"][item] = life["pan"].get(item, 0) + 1
 
 
 func eat_soup() -> void:
@@ -317,8 +311,8 @@ func be_with_cat() -> void:
 	life["today"]["cat"] = true
 
 
-func feed_cat() -> void:
-	_take(life["fridge"], "tuna")
+func feed_cat(item: String) -> void:
+	_take(life["fridge"], item)
 	be_with_cat()
 
 
@@ -410,6 +404,15 @@ func _load() -> void:
 	var saved: Variant = JSON.parse_string(text)
 	if saved is Dictionary and saved.has("today"):
 		life = _whole_numbers(saved)
+		_update_old_life()
+
+
+# A life that was saved when there were only apples, tuna and sausages.
+func _update_old_life() -> void:
+	if not life.has("stock"):
+		life["stock"] = Food.pick_stock()
+	if life["pan"] is int:
+		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
 
 
 # JSON turns every number into a float, and there are only whole ones in a life.

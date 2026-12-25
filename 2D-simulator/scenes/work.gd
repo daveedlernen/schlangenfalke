@@ -3,60 +3,69 @@ extends LifeScene
 # greeter says hello, goodbye and you're welcome, the guard shouts, and the cashier also
 # says prices. Whoever gets the right words pays, and then the next one comes.
 
-const LOOKS: Array[String] = ["plum", "teal", "rust", "forest"]
-
-# Who comes for each job. "expects" is what fits, "scene" is what you read when they come.
+# Who comes for each job. "expects" is what fits. "scene" is what you read when they come,
+# with what they have on because of it. Everyone who leaves has a full shopping bag.
 const PEOPLE: Dictionary = {
 	"arrives": {
 		"expects": ["hello", "good_morning", "good_day"],
-		"scene": [
-			"A customer comes in.", "An old man comes in out of the rain.", "A woman with two empty bags comes in.",
-			"A customer comes in and looks at you.", "A student comes in with headphones on.",
-		],
+		"scene": {
+			"A customer comes in.": [],
+			"An old man comes in out of the rain.": ["flat_cap", "beard", "umbrella"],
+			"A woman with a handbag comes in.": ["handbag"],
+			"A customer comes in and looks at you.": [],
+			"A student comes in with headphones on.": ["headphones", "backpack"],
+		},
 		"thanks": ["The greeting comes right back to you.", "The customer smiles and goes in.", "You get a nod and a smile."],
 	},
 	"leaves": {
 		"expects": ["goodbye"],
-		"scene": [
-			"A customer leaves with a full bag.", "An old woman is on her way out.", "A customer has everything and goes to the door.",
-		],
+		"scene": {
+			"A customer leaves with a full bag.": ["shopping_bag"],
+			"An old woman is on her way out.": ["headscarf", "shopping_bag"],
+			"A customer has everything and goes to the door.": ["shopping_bag"],
+		},
 		"thanks": ["The customer waves and leaves.", "The customer smiles on the way out."],
 	},
 	"thanks": {
 		"expects": ["you_are_welcome"],
-		"scene": [
-			"You hold the door for someone. „Danke schön!“", "You pick up a glove that someone dropped. „Vielen Dank!“",
-		],
+		"scene": {
+			"You hold the door for someone. „Danke schön!“": [],
+			"You pick up a glove that someone dropped. „Vielen Dank!“": ["scarf"],
+		},
 		"thanks": ["A friendly nod.", "The customer smiles and goes on."],
 	},
 	"pays": {
 		"expects": ["right_price"],
-		"scene": ["The groceries come to €%d. The customer waits for the price."],
+		"scene": { "The groceries come to €%d. The customer waits for the price.": [] },
 		"thanks": ["The customer counts out the coins.", "The customer pays and packs up."],
 	},
 	"smokes": {
 		"expects": ["no_smoking"],
-		"scene": ["Someone lights a cigarette in the doorway.", "A man walks in with a cigarette."],
+		"scene": { "Someone lights a cigarette in the doorway.": ["beanie"], "A man walks in with a cigarette.": ["moustache"] },
 		"thanks": ["The cigarette goes out."],
 	},
 	"runs": {
 		"expects": ["no_running"],
-		"scene": ["A boy runs through the door.", "Someone is running between the shelves."],
+		"scene": { "A boy runs through the door.": ["baseball_cap"], "Someone is running between the shelves.": [] },
 		"thanks": ["The running stops."],
 	},
 	"takes photos": {
 		"expects": ["no_photos"],
-		"scene": ["Someone takes photos of the other customers.", "A tourist takes a photo of you."],
+		"scene": { "Someone takes photos of the other customers.": [], "A tourist takes a photo of you.": ["straw_hat", "backpack"] },
 		"thanks": ["The camera disappears into a pocket."],
 	},
 	"touches": {
 		"expects": ["no_touching"],
-		"scene": ["Someone puts both hands on the clean glass door.", "Someone reaches for the alarm button."],
+		"scene": { "Someone puts both hands on the clean glass door.": [], "Someone reaches for the alarm button.": [] },
 		"thanks": ["The hands go back into the pockets."],
 	},
 	"sneaks off": {
 		"expects": ["stop"],
-		"scene": ["Someone walks out without paying.", "Someone goes through the door for staff.", "A man climbs over the barrier."],
+		"scene": {
+			"Someone walks out without paying.": ["shopping_bag"],
+			"Someone goes through the door for staff.": [],
+			"A man climbs over the barrier.": [],
+		},
 		"thanks": ["The person stops and turns around."],
 	},
 }
@@ -131,12 +140,14 @@ func _next_person() -> void:
 	var before: Dictionary = Run.life["person"]
 	var kinds: Array = COMING[Run.life["job"]].filter(func(kind: String) -> bool:
 		return kind in ["arrives", "pays"] or kind != before.get("kind"))
-	var looks: Array = LOOKS.filter(func(look: String) -> bool: return look != before.get("look"))
+	var looks: Array = Person.COATS.filter(func(look: String) -> bool: return look != before.get("look"))
 	var kind: String = kinds.pick_random()
-	var scenes: Array = PEOPLE[kind]["scene"].filter(func(text: String) -> bool:
+	var scenes: Array = PEOPLE[kind]["scene"].keys().filter(func(text: String) -> bool:
 		return text != before.get("scene") or PEOPLE[kind]["scene"].size() == 1)
+	var scene: String = scenes.pick_random()
 	Run.life["person"] = {
-		"kind": kind, "look": looks.pick_random(), "scene": scenes.pick_random(), "price": randi_range(3, 20),
+		"kind": kind, "look": looks.pick_random(), "wears": Person.pick_clothes(PEOPLE[kind]["scene"][scene]),
+		"scene": scene, "price": randi_range(3, 20),
 	}
 
 
@@ -281,5 +292,6 @@ func draw() -> void:
 	$Heimatlos.texture = guard if Run.life["job"] == "guard" else greeter
 	$Heimatlos.position.y = 77 - $Heimatlos.texture.get_height()
 	$Till.visible = Run.life["job"] == "cashier"
-	for look: String in LOOKS:
-		get_node(look).visible = _is_serving() and Run.life["person"].get("look") == look
+	$Customer.visible = _is_serving() and not Run.life["person"].is_empty()
+	if $Customer.visible:
+		$Customer.dress("side", Run.life["person"]["look"], Run.life["person"].get("wears", []))

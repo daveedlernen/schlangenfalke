@@ -76,7 +76,7 @@ func show_day_over() -> void:
 	if today["worked"]:
 		_add_row(money, "Work", "+ €%d" % today["earned"])
 	for item: String in today["bought"]:
-		_add_row(money, LifeScene.NOUNS[item]["noun"], "− €%d" % today["bought"][item])
+		_add_row(money, Food.ALL[item]["noun"], "− €%d" % today["bought"][item])
 	_add_row(money, "Money now", "€%d" % life["money"])
 
 	var night: VBoxContainer = _add_card()

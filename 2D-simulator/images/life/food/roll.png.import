@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pppi1sstpja6"
-path="res://.godot/imported/tuna.png-84e2f9d08a8e3dd92707266c5822f73b.ctex"
+uid="uid://b7v1w31myxagr"
+path="res://.godot/imported/roll.png-e7c6477bdeb79642d2ea1a4b8634296c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/life/tuna.png"
-dest_files=["res://.godot/imported/tuna.png-84e2f9d08a8e3dd92707266c5822f73b.ctex"]
+source_file="res://images/life/food/roll.png"
+dest_files=["res://.godot/imported/roll.png-e7c6477bdeb79642d2ea1a4b8634296c.ctex"]
 
 [params]
 

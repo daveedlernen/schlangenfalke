@@ -2,9 +2,6 @@
 
 [ext_resource type="Script" path="res://scenes/store.gd" id="script"]
 [ext_resource type="Texture2D" path="res://images/life/store.png" id="store"]
-[ext_resource type="Texture2D" path="res://images/life/apple.png" id="apple"]
-[ext_resource type="Texture2D" path="res://images/life/sausage.png" id="sausage"]
-[ext_resource type="Texture2D" path="res://images/life/tuna.png" id="tuna"]
 [ext_resource type="Texture2D" path="res://images/life/basket.png" id="basket"]
 
 [node name="Store" type="Node2D"]
@@ -16,22 +13,11 @@ position = Vector2(-88, -60)
 texture = ExtResource("store")
 centered = false
 
-[node name="apple" type="Sprite2D" parent="."]
-position = Vector2(26, 58)
-texture = ExtResource("apple")
-centered = false
+[node name="OnShelves" type="Node2D" parent="."]
 
-[node name="sausage" type="Sprite2D" parent="."]
-position = Vector2(38, 63)
-texture = ExtResource("sausage")
-centered = false
-
-[node name="tuna" type="Sprite2D" parent="."]
-position = Vector2(33, 61)
-texture = ExtResource("tuna")
-centered = false
+[node name="InBasket" type="Node2D" parent="."]
 
 [node name="Basket" type="Sprite2D" parent="."]
-position = Vector2(26, 68)
+position = Vector2(26, 70)
 texture = ExtResource("basket")
 centered = false

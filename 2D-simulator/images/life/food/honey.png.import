@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvox0brbc0jbp"
-path="res://.godot/imported/sausage.png-612d9bc1b12fd6c326bf844147c96ae2.ctex"
+uid="uid://c10p5dmdl244y"
+path="res://.godot/imported/honey.png-13aee30aab89e2af47d082b10827f7e0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/life/sausage.png"
-dest_files=["res://.godot/imported/sausage.png-612d9bc1b12fd6c326bf844147c96ae2.ctex"]
+source_file="res://images/life/food/honey.png"
+dest_files=["res://.godot/imported/honey.png-13aee30aab89e2af47d082b10827f7e0.ctex"]
 
 [params]
 

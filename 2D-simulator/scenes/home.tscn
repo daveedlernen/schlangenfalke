@@ -7,12 +7,10 @@
 [ext_resource type="Texture2D" path="res://images/life/fridge_closed.png" id="fridge_closed"]
 [ext_resource type="Texture2D" path="res://images/life/heimatlos.png" id="heimatlos"]
 [ext_resource type="Texture2D" path="res://images/life/heimatlos_back.png" id="heimatlos_back"]
-[ext_resource type="Texture2D" path="res://images/life/apple.png" id="apple"]
-[ext_resource type="Texture2D" path="res://images/life/tuna.png" id="tuna"]
-[ext_resource type="Texture2D" path="res://images/life/sausage.png" id="sausage"]
 [ext_resource type="Texture2D" path="res://images/life/book.png" id="book"]
 [ext_resource type="Texture2D" path="res://images/life/cat.png" id="cat"]
 [ext_resource type="Texture2D" path="res://images/life/pan.png" id="pan"]
+[ext_resource type="Texture2D" path="res://images/life/steam.png" id="steam"]
 [ext_resource type="Texture2D" path="res://images/life/open_book.png" id="open_book"]
 
 [node name="Home" type="Node2D"]
@@ -35,20 +33,7 @@ position = Vector2(0, 16)
 texture = ExtResource("fridge_open")
 centered = false
 
-[node name="apple" type="Sprite2D" parent="."]
-position = Vector2(8, 32)
-texture = ExtResource("apple")
-centered = false
-
-[node name="tuna" type="Sprite2D" parent="."]
-position = Vector2(7, 53)
-texture = ExtResource("tuna")
-centered = false
-
-[node name="sausage" type="Sprite2D" parent="."]
-position = Vector2(7, 46)
-texture = ExtResource("sausage")
-centered = false
+[node name="InFridge" type="Node2D" parent="."]
 
 [node name="Book" type="Sprite2D" parent="."]
 position = Vector2(9, 12)
@@ -60,9 +45,18 @@ position = Vector2(28, 21)
 texture = ExtResource("cat")
 centered = false
 
-[node name="Pan" type="Sprite2D" parent="."]
-position = Vector2(57, 26)
+[node name="Pan" type="Node2D" parent="."]
+position = Vector2(57, 39)
+
+[node name="Food" type="Node2D" parent="Pan"]
+
+[node name="Front" type="Sprite2D" parent="Pan"]
 texture = ExtResource("pan")
+centered = false
+
+[node name="Steam" type="Sprite2D" parent="Pan"]
+position = Vector2(9, -14)
+texture = ExtResource("steam")
 centered = false
 
 [node name="Heimatlos" type="Sprite2D" parent="."]

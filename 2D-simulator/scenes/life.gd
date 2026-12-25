@@ -30,12 +30,8 @@ const GOING: Dictionary = {
 	"interview": "goes to the job interview",
 	"bed": "goes to bed or to sleep",
 }
-
-const NOUNS: Dictionary = {
-	"apple": { "article": "der", "noun": "Apfel", "gender": "masculine" },
-	"tuna": { "article": "der", "noun": "Thunfisch", "gender": "masculine" },
-	"sausage": { "article": "die", "noun": "Wurst", "gender": "feminine" },
-}
+# What the LLM picks for food that isn't there, so it doesn't pick something else instead.
+const OTHER_FOOD: String = "other_food"
 
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
@@ -183,6 +179,25 @@ func _how_hungry() -> String:
 	if Run.life["hunger"] > Run.HUNGRY:
 		return "very hungry"
 	return "a little hungry" if Run.life["hunger"] > 2 else "full"
+
+
+# The food in this place, for the LLM: "canned soup (die Suppe)".
+func _in_both(item: String) -> String:
+	return "%s (%s %s)" % [Food.english(item), Food.ALL[item]["article"], Food.ALL[item]["noun"]]
+
+
+# Puts a picture of the food into the parent, standing on this point.
+func _stand(parent: Node2D, picture: Texture2D, at: Vector2) -> void:
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.texture = picture
+	sprite.centered = false
+	sprite.position = (at - Vector2(picture.get_width() / 2.0, picture.get_height())).floor()
+	parent.add_child(sprite)
+
+
+func _clear(parent: Node2D) -> void:
+	for old: Node in parent.get_children():
+		old.free()
 
 
 func _draw_now() -> void:

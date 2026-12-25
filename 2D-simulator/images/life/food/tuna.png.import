@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d30y11lwgobwt"
-path="res://.godot/imported/apple.png-c08676efeb268d892254ff198d838520.ctex"
+uid="uid://c6wvvuj3mlfsc"
+path="res://.godot/imported/tuna.png-8fed7ad9d8554a6a0e37fdddfbfbe678.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/life/apple.png"
-dest_files=["res://.godot/imported/apple.png-c08676efeb268d892254ff198d838520.ctex"]
+source_file="res://images/life/food/tuna.png"
+dest_files=["res://.godot/imported/tuna.png-8fed7ad9d8554a6a0e37fdddfbfbe678.ctex"]
 
 [params]
 

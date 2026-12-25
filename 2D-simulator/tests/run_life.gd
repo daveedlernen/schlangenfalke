@@ -31,6 +31,7 @@ func _start() -> void:
 	_test_work()
 	_test_store()
 	_test_night()
+	_test_pictures()
 	_test_better_job()
 	_test_reading()
 	_test_saving()
@@ -117,10 +118,8 @@ func _serve() -> void:
 # if they don't wake up again, and otherwise 0.
 func _play_day(goes_to_work: bool) -> int:
 	if run.life["hunger"] >= 2:
-		for item: String in ["apple", "tuna"]:
-			if _is_at("home") and run.has(item):
-				_try("apple" if item == "apple" else "tuna", "eaten")
-				break
+		if _is_at("home") and not _ready_to_eat().is_empty():
+			_try(_ready_to_eat()[0], "eaten")
 	if goes_to_work and _is_at("home") and run.life["block"] <= run.MIDDAY:
 		_do("player", "goes_work")
 		while _is_at("work") and place._is_serving():
@@ -133,15 +132,13 @@ func _play_day(goes_to_work: bool) -> int:
 		_shop()
 	while run.life["block"] < run.EVENING:
 		_do("player", "waits" if _is_at("home") else "goes_home")
-	if _is_at("home") and run.has("sausage") and run.life["energy"] > 0:
-		_try("sausage", "cooked")
+	for item: String in run.life["fridge"].keys():
+		if _is_at("home") and Food.is_raw(item) and run.life["energy"] > 0:
+			_try(item, "cooked")
 	while _is_at("home") and run.life["hunger"] + run.BLOCK_HUNGER > run.HUNGRY:
-		if run.life["pan"] > 0:
-			_try("sausage", "eaten")
-		elif run.has("tuna") or run.has("apple"):
-			_try("tuna" if run.has("tuna") else "apple", "eaten")
-		else:
+		if _ready_to_eat().is_empty():
 			break
+		_try(_ready_to_eat()[0], "eaten")
 	if _is_at("home") and run.life["energy"] > 0:
 		_try("cat", "has_company")
 	if _is_at("home"):
@@ -152,17 +149,27 @@ func _play_day(goes_to_work: bool) -> int:
 	return days
 
 
+# What fills you up the most comes first.
+func _ready_to_eat() -> Array:
+	var items: Array = run.life["pan"].keys()
+	items.append_array(run.life["fridge"].keys().filter(func(item: String) -> bool: return not Food.is_raw(item)))
+	items.sort_custom(func(a: String, b: String) -> bool: return Food.ALL[a]["fills"] > Food.ALL[b]["fills"])
+	return items
+
+
 # Buys what fills you up the most for the money, until it's enough for the evening.
 func _shop() -> void:
 	while _is_at("store"):
 		var fills: int = 0
+		var raw: int = 0
 		for owned: Dictionary in [run.life["fridge"], run.life["basket"]]:
 			for item: String in owned:
-				fills += owned[item] * run.FOOD[item]["fills"]
+				raw += owned[item] if Food.is_raw(item) else 0
+				fills += owned[item] * Food.ALL[item]["fills"]
 		var evening: int = run.life["hunger"] + (run.EVENING + 1 - run.life["block"]) * run.BLOCK_HUNGER
 		var best: String = ""
-		for item: String in run.FOOD:
-			if item == "sausage" and (run.life["energy"] < 1 or run.has(item) or run.life["basket"].has(item)):
+		for item: String in run.life["stock"]:
+			if Food.is_raw(item) and run.life["energy"] <= raw:
 				continue
 			if run.basket_total() + run.price(item) > run.life["money"]:
 				continue
@@ -175,7 +182,7 @@ func _shop() -> void:
 
 
 func _value(item: String) -> float:
-	return float(run.FOOD[item]["fills"]) / run.price(item)
+	return float(Food.ALL[item]["fills"]) / run.price(item)
 
 
 func _play_life(stipend: bool, goes_to_work: bool, most_days: int = 60) -> int:
@@ -190,13 +197,22 @@ func _play_life(stipend: bool, goes_to_work: bool, most_days: int = 60) -> int:
 # The tests
 
 func _test_two_sides_of_the_coin() -> void:
+	# The store has other food every day, so each of these is ten lives.
 	skill = 0.0
 	skill_after = 0.0
-	_check("no stipend and every sentence wrong: dead on day 3", _play_life(false, true), 3)
+	_check("no stipend and every sentence wrong: dead on day 3", _all_lives(false, true, 60), [3])
 	skill = 1.0
 	skill_after = 1.0
-	_check("a stipend and no work: dead on day 3", _play_life(true, false), 3)
-	_check("a stipend and every sentence right at work: alive after 14 days", _play_life(true, true, 14), 14)
+	_check("a stipend and no work: dead on day 3", _all_lives(true, false, 60), [3])
+	_check("a stipend and every sentence right at work: alive after 14 days", _all_lives(true, true, 14), [14])
+
+
+# How long ten lives last, each number once.
+func _all_lives(stipend: bool, goes_to_work: bool, most_days: int) -> Array:
+	var days: Dictionary = {}
+	for i: int in 10:
+		days[_play_life(stipend, goes_to_work, most_days)] = true
+	return days.keys()
 
 
 func _test_food() -> void:
@@ -205,10 +221,10 @@ func _test_food() -> void:
 	_check("a life starts with 7 energy", run.life["energy"], 7)
 	_do("apple", "eaten")
 	_check("the apple takes off 2", run.life["hunger"], 2)
-	_check("the apple is gone", _do("apple", "eaten"), "There's no apple in the house.")
+	_check("the apple is gone", run.life["fridge"], {})
 	run.life["fridge"] = { "sausage": 1 }
 	run.life["hunger"] = 9
-	_check("a raw sausage can't be eaten", _do("sausage", "eaten"), "The sausage is raw. It has to be cooked first.")
+	_check("a raw sausage can't be eaten", _do("sausage", "eaten"), "You have to cook the sausage first.")
 	_do("fridge", "closed")
 	_check("a closed fridge", _do("sausage", "cooked"), "The fridge is closed.")
 	_do("fridge", "open")
@@ -281,10 +297,11 @@ func _test_store() -> void:
 	_new_life()
 	run.life["money"] = 7
 	run.life["block"] = run.AFTERNOON
+	run.life["stock"] = ["apple", "tuna"]
 	_do("player", "goes_store")
 	_check("the store costs 1 energy", run.life["energy"], 6)
 	_do("tuna", "in_basket")
-	_check("the basket can't cost more than you have", _do("tuna", "in_basket"), "The tuna costs €4, and you have €3 left.")
+	_check("the basket can't cost more than you have", _do("tuna", "in_basket"), "It's €4 for the tuna, and you have €3 left.")
 	_do("apple", "in_basket")
 	_do("apple", "back_on_shelf")
 	_check("you only pay on the way out", run.life["money"], 7)
@@ -298,6 +315,7 @@ func _test_store() -> void:
 	_open_place()
 	_do("player", "waits")
 	_do("player", "goes_store")
+	run.life["stock"] = ["apple"]
 	_do("apple", "in_basket")
 	while _is_at("store"):
 		_make_mistake()
@@ -324,6 +342,50 @@ func _test_night() -> void:
 	_check("sleeping all day makes you hungry", run.life["hunger"], 10)
 	run.sleep()
 	_check("a hungry night takes off 1", run.life["health"], 4)
+
+
+func _test_pictures() -> void:
+	var missing: Array = []
+	for item: String in Food.ALL.keys() + Food.COOKED.values():
+		if not ResourceLoader.exists("res://images/life/food/%s.png" % item):
+			missing.append(item)
+	# These need the autoloads too, so they can't be named here.
+	var person: GDScript = load("res://person.gd")
+	var things: Array = person.RARE_HATS.duplicate()
+	for row: String in person.WEAR:
+		things.append_array(person.WEAR[row])
+	for thing: String in things:
+		for view: String in person.SKELETON:
+			if not ResourceLoader.exists("res://images/life/wear/%s/%s.png" % [view, thing]):
+				missing.append(thing)
+	_check("everything has a picture", missing, [])
+
+	_new_life()
+	_do("player", "goes_work")
+	var unknown: Array = []
+	for kind: String in place.PEOPLE:
+		for scene: String in place.PEOPLE[kind]["scene"]:
+			for thing: String in place.PEOPLE[kind]["scene"][scene]:
+				if not thing in things:
+					unknown.append(thing)
+	_check("the texts only mention clothes that exist", unknown, [])
+
+	var by_chance: Dictionary = {}
+	for i: int in 2000:
+		for thing: String in person.pick_clothes():
+			by_chance[thing] = true
+	_check("everything is worn sometimes, but a full bag only when leaving", by_chance.size(), things.size() - 1)
+	_check("nobody carries a full bag by chance", by_chance.has("shopping_bag"), false)
+
+	var sold: Dictionary = {}
+	var sizes: Dictionary = {}
+	for i: int in 500:
+		var stock: Array = Food.pick_stock()
+		sizes[stock.size()] = true
+		for item: String in stock:
+			sold[item] = true
+	_check("the store sells everything at some point", sold.size(), Food.ALL.size())
+	_check("and always eight things a day", sizes.keys(), [8])
 
 
 func _test_better_job() -> void:
@@ -375,12 +437,18 @@ func _test_reading() -> void:
 	_check("Das macht sieben Euro.", _said("Das macht sieben Euro."), ["right_price", ""])
 	_check("Acht Euro, bitte.", _said("Acht Euro, bitte."), ["wrong_price", ""])
 	run.life["block"] = run.AFTERNOON
+	run.life["stock"] = ["apple", "tuna", "sausage", "grapes", "bread"]
 	_do("player", "goes_store")
 	_check("der Apfel", _said("der Apfel"), ["in_basket", ""])
 	_check("Einen Thunfisch, bitte.", _said("Einen Thunfisch, bitte."), ["in_basket", ""])
 	_check("die Apfel", _said("die Apfel"), ["in_basket", "der Apfel"])
 	_check("Wurst", _said("Wurst"), ["in_basket", "die Wurst"])
 	_check("die wurst", _said("die wurst"), ["in_basket", "die Wurst"])
+	_check("die Trauben", _said("die Trauben"), ["in_basket", ""])
+	_check("eine Trauben", _said("eine Trauben"), ["in_basket", "die Trauben"])
+	_check("ein Brot", _said("ein Brot"), ["in_basket", ""])
+	_check("eine Brot", _said("eine Brot"), ["in_basket", "das Brot"])
+	_check("something the store doesn't have today", place.read("der Käse")["set_node"][0]["node"], "other_food")
 	_check("Ich nehme den Apfel.", _said("Ich nehme den Apfel."), [])
 
 
@@ -392,6 +460,10 @@ func _said(sentence: String) -> Array:
 
 func _test_saving() -> void:
 	_new_life()
+	run.life.erase("stock")
+	run.life["pan"] = 1
+	run._update_old_life()
+	_check("a life from before there was more food goes on", [run.life["stock"].size(), run.life["pan"]], [8, { "sausage": 1 }])
 	_do("player", "goes_work")
 	var saved: Variant = JSON.parse_string(JSON.stringify(run.life))
 	_check("a saved life is the same afterwards", run._whole_numbers(saved), run.life)
