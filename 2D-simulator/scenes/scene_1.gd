@@ -10,14 +10,14 @@ func _init() -> void:
 		"cat": { "location": "floor", "state": "awake" },
 		"apple": { "location": "on_table" },
 	}
-	states = { "cat": { "state": ["awake", "asleep"] } }
+	states = { "cat": { "state": ["awake", "sleep"] } }
 	words = {
 		"floor": "on the floor",
 		"windowsill": "on the windowsill, at the window",
 		"on_table": "on the table",
 		"under_table": "under the table",
 		"awake": "awake",
-		"asleep": "asleep",
+		"sleep": "asleep",
 	}
 	hints = "The cat sits on the windowsill when it goes to the window."
 	rules = [
@@ -25,7 +25,7 @@ func _init() -> void:
 			"node": "cat", "to": ["floor", "windowsill", "on_table", "under_table"],
 			"only_if": [_cat_is_awake],
 		},
-		{ "node": "cat", "to": ["asleep"] },
+		{ "node": "cat", "to": ["sleep"] },
 		{ "node": "cat", "to": ["awake"] },
 		{
 			"node": "apple", "to": ["floor"],

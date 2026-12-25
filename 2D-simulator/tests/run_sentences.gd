@@ -37,10 +37,12 @@ func _run() -> void:
 		var changes: Array = _changes(parts[4])
 		var problems: PackedStringArray = []
 		var text: String = ""
+		var before: PackedStringArray = parts[6].split(" / ") if parts.size() > 6 else PackedStringArray()
 		if not key.is_empty():
 			settings.key = key
-			settings.input_language = parts[0]
-			var check: Dictionary = await llm.check_sentence(parts[2], PackedStringArray(), scene)
+			settings.input_language = parts[0].get_slice(">", 0)
+			settings.output_language = parts[0].get_slice(">", 1) if ">" in parts[0] else "en"
+			var check: Dictionary = await llm.check_sentence(parts[2], before, scene)
 			if not check["error"].is_empty():
 				problems.append(check["error"])
 			else:

@@ -52,7 +52,7 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 		"choices": "\n".join(choice_lines),
 		"hints": scene.hints,
 	})
-	var user: String = "Scene now:\n%s\n\nSentences before this one:\n%s\n\nNew sentence:\n%s" % [
+	var user: String = "Scene now:\n%s\n\nSentences before this one (already checked, maybe in another language):\n%s\n\nNew sentence:\n%s" % [
 		"\n".join(scene.describe()),
 		"(none)" if before.is_empty() else "\n".join(before),
 		sentence,
@@ -71,10 +71,17 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 	return {
 		"error": "",
 		# The same sentence back isn't a correction.
-		"correction": "" if correction == sentence else correction,
+		"correction": "" if _bare(correction) == _bare(sentence) else correction,
 		"why": str(content.get("why", "")).strip_edges(),
 		"set_node": changes,
 	}
+
+
+# A sentence without what never counts as a mistake: commas, the period, and a
+# lowercase first letter.
+func _bare(sentence: String) -> String:
+	sentence = sentence.replace(",", "").trim_suffix(".")
+	return sentence.left(1).to_lower() + sentence.substr(1)
 
 
 # "result" is what BaseScene.apply returned. Returns { "error", "text" }.

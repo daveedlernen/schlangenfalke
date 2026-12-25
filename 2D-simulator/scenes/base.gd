@@ -26,7 +26,9 @@ var out_of_sight: Array = []   # what's hidden right now, like [["cat", "state"]
 # Filled in by each scene.
 var start: Dictionary = {}    # what "now" is when the scene opens
 # What else can be true about each thing besides where it is, like
-# { "cat": { "state": ["awake", "asleep"] } }
+# { "cat": { "state": ["awake", "sleep"] } }
+# It's "sleep" because the LLM treats these names as the right words. With "asleep",
+# it marked "The cat is sleeping" as a mistake.
 var states: Dictionary = {}
 # The states only a rule's "then" can set, like "dead". The LLM never gets them,
 # so nobody can just declare them.

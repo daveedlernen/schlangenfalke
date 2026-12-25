@@ -14,8 +14,8 @@ func _init() -> void:
 		"apple": { "location": "with_cat" },
 	}
 	states = {
-		"cat": { "state": ["awake", "asleep"] },
-		"dog": { "state": ["awake", "asleep"] },
+		"cat": { "state": ["awake", "sleep"] },
+		"dog": { "state": ["awake", "sleep"] },
 		# These are places without a marker, so the apple isn't drawn there.
 		"apple": { "location": ["eaten_by_cat", "eaten_by_dog"] },
 	}
@@ -23,7 +23,7 @@ func _init() -> void:
 		"left": "on the left side of the field",
 		"right": "on the right side of the field",
 		"awake": "awake",
-		"asleep": "asleep",
+		"sleep": "asleep",
 		"with_cat": "next to the cat",
 		"with_dog": "next to the dog",
 		"eaten_by_cat": "gone, because the cat ate it",
@@ -31,8 +31,8 @@ func _init() -> void:
 	}
 	hints = "Whoever has, takes, steals or gets the apple is the one it's next to. It's only eaten if the sentence says so. If the sentence is only about eating, list only that. The cat and the dog can't go anywhere, so if one of them goes to the other, \"to\" is \"not listed\". Doing something doesn't wake anyone up."
 	rules = [
-		{ "node": "cat", "to": ["left", "awake", "asleep"] },
-		{ "node": "dog", "to": ["right", "awake", "asleep"] },
+		{ "node": "cat", "to": ["left", "awake", "sleep"] },
+		{ "node": "dog", "to": ["right", "awake", "sleep"] },
 		{
 			"node": "apple", "to": ["with_cat", "with_dog"],
 			"only_if": [_apple_is_there, _is_awake.bind("cat"), _is_awake.bind("dog")],

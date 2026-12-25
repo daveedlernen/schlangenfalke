@@ -26,7 +26,7 @@ func _init() -> void:
 		"apple": { "location": "fridge" },
 	}
 	states = {
-		"cat": { "state": ["awake", "asleep", "dead"], "fur": ["dry", "wet"] },
+		"cat": { "state": ["awake", "sleep", "dead"], "fur": ["dry", "wet"] },
 		"fridge": { "state": ["open", "closed"] },
 		"water": { "state": ["running", "off"] },
 	}
@@ -38,7 +38,7 @@ func _init() -> void:
 		"sink": "in the sink",
 		"fridge": "in the fridge",
 		"awake": "awake",
-		"asleep": "asleep",
+		"sleep": "asleep",
 		"dead": "dead",
 		"dead to awake": "alive again",
 		"awake to awake": "alive",
@@ -62,7 +62,7 @@ func _init() -> void:
 			"then": _cat_gets_wet_or_dry,
 		},
 		{
-			"node": "cat", "to": ["asleep"],
+			"node": "cat", "to": ["sleep"],
 			"only_if": [_cat_is_alive, _cat_is_dry],
 		},
 		{
@@ -134,7 +134,7 @@ func _cat_is_alive() -> String:
 
 
 func _cat_is_awake() -> String:
-	if now["cat"]["state"] == "asleep":
+	if now["cat"]["state"] == "sleep":
 		return "The cat is asleep. It has to wake up first."
 	return _cat_is_alive()
 
@@ -161,7 +161,7 @@ func _never() -> String:
 func _cat_gets_wet_or_dry() -> Array:
 	var under_water: bool = now["cat"]["location"] == "sink" and now["water"]["state"] == "running"
 	if under_water and now["cat"]["fur"] == "dry":
-		if now["cat"]["state"] == "asleep":
+		if now["cat"]["state"] == "sleep":
 			return [["cat", "wet"], ["cat", "awake"]]
 		return [["cat", "wet"]]
 	if not under_water and now["cat"]["fur"] == "wet":
