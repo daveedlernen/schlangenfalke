@@ -70,6 +70,7 @@ const ALL: Dictionary = {
 # What some food looks like in the pan. The rest looks the same.
 const COOKED: Dictionary = { "egg": "fried_egg", "eggs": "fried_egg", "noodles": "cooked_noodles", "rice": "cooked_rice" }
 const GENDERS: Dictionary = { "der": "masculine", "die": "feminine", "das": "neuter" }
+const DRINKS: Array[String] = ["water", "tea", "coffee", "juice", "milk"]
 const CAT_LIKES: Array[String] = ["tuna", "fish", "ham", "milk"]
 
 # The store has different food every day, but always this many of each size.
@@ -83,6 +84,12 @@ static func picture(item: String) -> Texture2D:
 # "canned_soup" is "canned soup" in a sentence.
 static func english(item: String) -> String:
 	return item.replace("_", " ")
+
+
+# "den Apfel", for what you do with it.
+static func accusative(item: String) -> String:
+	var article: String = ALL[item]["article"]
+	return "%s %s" % ["den" if article == "der" else article, ALL[item]["noun"]]
 
 
 static func amount(item: String, how_many: int) -> String:

@@ -33,7 +33,8 @@ func _start() -> void:
 	_test_night()
 	_test_pictures()
 	_test_better_job()
-	_test_reading()
+	_test_price()
+	_test_phrases()
 	_test_saving()
 	if OS.has_environment("LIVES"):
 		_try_players(OS.get_environment("LIVES").to_int())
@@ -109,9 +110,11 @@ func _serve() -> void:
 	if randf() < skill:
 		var kind: String = run.life["person"]["kind"]
 		var expected: Array = place.PEOPLE[kind]["expects"]
-		if expected == ["price"]:
-			place.read("%d Dollar" % run.life["person"]["price"])
-		_do("customer", "good_day" if "good_day" in expected else expected[0])
+		if kind == "pays":
+			place.apply([{ "node": "customer", "to": "price", "number": run.life["person"]["price"] }])
+			place.finish_turn()
+		else:
+			_do("customer", "good_day" if "good_day" in expected else expected[0])
 	else:
 		_make_mistake()
 
@@ -422,58 +425,72 @@ func _test_better_job() -> void:
 	_check("you have to apply again", run.life["applied"], false)
 
 
-func _test_reading() -> void:
-	_new_life()
-	_do("player", "goes_work")
-	_check("Guten Morgen!", _said("Guten Morgen!"), ["good_morning", ""])
-	_check("guten Tag", _said("guten Tag"), ["good_day", ""])
-	_check("guten morgen", _said("guten morgen"), ["good_morning", "Guten Morgen!"])
-	_check("Guten Tag, wie geht's?", _said("Guten Tag, wie geht's?"), [])
-	_new_life(true, "guard")
-	_do("player", "goes_work")
-	_check("HALT!", _said("HALT!"), ["stop", ""])
-	_check("Nicht Rauchen!", _said("Nicht Rauchen!"), ["no_smoking", "Nicht rauchen!"])
+func _test_price() -> void:
 	_new_life(true, "cashier")
 	_do("player", "goes_work")
-	run.life["person"] = { "kind": "pays", "look": "plum", "scene": "", "price": 7 }
-	_check("Das macht sieben Dollar.", _said("Das macht sieben Dollar."), ["price", ""])
-	_check("7 Ausdollar, bitte.", _said("7 Ausdollar, bitte."), ["price", ""])
-	_check("Das macht sieben dollar.", _said("Das macht sieben dollar."), ["price", "Das macht sieben Dollar."])
-	for sentence: String in ["Das macht acht Dollar.", "Das macht dann neun Dollar, bitte.", "25 Dollar!", "Einen Moment, siebzehn Dollar."]:
-		_check("a wrong price: " + sentence, _paid_after(sentence), false)
-	place.read("Guten Tag, das macht fünf Dollar!")
-	place.apply([{ "node": "customer", "to": "good_day" }, { "node": "customer", "to": "price" }])
-	_check("a greeting and a wrong price", place.line({ "refused": "" }, false), "The customer looks at the $7 on the till and shakes their head.")
-	for sentence: String in ["Das macht dann sieben Dollar, bitte.", "Sieben Ausdollar wären das.", "Nicht acht, sieben Dollar!"]:
-		_check("the right price: " + sentence, _paid_after(sentence), true)
-	run.life["block"] = run.AFTERNOON
-	run.life["stock"] = ["apple", "tuna", "sausage", "grapes", "bread"]
-	_do("player", "goes_store")
-	_check("der Apfel", _said("der Apfel"), ["in_basket", ""])
-	_check("Einen Thunfisch, bitte.", _said("Einen Thunfisch, bitte."), ["in_basket", ""])
-	_check("die Apfel", _said("die Apfel"), ["in_basket", "der Apfel"])
-	_check("Wurst", _said("Wurst"), ["in_basket", "die Wurst"])
-	_check("die wurst", _said("die wurst"), ["in_basket", "die Wurst"])
-	_check("die Trauben", _said("die Trauben"), ["in_basket", ""])
-	_check("eine Trauben", _said("eine Trauben"), ["in_basket", "die Trauben"])
-	_check("ein Brot", _said("ein Brot"), ["in_basket", ""])
-	_check("eine Brot", _said("eine Brot"), ["in_basket", "das Brot"])
-	_check("something the store doesn't have today", place.read("der Käse")["set_node"][0]["node"], "other_food")
-	_check("Ich nehme den Apfel.", _said("Ich nehme den Apfel."), [])
+	_check("the right price", _paid_after(["price"], 7), true)
+	_check("a wrong price", _paid_after(["price"], 8), false)
+	_check("the customer looks at the till", place.line({ "refused": "" }, false), "The customer looks at the $7 on the till and shakes their head.")
+	_check("a greeting and the right price", _paid_after(["good_day", "price"], 7), true)
+	_check("a greeting and a wrong price", _paid_after(["good_day", "price"], 5), false)
+	_check("the customer looks at the till again", place.line({ "refused": "" }, false), "The customer looks at the $7 on the till and shakes their head.")
+	_check("only a greeting", _paid_after(["good_day"], 0), false)
+	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 7 }
+	place.apply([{ "node": "customer", "to": "price", "number": 7 }])
+	_check("a price for someone who just came in", place.line({ "refused": "" }, false), "The customer looks confused and walks on.")
 
 
-# Whether the customer at the till pays, when the sentence is read as a price.
-func _paid_after(sentence: String) -> bool:
+# Whether the customer at the till pays their $7.
+func _paid_after(said: Array, number: int) -> bool:
+	run.life["person"] = { "kind": "pays", "look": "plum", "scene": "The groceries come to $%d.", "price": 7 }
 	var before: int = run.life["money"]
-	place.read(sentence)
-	place.apply([{ "node": "customer", "to": "price" }])
+	place.apply(said.map(func(to: String) -> Dictionary: return { "node": "customer", "to": to, "number": number }))
 	return run.life["money"] > before
 
 
-# What the game understands and its correction, or [] when the LLM has to read it.
-func _said(sentence: String) -> Array:
-	var check: Dictionary = place.read(sentence)
-	return [] if check.is_empty() else [check["set_node"][0]["to"], check["correction"]]
+# What's in the list with the phrases.
+func _test_phrases() -> void:
+	_new_life()
+	_check("the first morning", _list(), [
+		"Eat the apple", "Read the book (1 energy)", "Go to work (Starts at 10:00, 4 energy)", "Wait (Until 10:00)",
+	])
+	_do("fridge", "closed")
+	_check("a closed fridge comes first", _list()[0], "Open the fridge")
+	_do("player", "goes_work")
+	_check("the greeter", _list(), ["Say hello", "Say goodbye", "Say you're welcome"])
+	while place._is_serving():
+		_serve()
+	_check("the lunch break", _list(), ["Keep working (Until 14:00)", "Go to the cafeteria", "Go shopping (1 energy)", "Go home"])
+	_do("player", "goes_cafeteria")
+	_check("the cafeteria", _list(), ["Ask for the soup", "Go shopping (1 energy)", "Go home"])
+	_do("soup", "ordered")
+	_check("after the soup", _list()[0], "Answer your neighbor")
+	run.life["stock"] = ["apple", "tuna"]
+	_do("player", "goes_store")
+	_check("the store", _list(), ["Take something", "Go home"])
+	run.life["money"] = 4
+	_do("tuna", "in_basket")
+	_check("with an empty wallet and a full basket", _list(), ["Put something back", "Go home ($4 for your basket)"])
+	_do("player", "goes_home")
+	run.life["fridge"] = { "tuna": 1, "sausage": 1, "milk": 1 }
+	_check("the evening", _list(), [
+		"Eat the tuna", "Cook the sausage (1 energy)", "Drink the milk", "Spend time with the cat (1 energy)",
+		"Give the cat the tuna (1 energy)", "Give the cat the milk (1 energy)", "Read the book (1 energy)",
+		"Read a job ad (1 energy)", "Go to bed",
+	])
+	run.life["energy"] = 0
+	_check("without energy", _list(), ["Eat the tuna", "Drink the milk", "Go to bed"])
+	run.life["energy"] = 5
+	run.life["ads"] = run.ADS
+	_check("after the last ad", _list()[-2], "Apply for the job (Cashier, 1 energy)")
+	_new_life()
+	run.life["applied"] = true
+	_check("the day of the interview", _list()[-2], "Go to the interview (Starts at 14:00, 2 energy)")
+
+
+func _list() -> Array:
+	return place.phrases().map(func(phrase: Dictionary) -> String:
+		return phrase["name"] if phrase["detail"].is_empty() else "%s (%s)" % [phrase["name"], phrase["detail"]])
 
 
 func _test_saving() -> void:

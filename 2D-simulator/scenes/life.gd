@@ -9,6 +9,8 @@ extends BaseScene
 #   node, to    what the LLM picks for it, like "apple" and "eaten"
 #   means       what it is in plain words, for the LLM
 #   do          what happens. It returns "" when you did it, and otherwise why not
+# phrases() is a list to look up how to say them. It's only there to be read: whatever you
+# type goes to the LLM.
 # Run knows everything that's true about the life, so a place keeps nothing itself.
 
 # The parts of a room that are always on the screen. The same for every place.
@@ -23,12 +25,36 @@ const SCENES: Dictionary = {
 	"interview": "res://scenes/interview.tscn",
 }
 const GOING: Dictionary = {
-	"home": "goes home",
-	"work": "goes to work or starts the shift",
-	"cafeteria": "goes to the cafeteria or goes to eat lunch",
-	"store": "goes to the store, the supermarket or shopping",
-	"interview": "goes to the job interview",
-	"bed": "goes to bed or to sleep",
+	"home": {
+		"means": "goes home",
+		"name": "Go home",
+		"says": ["Ich gehe nach Hause.", "Ich muss nach Hause."],
+	},
+	"work": {
+		"means": "goes to work or starts the shift",
+		"name": "Go to work",
+		"says": ["Ich gehe zur Arbeit.", "Ich muss zur Arbeit."],
+	},
+	"cafeteria": {
+		"means": "goes to the cafeteria or goes to eat lunch",
+		"name": "Go to the cafeteria",
+		"says": ["Ich gehe in die Cafeteria.", "Ich gehe zur Cafeteria."],
+	},
+	"store": {
+		"means": "goes to the store, the supermarket or shopping",
+		"name": "Go shopping",
+		"says": ["Ich gehe einkaufen.", "Ich gehe in den Supermarkt.", "Ich muss einkaufen."],
+	},
+	"interview": {
+		"means": "goes to the job interview",
+		"name": "Go to the interview",
+		"says": ["Ich gehe zum Vorstellungsgespräch.", "Ich muss zum Vorstellungsgespräch."],
+	},
+	"bed": {
+		"means": "goes to bed or to sleep",
+		"name": "Go to bed",
+		"says": ["Ich gehe ins Bett.", "Ich gehe schlafen.", "Ich muss ins Bett."],
+	},
 }
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
@@ -50,6 +76,14 @@ func _init() -> void:
 # A place replaces these.
 
 func deeds() -> Array[Dictionary]:
+	return []
+
+
+# What you can do right now, in the order you see it:
+#   name     what it is in English, like "Go to work"
+#   detail   what else is good to know, like "Starts at 10:00, 4 energy", or ""
+#   says     one to three ways to say it in German. "…" is for a word you have to know
+func phrases() -> Array[Dictionary]:
 	return []
 
 
@@ -146,11 +180,49 @@ func _deed(node: String, to: String, means: String, do: Callable) -> Dictionary:
 	return { "node": node, "to": to, "means": means, "do": do }
 
 
+func _phrase(phrase_name: String, says: Array, detail: String = "") -> Dictionary:
+	return { "name": phrase_name, "detail": detail, "says": says }
+
+
+func _costs(what: String) -> String:
+	return "%d energy" % Run.COSTS[what]
+
+
 func _going_to(places: Array[String]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in places:
-		result.append(_deed("player", "goes_" + place, "the player " + GOING[place], _go.bind(place)))
+		result.append(_deed("player", "goes_" + place, "the player " + GOING[place]["means"], _go.bind(place)))
 	return result
+
+
+func _phrases_for_going_to(places: Array[String]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for place: String in places:
+		if _is_time_for(place):
+			result.append(_phrase(GOING[place]["name"], GOING[place]["says"], _about_going_to(place)))
+	return result
+
+
+# You can go to bed at any time, and to the cafeteria before it opens. The list only has
+# them once it's evening or time for lunch.
+func _is_time_for(place: String) -> bool:
+	var block: int = Run.life["block"]
+	if (place == "cafeteria" and block < Run.MIDDAY) or (place == "bed" and block < Run.EVENING):
+		return false
+	return Run.why_not_go(place).is_empty()
+
+
+func _about_going_to(place: String) -> String:
+	var about: PackedStringArray = []
+	if place == "work":
+		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
+	elif place == "interview":
+		about.append("Starts at 14:00")
+	elif place == "home" and Run.basket_total() > 0:
+		about.append("$%d for your basket" % Run.basket_total())
+	if Run.COSTS.has(place):
+		about.append(_costs(place))
+	return ", ".join(about)
 
 
 func _go(place: String) -> String:
@@ -203,38 +275,3 @@ func _clear(parent: Node2D) -> void:
 func _draw_now() -> void:
 	if is_inside_tree() and Run.exists():
 		draw()
-
-
-# Reading a sentence without the LLM
-
-const CAPITALS: String = "In German, nouns start with a capital letter, and other words don't."
-
-
-# Compares the sentence with one that's known to be right. Punctuation, a lowercase
-# first letter and shouting in capitals don't matter. Returns "same", "case" when only
-# the capital letters are different, or "".
-static func compare(sentence: String, right: String) -> String:
-	var a: String = _bare(sentence)
-	var b: String = _bare(right)
-	if a.is_empty() or a.to_lower() != b.to_lower():
-		return ""
-	if a.substr(1) == b.substr(1) or a == a.to_upper():
-		return "same"
-	# The capital in "Sie" is about politeness, so the LLM explains that one.
-	return "" if " Sie " in b else "case"
-
-
-static func _bare(sentence: String) -> String:
-	for mark: String in [".", ",", "!", "?", "…"]:
-		sentence = sentence.replace(mark, " ")
-	return " ".join(sentence.split(" ", false))
-
-
-# The same shape as Llm.check_sentence returns.
-static func _read_as(node: String, to: String, correction: String = "", why: String = "") -> Dictionary:
-	return {
-		"error": "",
-		"correction": correction,
-		"why": why,
-		"set_node": [{ "node": node, "to": to }],
-	}

@@ -42,6 +42,8 @@ var check_prompt: String = "check"
 var text_prompt: String = "text"
 # Whether the LLM has to tell a question apart, because a question changes nothing.
 var tells_questions: bool = true
+# Whether it has to tell the number in a sentence, like a price.
+var tells_numbers: bool = false
 # Each rule is a change with its conditions and its outcome:
 #   node, to    the change, like "cat" and ["floor", "windowsill"]
 #   only_if     (optional) conditions. Each one returns "" when it's met, and
@@ -68,12 +70,6 @@ func input_language() -> String:
 
 func output_language() -> String:
 	return Settings.output_language
-
-
-# A scene replaces this if it can read some sentences without the LLM. It returns the
-# same as Llm.check_sentence, or {} when the LLM has to read the sentence.
-func read(_sentence: String) -> Dictionary:
-	return {}
 
 
 # Everything the LLM can set, like { "apple": ["on_table", "floor"] }

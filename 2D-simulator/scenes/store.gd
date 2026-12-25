@@ -2,11 +2,6 @@ extends LifeScene
 # The shelves and your basket. There's different food every day. The labels leave out the
 # article, and something only goes into the basket when you name it with the right one.
 
-const ARTICLES: Dictionary = {
-	"der": ["der", "den", "ein", "einen"],
-	"die": ["die", "eine"],
-	"das": ["das", "ein"],
-}
 # Where things stand on the three shelves: the middle of each one, at its bottom. On a
 # phone the menu button covers the top right.
 const PLACES: Array[Vector2] = [
@@ -22,7 +17,7 @@ const STICKS_OUT: int = 8
 
 func _init() -> void:
 	super()
-	hints = "The store has only what's on the shelves today. Wanting, taking or buying something puts it in the basket. If the player wants two of something, list it twice. Paying means leaving the store, so that's going home."
+	hints = "The store has only what's on the shelves today. Wanting, taking or buying something puts it in the basket. If the player wants two of something, list it twice. Just naming something with its article is enough, like \"der Apfel\" or \"den Apfel, bitte\", and both are correct. The labels leave out the article, so just the noun, like \"Apfel\", is a mistake, and the correction is \"der Apfel\". Paying means leaving the store, so that's going home."
 	text_hints = "The player is shopping. Prices are only in whole dollars."
 
 
@@ -33,6 +28,18 @@ func deeds() -> Array[Dictionary]:
 		result.append(_deed(item, "back_on_shelf", "the player puts the %s back or doesn't want it" % Food.english(item), _put_back.bind(item)))
 	result.append(_deed(OTHER_FOOD, "in_basket", "the player takes, wants or buys anything that isn't in this list", _miss))
 	result.append_array(_going_to(["cafeteria", "interview", "home"]))
+	return result
+
+
+# The labels don't tell you the article, and neither does this.
+func phrases() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var money: int = Run.life["money"] - Run.basket_total()
+	if Run.life["stock"].any(func(item: String) -> bool: return Run.price(item) <= money):
+		result.append(_phrase("Take something", ["Ich nehme den …", "Ich nehme die …", "Ich nehme das …"]))
+	if not Run.life["basket"].is_empty():
+		result.append(_phrase("Put something back", ["Ich lege den … zurück.", "Ich lege die … zurück.", "Ich lege das … zurück."]))
+	result.append_array(_phrases_for_going_to(["cafeteria", "interview", "home"]))
 	return result
 
 
@@ -69,31 +76,6 @@ func opening() -> String:
 
 func what_is_next() -> String:
 	return ""
-
-
-# "der Apfel" and "einen Apfel, bitte" don't need the LLM.
-func read(sentence: String) -> Dictionary:
-	var words_typed: PackedStringArray = _bare(sentence).split(" ", false)
-	if words_typed.size() > 1 and words_typed[-1].to_lower() == "bitte":
-		words_typed.remove_at(words_typed.size() - 1)
-	if words_typed.is_empty() or words_typed.size() > 2:
-		return {}
-	for item: String in Food.ALL:
-		var food: Dictionary = Food.ALL[item]
-		var noun: String = food["noun"]
-		if words_typed[-1].to_lower() != noun.to_lower():
-			continue
-		var node: String = item if item in Run.life["stock"] else OTHER_FOOD
-		var right: String = "%s %s" % [food["article"], noun]
-		if words_typed.size() == 1:
-			return _read_as(node, "in_basket", right, "%s is %s, so it needs „%s“." % [noun, Food.gender(item), food["article"]])
-		var article: String = words_typed[0].to_lower()
-		if not article in (["die"] if food.has("plural") else ARTICLES[food["article"]]):
-			return _read_as(node, "in_basket", right, "%s is %s." % [noun, Food.gender(item)])
-		if words_typed[-1] != noun:
-			return _read_as(node, "in_basket", "%s %s" % [article, noun], CAPITALS)
-		return _read_as(node, "in_basket")
-	return {}
 
 
 func describe() -> PackedStringArray:

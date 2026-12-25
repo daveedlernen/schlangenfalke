@@ -85,51 +85,49 @@ const MEANS: Dictionary = {
 	"good_day": "good day, like \"Guten Tag\"",
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
-	"you_are_welcome": "you're welcome, like \"Bitte schön\" or \"Gern geschehen\"",
-	"price": "a price, whatever the number is, like \"Das macht vier Dollar\" or \"Zehn Dollar, bitte\"",
+	"you_are_welcome": "you're welcome, like \"Bitte schön\", \"Gern geschehen\" or \"Kein Problem\"",
+	"price": "a price. \"number\" is what the player says, like 4 for \"Das macht vier Dollar\". Otherwise \"number\" is 0",
 	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
 	"no_smoking": "not to smoke, or to put the cigarette out",
 	"no_running": "not to run, or to slow down",
 	"no_photos": "not to take photos, or to put the camera away",
 	"no_touching": "not to touch it, or to keep the hands off",
 }
-# What the game understands without asking the LLM.
-const PHRASES: Dictionary = {
-	"hello": ["Hallo", "Willkommen", "Herzlich willkommen", "Grüß Gott"],
-	"good_morning": ["Guten Morgen", "Morgen", "Schönen guten Morgen"],
-	"good_day": ["Guten Tag", "Tag", "Schönen guten Tag", "Mahlzeit"],
-	"good_evening": ["Guten Abend", "Gute Nacht"],
-	"goodbye": [
-		"Auf Wiedersehen", "Wiedersehen", "Tschüss", "Ciao", "Schönen Tag noch", "Einen schönen Tag noch",
-		"Bis bald", "Bis zum nächsten Mal", "Auf Wiedersehen und einen schönen Tag noch",
+# What the list has for each job. At the door it has everything your job says, whoever is
+# in front of you.
+const SAYS: Dictionary = {
+	"greeter": ["Say hello", "Say goodbye", "Say you're welcome"],
+	"guard": [
+		"Tell them to stop", "Tell them not to smoke", "Tell them not to run",
+		"Tell them not to take photos", "Tell them not to touch that",
 	],
-	"you_are_welcome": ["Bitte", "Bitte schön", "Bitteschön", "Bitte sehr", "Gern geschehen", "Gerne", "Gern", "Kein Problem"],
-	"stop": ["Halt", "Stopp", "Stop", "Stehen bleiben", "Bleiben Sie stehen", "Halt stehen bleiben"],
-	"no_smoking": ["Nicht rauchen", "Rauchen verboten", "Bitte nicht rauchen", "Hier nicht rauchen", "Machen Sie die Zigarette aus"],
-	"no_running": ["Nicht rennen", "Nicht laufen", "Bitte nicht rennen", "Langsam", "Rennen verboten"],
-	"no_photos": ["Nicht fotografieren", "Keine Fotos", "Bitte nicht fotografieren", "Fotografieren verboten", "Keine Fotos bitte"],
-	"no_touching": ["Nicht anfassen", "Nicht berühren", "Bitte nicht anfassen", "Anfassen verboten", "Finger weg", "Hände weg"],
+	"cashier": ["Say hello", "Say the price", "Say goodbye", "Say you're welcome"],
 }
-const PRICE_PHRASES: Array[String] = ["%s", "%s bitte", "Das macht %s", "Das macht %s bitte", "Das sind %s", "Das kostet %s"]
-const NUMBERS: Array[String] = [
-	"null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
-	"dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn", "zwanzig",
-]
-# The money here is the Ausdollar, and most people just say Dollar.
-const CURRENCY: Array[String] = ["Dollar", "Ausdollar"]
+const PHRASES: Dictionary = {
+	"Say hello": ["Guten Tag!", "Hallo!", "Herzlich willkommen!"],
+	"Say the price": ["Das macht … Dollar.", "… Dollar, bitte."],
+	"Say goodbye": ["Auf Wiedersehen!", "Tschüss!", "Schönen Tag noch!"],
+	"Say you're welcome": ["Bitte schön!", "Gern geschehen!", "Kein Problem!"],
+	"Tell them to stop": ["Halt!", "Stehen bleiben!"],
+	"Tell them not to smoke": ["Nicht rauchen!", "Rauchen verboten!", "Machen Sie die Zigarette aus!"],
+	"Tell them not to run": ["Nicht rennen!", "Bitte nicht rennen!"],
+	"Tell them not to take photos": ["Keine Fotos!", "Nicht fotografieren!"],
+	"Tell them not to touch that": ["Nicht anfassen!", "Finger weg!"],
+}
 
 @export var greeter: Texture2D
 @export var guard: Texture2D
 
 # How the last customer reacted.
 var _reaction: String = ""
-# The number in the last sentence, or 0.
-var _said_number: int = 0
+# The price you just said.
+var _said_price: int = 0
 
 
 func _ready() -> void:
 	super()
 	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
+	tells_numbers = Run.life["job"] == "cashier" and _is_serving()
 	if Run.life["person"].is_empty() and _is_serving():
 		_next_person()
 		_draw_now()
@@ -174,6 +172,18 @@ func deeds() -> Array[Dictionary]:
 	return result
 
 
+func phrases() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _is_serving():
+		for phrase_name: String in SAYS[Run.life["job"]]:
+			result.append(_phrase(phrase_name, PHRASES[phrase_name]))
+		return result
+	if _is_lunch():
+		result.append(_phrase("Keep working", ["Ich arbeite weiter.", "Ich mache keine Pause."], "Until 14:00"))
+	result.append_array(_phrases_for_going_to(["cafeteria", "store", "interview", "home"]))
+	return result
+
+
 func _say(said: String) -> String:
 	var person: Dictionary = Run.life["person"]
 	if _fits(said):
@@ -189,11 +199,12 @@ func _say(said: String) -> String:
 
 
 func _fits(said: String) -> bool:
+	var person: Dictionary = Run.life["person"]
 	if said == "good_morning" and Run.clock() >= "12:00":
 		return false
-	if said == "price" and _said_number != Run.life["person"]["price"]:
+	if said == "price" and _said_price != person["price"]:
 		return false
-	return said in PEOPLE[Run.life["person"]["kind"]]["expects"]
+	return said in PEOPLE[person["kind"]]["expects"]
 
 
 func _confusion() -> String:
@@ -216,6 +227,9 @@ func apply(changes: Array) -> Dictionary:
 	if not _is_serving():
 		return super(changes)
 	_reaction = _confusion()
+	for change: Dictionary in changes:
+		if change["to"] == "price":
+			_said_price = int(change.get("number", 0))
 	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
 	if fitting.is_empty():
 		fitting = changes.filter(func(change: Dictionary) -> bool: return change["to"] == "price")
@@ -262,42 +276,6 @@ func what_is_next() -> String:
 	if _is_lunch():
 		return "It's your lunch break. You can go to the cafeteria or keep working."
 	return "Your shift is over. Where do you go?"
-
-
-func read(sentence: String) -> Dictionary:
-	if not _is_serving():
-		return {}
-	_said_number = _number_in(sentence)
-	var known: Dictionary = PHRASES.duplicate()
-	known["price"] = []
-	for number: String in [str(_said_number)] + ([NUMBERS[_said_number]] if _said_number < NUMBERS.size() else []):
-		for currency: String in CURRENCY:
-			for phrase: String in PRICE_PHRASES:
-				known["price"].append(phrase % ("%s %s" % [number, currency]))
-	var offered: Array = choices()["customer"]
-	for said: String in known:
-		if not said in offered:
-			continue
-		for phrase: String in known[said]:
-			match compare(sentence, phrase):
-				"same":
-					return _read_as("customer", said)
-				"case":
-					return _read_as("customer", said, phrase + ("." if said == "price" else "!"), CAPITALS)
-	return {}
-
-
-# The number in front of "Dollar", or else the last one in the sentence.
-func _number_in(sentence: String) -> int:
-	var number: int = 0
-	for word: String in _bare(sentence.replace("$", " ")).to_lower().split(" ", false):
-		if number > 0 and word in ["dollar", "ausdollar"]:
-			break
-		if word.is_valid_int():
-			number = word.to_int()
-		elif word in NUMBERS:
-			number = NUMBERS.find(word)
-	return number
 
 
 func describe() -> PackedStringArray:

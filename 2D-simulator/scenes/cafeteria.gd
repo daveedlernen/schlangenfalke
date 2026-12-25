@@ -1,10 +1,16 @@
 extends LifeScene
 # The public cafeteria. The soup is free, and someone next to you always has a question.
 
-const QUESTIONS: Array[String] = [
-	"Bist du neu hier?", "Schmeckt dir die Suppe?", "Wo arbeitest du?", "Woher kommst du?",
-	"Hast du heute viel zu tun?", "Wohnst du allein?", "Was machst du heute Abend?",
-]
+# Each question comes with two answers for the list.
+const QUESTIONS: Dictionary = {
+	"Bist du neu hier?": ["Ja, ich bin neu hier.", "Nein, ich wohne schon lange hier."],
+	"Schmeckt dir die Suppe?": ["Ja, sie schmeckt gut.", "Nein, sie schmeckt mir nicht."],
+	"Wo arbeitest du?": ["Ich arbeite im Supermarkt.", "Ich arbeite hier in der Stadt."],
+	"Woher kommst du?": ["Ich komme aus dem Ausland.", "Ich komme von weit her."],
+	"Hast du heute viel zu tun?": ["Ja, sehr viel.", "Nein, nicht viel."],
+	"Wohnst du allein?": ["Ja, ich wohne allein.", "Nein, ich wohne mit einer Katze."],
+	"Was machst du heute Abend?": ["Heute Abend lese ich ein Buch.", "Ich bleibe zu Hause."],
+}
 
 # Where the others sit, left and right of you.
 const SEATS: Array[Vector2] = [
@@ -47,6 +53,17 @@ func deeds() -> Array[Dictionary]:
 			_deed("neighbour", "talked_to", "the player says something to the person next to them, or answers them", _talk),
 		]
 	result.append_array(_going_to(["store", "interview", "home"]))
+	return result
+
+
+func phrases() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _is_open():
+		if Run.life["today"]["soup"]:
+			result.append(_phrase("Answer your neighbor", QUESTIONS[_question()]))
+		else:
+			result.append(_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."]))
+	result.append_array(_phrases_for_going_to(["store", "interview", "home"]))
 	return result
 
 
@@ -108,7 +125,7 @@ func describe() -> PackedStringArray:
 
 
 func _question() -> String:
-	return QUESTIONS[(Run.life["day"] - 1) % QUESTIONS.size()]
+	return QUESTIONS.keys()[(Run.life["day"] - 1) % QUESTIONS.size()]
 
 
 func draw() -> void:

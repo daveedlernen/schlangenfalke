@@ -16,6 +16,8 @@ const ADS: Array[Array] = [
 		"You could apply for this one.",
 	],
 ]
+# What you boil. Everything else that's raw goes in the pan.
+const BOILED: Array[String] = ["noodles", "rice"]
 # Where you stand. In the evening the cat is at the window.
 const BY_DAY: Vector2 = Vector2(30, 28)
 const BY_NIGHT: Vector2 = Vector2(46, 29)
@@ -65,6 +67,39 @@ func deeds() -> Array[Dictionary]:
 	return result
 
 
+func phrases() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if not Run.life["fridge_open"]:
+		result.append(_phrase("Open the fridge", ["Ich öffne den Kühlschrank.", "Ich mache den Kühlschrank auf."]))
+	for item: String in _food_here():
+		var food: String = Food.accusative(item)
+		if _why_not_eat(item).is_empty():
+			if item in Food.DRINKS:
+				result.append(_phrase("Drink the %s" % Food.english(item), ["Ich trinke %s." % food, "Ich möchte %s trinken." % food]))
+			else:
+				result.append(_phrase("Eat the %s" % Food.english(item), ["Ich esse %s." % food, "Ich möchte %s essen." % food]))
+		if Food.is_raw(item) and _why_not_cook(item).is_empty():
+			var ways: Array = ["Ich koche %s."] if item in BOILED else ["Ich brate %s.", "Ich koche %s."]
+			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food), _costs("cook")))
+	if _why_not_cat().is_empty():
+		result.append(_phrase("Spend time with the cat", ["Ich streichle die Katze.", "Ich spiele mit der Katze."], _costs("cat")))
+		for item: String in _food_here():
+			if item in Food.CAT_LIKES and _why_not_take(item).is_empty():
+				result.append(_phrase("Give the cat the %s" % Food.english(item), ["Ich gebe der Katze %s." % Food.accusative(item)], _costs("cat")))
+	if _why_not_read_book().is_empty():
+		result.append(_phrase("Read the book", ["Ich lese das Buch.", "Ich möchte das Buch lesen."], _costs("book")))
+	# The phone waits until work is over.
+	if Run.life["block"] >= Run.AFTERNOON:
+		if _why_not_read_ad().is_empty():
+			result.append(_phrase("Read a job ad", ["Ich lese die Anzeige.", "Ich suche eine neue Arbeit."], _costs("ad")))
+		if _why_not_apply().is_empty():
+			result.append(_phrase("Apply for the job", ["Ich bewerbe mich.", "Ich bewerbe mich um die Stelle."], "Cashier, " + _costs("apply")))
+	result.append_array(_phrases_for_going_to(["work", "cafeteria", "store", "interview", "bed"]))
+	if Run.life["block"] < Run.EVENING:
+		result.append(_phrase("Wait", ["Ich warte.", "Ich mache eine Pause."], "Until %s" % ["10:00", "14:00", "18:00"][Run.life["block"]]))
+	return result
+
+
 func _set_fridge(open: bool) -> String:
 	if Run.life["fridge_open"] == open:
 		return "The fridge is already %s." % ("open" if open else "closed")
@@ -93,26 +128,36 @@ func _why_not_take(item: String) -> String:
 	return "" if Run.life["fridge_open"] else "The fridge is closed."
 
 
-func _eat(item: String) -> String:
-	if Food.is_raw(item) and not Run.life["pan"].has(item):
-		return "You have to cook the %s first." % Food.english(item) if Run.has(item) else _why_not_take(item)
-	if not Food.is_raw(item) and not _why_not_take(item).is_empty():
+func _why_not_eat(item: String) -> String:
+	if not Food.is_raw(item):
 		return _why_not_take(item)
-	Run.eat(item)
-	_tell("The player has the %s and is %s now." % [Food.english(item), _how_hungry()])
-	return ""
+	if Run.life["pan"].has(item):
+		return ""
+	return "You have to cook the %s first." % Food.english(item) if Run.has(item) else _why_not_take(item)
+
+
+func _eat(item: String) -> String:
+	var why_not: String = _why_not_eat(item)
+	if why_not.is_empty():
+		Run.eat(item)
+		_tell("The player has the %s and is %s now." % [Food.english(item), _how_hungry()])
+	return why_not
+
+
+func _why_not_cook(item: String) -> String:
+	if Run.life["pan"].has(item) and not Run.has(item):
+		return "You've already cooked the %s. Look in the pan." % Food.english(item)
+	var why_not: String = _why_not_take(item)
+	return why_not if not why_not.is_empty() else Run.why_not_spend("cook")
 
 
 func _cook(item: String) -> String:
-	if Run.life["pan"].has(item) and not Run.has(item):
-		return "You've already cooked the %s. Look in the pan." % Food.english(item)
-	for why_not: String in [_why_not_take(item), Run.why_not_spend("cook")]:
-		if not why_not.is_empty():
-			return why_not
-	Run.cook(item)
-	_doing = "cooking"
-	_tell("The player cooks the %s. The food is in the pan now, ready to eat." % Food.english(item))
-	return ""
+	var why_not: String = _why_not_cook(item)
+	if why_not.is_empty():
+		Run.cook(item)
+		_doing = "cooking"
+		_tell("The player cooks the %s. The food is in the pan now, ready to eat." % Food.english(item))
+	return why_not
 
 
 func _why_not_cat() -> String:
@@ -144,10 +189,12 @@ func _feed_cat(item: String) -> String:
 	return ""
 
 
+func _why_not_read_book() -> String:
+	return "That's enough reading for today." if Run.life["today"]["book"] else Run.why_not_spend("book")
+
+
 func _read_book() -> String:
-	if Run.life["today"]["book"]:
-		return "That's enough reading for today."
-	var why_not: String = Run.why_not_spend("book")
+	var why_not: String = _why_not_read_book()
 	if why_not.is_empty():
 		Run.read_book()
 		_doing = "reading"
@@ -155,14 +202,18 @@ func _read_book() -> String:
 	return why_not
 
 
-func _read_ad() -> String:
+func _why_not_read_ad() -> String:
 	if Run.life["job"] == "cashier":
 		return "There's no ad for anything better than the job as a cashier."
 	if Run.life["applied"]:
 		return "The player has already applied. The interview is at 14:00."
 	if Run.life["ads"] >= Run.ADS:
 		return "There are no new ads. The player can apply for the job as a cashier."
-	var why_not: String = Run.why_not_spend("ad")
+	return Run.why_not_spend("ad")
+
+
+func _read_ad() -> String:
+	var why_not: String = _why_not_read_ad()
 	if why_not.is_empty():
 		_phone_text = "\n".join(ADS[Run.life["ads"]])
 		Run.read_ad()
@@ -170,14 +221,18 @@ func _read_ad() -> String:
 	return why_not
 
 
-func _apply_for_job() -> String:
+func _why_not_apply() -> String:
 	if Run.life["job"] == "cashier":
 		return "The player already has the job as a cashier."
 	if Run.life["applied"]:
 		return "The player has already applied. The interview is at 14:00."
 	if Run.life["ads"] < Run.ADS:
 		return "The player hasn't found an ad for a fitting job yet. There are more ads on the phone."
-	var why_not: String = Run.why_not_spend("apply")
+	return Run.why_not_spend("apply")
+
+
+func _apply_for_job() -> String:
+	var why_not: String = _why_not_apply()
 	if why_not.is_empty():
 		Run.apply_for_job()
 		_phone_text = "You send your application, and the answer comes right away. Your interview is %s at 14:00." % (

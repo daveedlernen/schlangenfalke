@@ -2,10 +2,17 @@ extends LifeScene
 # The interview for the job as a cashier. An answer counts when it has no mistake and
 # answers the question.
 
-const QUESTIONS: Array[String] = [
-	"Wie heißen Sie?", "Woher kommen Sie?", "Was machen Sie im Moment?", "Warum möchten Sie hier arbeiten?",
-	"Sprechen Sie Englisch?", "Können Sie auch am Samstag arbeiten?", "Wann können Sie anfangen?", "Was machen Sie in Ihrer Freizeit?",
-]
+# Each question comes with two answers for the list.
+const QUESTIONS: Dictionary = {
+	"Wie heißen Sie?": ["Ich heiße …", "Mein Name ist …"],
+	"Woher kommen Sie?": ["Ich komme aus dem Ausland.", "Ich komme von weit her."],
+	"Was machen Sie im Moment?": ["Ich arbeite hier im Supermarkt.", "Ich lerne Deutsch."],
+	"Warum möchten Sie hier arbeiten?": ["Ich arbeite gern mit Menschen.", "Ich möchte mehr Geld verdienen."],
+	"Sprechen Sie Englisch?": ["Ja, ich spreche Englisch.", "Nein, leider nicht."],
+	"Können Sie auch am Samstag arbeiten?": ["Ja, das ist kein Problem.", "Ja, sehr gern."],
+	"Wann können Sie anfangen?": ["Ich kann morgen anfangen.", "Ich kann sofort anfangen."],
+	"Was machen Sie in Ihrer Freizeit?": ["Ich lese gern.", "Ich spiele mit der Katze."],
+}
 
 var _text: String = ""
 
@@ -22,7 +29,17 @@ func _is_over() -> bool:
 func deeds() -> Array[Dictionary]:
 	if _is_over():
 		return _going_to(["store", "home"])
-	return [_deed("question", "answered", "the sentence answers the question „%s“" % QUESTIONS[Run.life["asked"]], _answer)]
+	return [_deed("question", "answered", "the sentence answers the question „%s“" % _question(), _answer)]
+
+
+func phrases() -> Array[Dictionary]:
+	if _is_over():
+		return _phrases_for_going_to(["store", "home"])
+	return [_phrase("Answer the question", QUESTIONS[_question()])]
+
+
+func _question() -> String:
+	return QUESTIONS.keys()[Run.life["asked"]]
 
 
 func _answer() -> String:
@@ -70,11 +87,11 @@ func opening() -> String:
 
 
 func what_is_next() -> String:
-	return "Where do you go?" if _is_over() else "„%s“" % QUESTIONS[Run.life["asked"]]
+	return "Where do you go?" if _is_over() else "„%s“" % _question()
 
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
 	lines.append("The player is in the office of the supermarket's manager, for an interview.")
-	lines.append("The interview is over." if _is_over() else "The manager asks: „%s“" % QUESTIONS[Run.life["asked"]])
+	lines.append("The interview is over." if _is_over() else "The manager asks: „%s“" % _question())
 	return lines

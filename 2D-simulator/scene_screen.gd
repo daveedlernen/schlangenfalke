@@ -78,9 +78,7 @@ func _send() -> void:
 	var output: RichTextLabel = _add_line(turn, "…", GREY, OUTPUT_SIZE)
 	var typed: RichTextLabel = _add_line(turn, _plain(sentence), LIGHT_GREY, TYPED_SIZE, &"SansText")
 
-	var check: Dictionary = scene.read(sentence)
-	if check.is_empty():
-		check = await Llm.check_sentence(sentence, before, scene)
+	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
 	if not check["error"].is_empty():
 		_show_problem(output, check["error"])
 		if box.text.is_empty():

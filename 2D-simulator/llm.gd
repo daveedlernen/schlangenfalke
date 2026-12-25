@@ -33,16 +33,19 @@ func check_sentence(sentence: String, before: PackedStringArray, scene: BaseScen
 			if not values.has(value):
 				values.append(value)
 
+	var change: Dictionary = {
+		"node": { "type": "string", "enum": choices.keys() + [NOT_LISTED] },
+		"to": { "type": "string", "enum": values + [NOT_LISTED] },
+	}
+	if scene.tells_numbers:
+		change["number"] = { "type": "integer" }
 	var answer: Dictionary = {
 		"correction": { "type": "string" },
 		"why": { "type": "string" },
 		"kind": { "type": "string", "enum": ["asks", "says"] },
 		"set_node": {
 			"type": "array",
-			"items": _object({
-				"node": { "type": "string", "enum": choices.keys() + [NOT_LISTED] },
-				"to": { "type": "string", "enum": values + [NOT_LISTED] },
-			}),
+			"items": _object(change),
 		},
 	}
 	if not scene.tells_questions:
