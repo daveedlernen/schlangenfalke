@@ -1,8 +1,10 @@
-# Exports the game for the web on every push and publishes it to a folder of the
-# gh-pages branch, which GitHub Pages serves. master publishes to slang/, and every
-# other branch to a folder with its own name. Deleting a branch removes the
-# folder with its name.
-name: Publish slang
+# Exports the simulator for the web on every push and publishes it to a folder of
+# the gh-pages branch, which GitHub Pages serves. master publishes to
+# 2D-simulator/, and every other branch to a folder with its own name. Deleting a
+# branch removes the folder with its name, except for 2D-simulator/.
+# Slang isn't published from here. slang/ stays the way it is, and the slang branch
+# has the version that's on it.
+name: Publish the simulator
 
 on:
   push:
@@ -20,7 +22,7 @@ jobs:
     timeout-minutes: 15
     # A newer push to the same branch replaces a build that's still going.
     concurrency:
-      group: publish-slang-${{ github.ref }}
+      group: publish-${{ github.ref }}
       cancel-in-progress: true
     env:
       GODOT_VERSION: "4.7"
@@ -40,8 +42,7 @@ jobs:
           unzip -qj templates.tpz "templates/web_nothreads_*" -d "$templates"
           rm godot.zip templates.tpz
 
-      # On this branch that's the simulator, not slang.
-      - name: Export the game
+      - name: Export the simulator
         run: |
           mkdir -p "$RUNNER_TEMP/export"
           "$RUNNER_TEMP/godot/godot" --headless --path 2D-simulator --export-release Web "$RUNNER_TEMP/export/index.html"
@@ -52,7 +53,7 @@ jobs:
       - name: Publish to gh-pages
         run: |
           case "$GITHUB_REF_NAME" in
-            master) folder="slang" ;;
+            master) folder="2D-simulator" ;;
             *) folder="$GITHUB_REF_NAME" ;;
           esac
           pages="$RUNNER_TEMP/pages"
@@ -82,7 +83,9 @@ jobs:
           exit 1
 
   remove:
-    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    # 2D-simulator/ is master's page, so it stays when the branch it's named
+    # after is deleted.
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref != '2D-simulator'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
