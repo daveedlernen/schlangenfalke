@@ -35,7 +35,7 @@ const PEOPLE: Dictionary = {
 		"thanks": ["A friendly nod.", "The customer smiles and goes on."],
 	},
 	"pays": {
-		"expects": ["right_price"],
+		"expects": ["price"],
 		"scene": { "The groceries come to $%d. The customer waits for the price.": [] },
 		"thanks": ["The customer counts out the coins.", "The customer pays and packs up."],
 	},
@@ -75,6 +75,10 @@ const COMING: Dictionary = {
 	"cashier": ["arrives", "pays", "thanks", "pays", "leaves"],
 }
 
+# What each job says, and what that means for the LLM. It doesn't know what the groceries
+# cost, so a wrong price doesn't look like a mistake to it.
+const GREETINGS: Array[String] = ["hello", "good_morning", "good_day", "good_evening", "goodbye", "you_are_welcome"]
+const WARNINGS: Array[String] = ["stop", "no_smoking", "no_running", "no_photos", "no_touching"]
 const MEANS: Dictionary = {
 	"hello": "a greeting for any time of the day, like \"Hallo\", \"Willkommen\" or \"Kann ich Ihnen helfen?\"",
 	"good_morning": "good morning",
@@ -82,8 +86,7 @@ const MEANS: Dictionary = {
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
 	"you_are_welcome": "you're welcome, like \"Bitte schön\" or \"Gern geschehen\"",
-	"right_price": "the right price, which is $%d",
-	"wrong_price": "any other price",
+	"price": "a price, whatever the number is, like \"Das macht vier Dollar\" or \"Zehn Dollar, bitte\"",
 	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
 	"no_smoking": "not to smoke, or to put the cigarette out",
 	"no_running": "not to run, or to slow down",
@@ -107,6 +110,7 @@ const PHRASES: Dictionary = {
 	"no_photos": ["Nicht fotografieren", "Keine Fotos", "Bitte nicht fotografieren", "Fotografieren verboten", "Keine Fotos bitte"],
 	"no_touching": ["Nicht anfassen", "Nicht berühren", "Bitte nicht anfassen", "Anfassen verboten", "Finger weg", "Hände weg"],
 }
+const PRICE_PHRASES: Array[String] = ["%s", "%s bitte", "Das macht %s", "Das macht %s bitte", "Das sind %s", "Das kostet %s"]
 const NUMBERS: Array[String] = [
 	"null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
 	"dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn", "zwanzig",
@@ -119,6 +123,8 @@ const CURRENCY: Array[String] = ["Dollar", "Ausdollar"]
 
 # How the last customer reacted.
 var _reaction: String = ""
+# The number in the last sentence, or 0.
+var _said_number: int = 0
 
 
 func _ready() -> void:
@@ -156,16 +162,11 @@ func _next_person() -> void:
 func deeds() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if _is_serving():
-		var words_for_job: Array = MEANS.keys().slice(0, 6)
-		if Run.life["job"] == "guard":
-			words_for_job = MEANS.keys().slice(8)
-		elif Run.life["job"] == "cashier":
-			words_for_job = MEANS.keys().slice(0, 8)
+		var words_for_job: Array = WARNINGS if Run.life["job"] == "guard" else GREETINGS
+		if Run.life["job"] == "cashier":
+			words_for_job = words_for_job + ["price"]
 		for said: String in words_for_job:
-			var means: String = MEANS[said]
-			if said == "right_price":
-				means = means % Run.life["person"]["price"]
-			result.append(_deed("customer", said, "the player tells the customer " + means, _say.bind(said)))
+			result.append(_deed("customer", said, "the player tells the customer " + MEANS[said], _say.bind(said)))
 		return result
 	if _is_lunch():
 		result.append(_deed("player", "works_on", "the player keeps working or works through lunch", _work_on))
@@ -180,7 +181,7 @@ func _say(said: String) -> String:
 		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
 	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
 		_reaction = "The customer looks at the clock. It's %s." % Run.clock()
-	elif said == "wrong_price":
+	elif said == "price" and person["kind"] == "pays":
 		_reaction = "The customer looks at the $%d on the till and shakes their head." % person["price"]
 	else:
 		_reaction = _confusion()
@@ -189,6 +190,8 @@ func _say(said: String) -> String:
 
 func _fits(said: String) -> bool:
 	if said == "good_morning" and Run.clock() >= "12:00":
+		return false
+	if said == "price" and _said_number != Run.life["person"]["price"]:
 		return false
 	return said in PEOPLE[Run.life["person"]["kind"]]["expects"]
 
@@ -206,13 +209,16 @@ func _work_on() -> String:
 	return ""
 
 
-# "Guten Tag, willkommen!" says two things, but it's still one customer.
+# "Guten Tag, willkommen!" says two things, but it's still one customer. What fits counts,
+# and after that the price.
 func apply(changes: Array) -> Dictionary:
 	_reaction = ""
 	if not _is_serving():
 		return super(changes)
 	_reaction = _confusion()
 	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
+	if fitting.is_empty():
+		fitting = changes.filter(func(change: Dictionary) -> bool: return change["to"] == "price")
 	return super((fitting if not fitting.is_empty() else changes).slice(0, 1))
 
 
@@ -261,17 +267,13 @@ func what_is_next() -> String:
 func read(sentence: String) -> Dictionary:
 	if not _is_serving():
 		return {}
+	_said_number = _number_in(sentence)
 	var known: Dictionary = PHRASES.duplicate()
-	if Run.life["person"]["kind"] == "pays":
-		known["right_price"] = []
-		known["wrong_price"] = []
-		for price: int in range(1, NUMBERS.size()):
-			var which: String = "right_price" if price == Run.life["person"]["price"] else "wrong_price"
-			for number: String in [NUMBERS[price], str(price)]:
-				for currency: String in CURRENCY:
-					var amount: String = "%s %s" % [number, currency]
-					for phrase: String in ["%s", "%s bitte", "Das macht %s", "Das macht %s bitte", "Das sind %s", "Das kostet %s"]:
-						known[which].append(phrase % amount)
+	known["price"] = []
+	for number: String in [str(_said_number)] + ([NUMBERS[_said_number]] if _said_number < NUMBERS.size() else []):
+		for currency: String in CURRENCY:
+			for phrase: String in PRICE_PHRASES:
+				known["price"].append(phrase % ("%s %s" % [number, currency]))
 	var offered: Array = choices()["customer"]
 	for said: String in known:
 		if not said in offered:
@@ -281,14 +283,30 @@ func read(sentence: String) -> Dictionary:
 				"same":
 					return _read_as("customer", said)
 				"case":
-					return _read_as("customer", said, phrase + ("." if said.ends_with("price") else "!"), CAPITALS)
+					return _read_as("customer", said, phrase + ("." if said == "price" else "!"), CAPITALS)
 	return {}
+
+
+# The number in front of "Dollar", or else the last one in the sentence.
+func _number_in(sentence: String) -> int:
+	var number: int = 0
+	for word: String in _bare(sentence.replace("$", " ")).to_lower().split(" ", false):
+		if number > 0 and word in ["dollar", "ausdollar"]:
+			break
+		if word.is_valid_int():
+			number = word.to_int()
+		elif word in NUMBERS:
+			number = NUMBERS.find(word)
+	return number
 
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
 	lines.append("The player is at work, at the door of the supermarket.")
-	lines.append(what_is_next())
+	if _is_serving() and Run.life["person"]["kind"] == "pays":
+		lines.append("The customer has put everything on the till and waits for the player to say a price.")
+	else:
+		lines.append(what_is_next())
 	return lines
 
 

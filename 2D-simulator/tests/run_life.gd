@@ -109,6 +109,8 @@ func _serve() -> void:
 	if randf() < skill:
 		var kind: String = run.life["person"]["kind"]
 		var expected: Array = place.PEOPLE[kind]["expects"]
+		if expected == ["price"]:
+			place.read("%d Dollar" % run.life["person"]["price"])
 		_do("customer", "good_day" if "good_day" in expected else expected[0])
 	else:
 		_make_mistake()
@@ -434,10 +436,16 @@ func _test_reading() -> void:
 	_new_life(true, "cashier")
 	_do("player", "goes_work")
 	run.life["person"] = { "kind": "pays", "look": "plum", "scene": "", "price": 7 }
-	_check("Das macht sieben Dollar.", _said("Das macht sieben Dollar."), ["right_price", ""])
-	_check("7 Ausdollar, bitte.", _said("7 Ausdollar, bitte."), ["right_price", ""])
-	_check("Acht Dollar, bitte.", _said("Acht Dollar, bitte."), ["wrong_price", ""])
-	_check("Das macht sieben dollar.", _said("Das macht sieben dollar."), ["right_price", "Das macht sieben Dollar."])
+	_check("Das macht sieben Dollar.", _said("Das macht sieben Dollar."), ["price", ""])
+	_check("7 Ausdollar, bitte.", _said("7 Ausdollar, bitte."), ["price", ""])
+	_check("Das macht sieben dollar.", _said("Das macht sieben dollar."), ["price", "Das macht sieben Dollar."])
+	for sentence: String in ["Das macht acht Dollar.", "Das macht dann neun Dollar, bitte.", "25 Dollar!", "Einen Moment, siebzehn Dollar."]:
+		_check("a wrong price: " + sentence, _paid_after(sentence), false)
+	place.read("Guten Tag, das macht fünf Dollar!")
+	place.apply([{ "node": "customer", "to": "good_day" }, { "node": "customer", "to": "price" }])
+	_check("a greeting and a wrong price", place.line({ "refused": "" }, false), "The customer looks at the $7 on the till and shakes their head.")
+	for sentence: String in ["Das macht dann sieben Dollar, bitte.", "Sieben Ausdollar wären das.", "Nicht acht, sieben Dollar!"]:
+		_check("the right price: " + sentence, _paid_after(sentence), true)
 	run.life["block"] = run.AFTERNOON
 	run.life["stock"] = ["apple", "tuna", "sausage", "grapes", "bread"]
 	_do("player", "goes_store")
@@ -452,6 +460,14 @@ func _test_reading() -> void:
 	_check("eine Brot", _said("eine Brot"), ["in_basket", "das Brot"])
 	_check("something the store doesn't have today", place.read("der Käse")["set_node"][0]["node"], "other_food")
 	_check("Ich nehme den Apfel.", _said("Ich nehme den Apfel."), [])
+
+
+# Whether the customer at the till pays, when the sentence is read as a price.
+func _paid_after(sentence: String) -> bool:
+	var before: int = run.life["money"]
+	place.read(sentence)
+	place.apply([{ "node": "customer", "to": "price" }])
+	return run.life["money"] > before
 
 
 # What the game understands and its correction, or [] when the LLM has to read it.
