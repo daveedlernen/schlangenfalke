@@ -285,6 +285,18 @@ border_width_bottom = 2
 border_color = Color(0.9843, 0.9569, 0.8941, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="phrase"]
+bg_color = Color(0.902, 0.8039, 0.5804, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="phrase_on"]
+bg_color = Color(0.2902, 0.1647, 0.1333, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="phrase_header_hover"]
+bg_color = Color(0.3725, 0.2196, 0.1725, 1)
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="tag"]
 content_margin_left = 7.0
 content_margin_top = 2.0
@@ -439,3 +451,22 @@ Tag/fonts/font = SubResource("inter_semibold")
 Tag/styles/normal = SubResource("tag")
 NotePanel/base_type = &"PanelContainer"
 NotePanel/styles/panel = SubResource("note")
+PhraseRow/base_type = &"Button"
+PhraseRow/styles/normal = SubResource("phrase")
+PhraseRow/styles/hover = SubResource("phrase_on")
+PhraseRow/styles/pressed = SubResource("phrase_on")
+PhraseRow/styles/hover_pressed = SubResource("phrase_on")
+PhraseRow/styles/disabled = SubResource("phrase")
+PhraseHeader/base_type = &"Button"
+PhraseHeader/styles/normal = SubResource("phrase_on")
+PhraseHeader/styles/hover = SubResource("phrase_header_hover")
+PhraseHeader/styles/pressed = SubResource("phrase_header_hover")
+PhraseHeader/styles/hover_pressed = SubResource("phrase_header_hover")
+PhraseName/base_type = &"Label"
+PhraseName/fonts/font = SubResource("inter_semibold")
+PhraseDetail/base_type = &"Label"
+PhraseDetail/fonts/font = SubResource("inter_medium")
+PhraseText/base_type = &"RichTextLabel"
+PhraseText/colors/default_color = Color(0.07059, 0.04314, 0.0549, 1)
+PhraseText/fonts/normal_font = SubResource("inter_semibold")
+PhraseText/fonts/bold_font = SubResource("inter_bold")

@@ -307,20 +307,6 @@ func _list(food: Dictionary) -> String:
 	return ", ".join(things)
 
 
-func note() -> PackedStringArray:
-	var life: Dictionary = Run.life
-	var jobs: Dictionary = { "greeter": "Greeter", "guard": "Security guard", "cashier": "Cashier" }
-	if life["applied"] and life["block"] < Run.AFTERNOON:
-		return ["Interview at 14:00", "Cashier at the supermarket"]
-	if life["block"] == 0:
-		return ["Work starts at 10:00", "%s at the supermarket" % jobs[life["job"]]]
-	if life["block"] == Run.EVENING and life["job"] != "cashier" and not life["applied"]:
-		if life["ads"] < Run.ADS:
-			return ["New job ad", "Reading it takes 1 energy"]
-		return ["You can apply now", "Cashier at the supermarket"]
-	return []
-
-
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
 	lines.append("The player is at home.")

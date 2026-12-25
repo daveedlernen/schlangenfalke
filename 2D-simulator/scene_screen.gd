@@ -7,6 +7,7 @@ signal day_over
 
 const STATUS: PackedScene = preload("res://status.tscn")
 const STATUS_HEIGHT: float = 78
+const PHRASE_MENU: PackedScene = preload("res://phrase_menu.tscn")
 
 const RED: Color = Color("ff7466")
 const PALE: Color = Color("fbf4e4")
@@ -26,11 +27,12 @@ const TYPED_SIZE: Array[int] = [16, 17]
 @onready var box: LineEdit = $Sentence
 @onready var send_button: Button = $Send
 @onready var tags: Control = $Tags
-@onready var note: PanelContainer = $Note
 
 var scene: BaseScene
 # Only in a life: the strip with the day, your money and how you're doing.
 var status: Control = null
+# The list of what you can say, also only in a life.
+var phrase_menu: Control = null
 var wide: bool = true
 var busy: bool = false
 var is_bedtime: bool = false
@@ -50,6 +52,12 @@ func _ready() -> void:
 	if scene is LifeScene:
 		status = STATUS.instantiate()
 		add_child(status)
+		phrase_menu = PHRASE_MENU.instantiate()
+		add_child(phrase_menu)
+		box.text_changed.connect(func(_text: String) -> void: phrase_menu.close())
+		phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
+			if is_open and DisplayServer.is_touchscreen_available():
+				box.release_focus())   # closes the keyboard, so there's room for the list
 		_add_line(_new_turn(), scene.opening(), PALE, OUTPUT_SIZE)
 		_show_life()
 	if not DisplayServer.is_touchscreen_available():
@@ -172,11 +180,8 @@ func _open_place() -> void:
 
 func _show_life() -> void:
 	status.show_life()
-	var on_phone: PackedStringArray = scene.note()
-	note.visible = not on_phone.is_empty()
-	if note.visible:
-		$Note/Lines/Title.text = on_phone[0]
-		$Note/Lines/Text.text = on_phone[1]
+	phrase_menu.visible = not is_bedtime
+	phrase_menu.show_phrases(scene.phrases())
 	for old: Node in tags.get_children():
 		old.free()
 	for tag: Dictionary in scene.tags():
@@ -298,8 +303,7 @@ func layout(is_wide: bool) -> void:
 	if status != null:
 		status.position = Vector2(picture.size.x + 4, 76) if wide else Vector2(0, picture.size.y)
 		status.size = Vector2(side.size.x - 4 if wide else size.x, status_height)
-		note.position = Vector2(24, 19) if wide else Vector2(12, 8)
-		note.size = Vector2(minf(280, size.x - 12 - 108 - 24), 0)
+		phrase_menu.layout(wide, picture.size.y)
 		tags.size = picture.size
 		_place_tags()
 

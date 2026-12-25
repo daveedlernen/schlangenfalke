@@ -153,10 +153,6 @@ func tags() -> Array[Dictionary]:
 	return []
 
 
-func note() -> PackedStringArray:
-	return []
-
-
 # What's true right now in plain sentences, for the LLM. Where something is
 # hidden, it only gets what's in the way.
 func describe() -> PackedStringArray:

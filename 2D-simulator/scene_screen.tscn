@@ -20,26 +20,6 @@ layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 
-[node name="Note" type="PanelContainer" parent="."]
-visible = false
-layout_mode = 0
-mouse_filter = 2
-theme_type_variation = &"NotePanel"
-
-[node name="Lines" type="VBoxContainer" parent="Note"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 0
-
-[node name="Title" type="Label" parent="Note/Lines"]
-layout_mode = 2
-theme_type_variation = &"BoldLabel"
-theme_override_font_sizes/font_size = 15
-
-[node name="Text" type="Label" parent="Note/Lines"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-
 [node name="Side" type="Panel" parent="."]
 layout_mode = 0
 theme_type_variation = &"SidePanel"

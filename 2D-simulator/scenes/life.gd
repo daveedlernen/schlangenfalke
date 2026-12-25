@@ -107,11 +107,6 @@ func tags() -> Array[Dictionary]:
 	return []
 
 
-# What's on your phone, as a title and a line under it. [] when there's nothing.
-func note() -> PackedStringArray:
-	return []
-
-
 func draw() -> void:
 	pass
 
