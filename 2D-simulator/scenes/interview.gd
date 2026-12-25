@@ -54,7 +54,7 @@ func _finish(was_right: bool) -> void:
 		return
 	_text += "\nYou answered %d of %d questions well. " % [Run.life["right"], Run.QUESTIONS]
 	if Run.was_hired():
-		_text += "The job as a cashier is yours, and you start tomorrow. A customer pays you €%d there." % Run.WAGES["cashier"]
+		_text += "The job as a cashier is yours, and you start tomorrow. A customer pays you $%d there." % Run.WAGES["cashier"]
 	else:
 		_text += "It takes %d, so you don't get the job. You can apply again." % Run.RIGHT_ANSWERS
 

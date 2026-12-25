@@ -53,9 +53,10 @@ func show_release() -> void:
 		job = "guard" if job == "greeter" else "greeter"
 		show_release())
 	_add_row(card, "Shift", "10:00 to 14:00")
-	_add_row(card, "Stipend", "€%d a day" % Run.STIPEND if stipend else "None", func() -> void:
+	_add_row(card, "Stipend", "$%d a day" % Run.STIPEND if stipend else "None", func() -> void:
 		stipend = not stipend
 		show_release())
+	_add_row(card, "Currency", "Ausdollar (AUSD)")
 	_add_row(card, "Gesundheit", "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
 	_add_row(card, "Bonus", "None")
 	_add_button("Sign and leave", func() -> void:
@@ -70,14 +71,14 @@ func show_day_over() -> void:
 
 	var money: VBoxContainer = _add_card()
 	if today["money"] > 0:
-		_add_row(money, "From yesterday", "€%d" % today["money"])
+		_add_row(money, "From yesterday", "$%d" % today["money"])
 	if today["stipend"] > 0:
-		_add_row(money, "Stipend", "+ €%d" % today["stipend"])
+		_add_row(money, "Stipend", "+ $%d" % today["stipend"])
 	if today["worked"]:
-		_add_row(money, "Work", "+ €%d" % today["earned"])
+		_add_row(money, "Work", "+ $%d" % today["earned"])
 	for item: String in today["bought"]:
-		_add_row(money, Food.ALL[item]["noun"], "− €%d" % today["bought"][item])
-	_add_row(money, "Money now", "€%d" % life["money"])
+		_add_row(money, Food.ALL[item]["noun"], "− $%d" % today["bought"][item])
+	_add_row(money, "Money now", "$%d" % life["money"])
 
 	var night: VBoxContainer = _add_card()
 	_add_row(night, "Hunger", "%d of %d" % [life["hunger"], Run.MAX_HUNGER])

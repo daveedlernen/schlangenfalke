@@ -39,3 +39,4 @@ List what the player does or says with this sentence, using the choices below.
 The choices, as node, to: what it means
 {choices}
 {hints}
+The money here is called Ausdollar, and people also just say Dollar. Both words are correct.

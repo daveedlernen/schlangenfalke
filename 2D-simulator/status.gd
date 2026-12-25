@@ -24,7 +24,7 @@ func show_life() -> void:
 		return
 	var life: Dictionary = Run.life
 	time.text = "Day %d · %s" % [life["day"], Run.clock()]
-	money.text = "€%d" % life["money"]
+	money.text = "$%d" % life["money"]
 	queue_redraw()
 
 

@@ -12,7 +12,7 @@ const ADS: Array[Array] = [
 		"You've never worked in a kitchen.",
 	],
 	[
-		"„Kassierer (m/w/d) gesucht. 10 bis 14 Uhr, 2 € pro Kunde. Auch ohne Erfahrung.“",
+		"„Kassierer (m/w/d) gesucht. 10 bis 14 Uhr, 2 $ pro Kunde. Auch ohne Erfahrung.“",
 		"You could apply for this one.",
 	],
 ]

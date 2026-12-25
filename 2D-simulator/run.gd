@@ -37,7 +37,7 @@ const COSTS: Dictionary = {
 }
 
 const SOUP: int = 4
-# Every week, food costs €1 more and the soup fills you up 1 less.
+# Every week, food costs $1 more and the soup fills you up 1 less.
 const WEEK: int = 7
 
 const ADS: int = 3
@@ -413,6 +413,8 @@ func _update_old_life() -> void:
 		life["stock"] = Food.pick_stock()
 	if life["pan"] is int:
 		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
+	if life["person"].has("scene"):
+		life["person"]["scene"] = life["person"]["scene"].replace("€", "$")
 
 
 # JSON turns every number into a float, and there are only whole ones in a life.

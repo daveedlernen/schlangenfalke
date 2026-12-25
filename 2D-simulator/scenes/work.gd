@@ -36,7 +36,7 @@ const PEOPLE: Dictionary = {
 	},
 	"pays": {
 		"expects": ["right_price"],
-		"scene": { "The groceries come to €%d. The customer waits for the price.": [] },
+		"scene": { "The groceries come to $%d. The customer waits for the price.": [] },
 		"thanks": ["The customer counts out the coins.", "The customer pays and packs up."],
 	},
 	"smokes": {
@@ -82,7 +82,7 @@ const MEANS: Dictionary = {
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
 	"you_are_welcome": "you're welcome, like \"Bitte schön\" or \"Gern geschehen\"",
-	"right_price": "the right price, which is €%d",
+	"right_price": "the right price, which is $%d",
 	"wrong_price": "any other price",
 	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
 	"no_smoking": "not to smoke, or to put the cigarette out",
@@ -111,6 +111,8 @@ const NUMBERS: Array[String] = [
 	"null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
 	"dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn", "zwanzig",
 ]
+# The money here is the Ausdollar, and most people just say Dollar.
+const CURRENCY: Array[String] = ["Dollar", "Ausdollar"]
 
 @export var greeter: Texture2D
 @export var guard: Texture2D
@@ -179,7 +181,7 @@ func _say(said: String) -> String:
 	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
 		_reaction = "The customer looks at the clock. It's %s." % Run.clock()
 	elif said == "wrong_price":
-		_reaction = "The customer looks at the €%d on the till and shakes their head." % person["price"]
+		_reaction = "The customer looks at the $%d on the till and shakes their head." % person["price"]
 	else:
 		_reaction = _confusion()
 	return ""
@@ -265,9 +267,11 @@ func read(sentence: String) -> Dictionary:
 		known["wrong_price"] = []
 		for price: int in range(1, NUMBERS.size()):
 			var which: String = "right_price" if price == Run.life["person"]["price"] else "wrong_price"
-			for amount: String in [NUMBERS[price], str(price)]:
-				for phrase: String in ["%s Euro", "%s Euro bitte", "Das macht %s Euro", "Das macht %s Euro bitte", "Das sind %s Euro", "Das kostet %s Euro"]:
-					known[which].append(phrase % amount)
+			for number: String in [NUMBERS[price], str(price)]:
+				for currency: String in CURRENCY:
+					var amount: String = "%s %s" % [number, currency]
+					for phrase: String in ["%s", "%s bitte", "Das macht %s", "Das macht %s bitte", "Das sind %s", "Das kostet %s"]:
+						known[which].append(phrase % amount)
 	var offered: Array = choices()["customer"]
 	for said: String in known:
 		if not said in offered:

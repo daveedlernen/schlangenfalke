@@ -217,7 +217,7 @@ func _all_lives(stipend: bool, goes_to_work: bool, most_days: int) -> Array:
 
 func _test_food() -> void:
 	_new_life()
-	_check("a life starts with €1", run.life["money"], 1)
+	_check("a life starts with $1", run.life["money"], 1)
 	_check("a life starts with 7 energy", run.life["energy"], 7)
 	_do("apple", "eaten")
 	_check("the apple takes off 2", run.life["hunger"], 2)
@@ -233,7 +233,7 @@ func _test_food() -> void:
 	_do("sausage", "eaten")
 	_check("the sausage takes off 5", run.life["hunger"], 4)
 	run.life["day"] = 8
-	_check("in the second week an apple costs €3", run.price("apple"), 3)
+	_check("in the second week an apple costs $3", run.price("apple"), 3)
 	_check("in the second week the soup takes off 3", run.soup_fills(), 3)
 
 
@@ -301,7 +301,7 @@ func _test_store() -> void:
 	_do("player", "goes_store")
 	_check("the store costs 1 energy", run.life["energy"], 6)
 	_do("tuna", "in_basket")
-	_check("the basket can't cost more than you have", _do("tuna", "in_basket"), "It's €4 for the tuna, and you have €3 left.")
+	_check("the basket can't cost more than you have", _do("tuna", "in_basket"), "It's $4 for the tuna, and you have $3 left.")
 	_do("apple", "in_basket")
 	_do("apple", "back_on_shelf")
 	_check("you only pay on the way out", run.life["money"], 7)
@@ -434,8 +434,10 @@ func _test_reading() -> void:
 	_new_life(true, "cashier")
 	_do("player", "goes_work")
 	run.life["person"] = { "kind": "pays", "look": "plum", "scene": "", "price": 7 }
-	_check("Das macht sieben Euro.", _said("Das macht sieben Euro."), ["right_price", ""])
-	_check("Acht Euro, bitte.", _said("Acht Euro, bitte."), ["wrong_price", ""])
+	_check("Das macht sieben Dollar.", _said("Das macht sieben Dollar."), ["right_price", ""])
+	_check("7 Ausdollar, bitte.", _said("7 Ausdollar, bitte."), ["right_price", ""])
+	_check("Acht Dollar, bitte.", _said("Acht Dollar, bitte."), ["wrong_price", ""])
+	_check("Das macht sieben dollar.", _said("Das macht sieben dollar."), ["right_price", "Das macht sieben Dollar."])
 	run.life["block"] = run.AFTERNOON
 	run.life["stock"] = ["apple", "tuna", "sausage", "grapes", "bread"]
 	_do("player", "goes_store")

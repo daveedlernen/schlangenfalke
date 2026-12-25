@@ -68,7 +68,7 @@ func what_is_next() -> String:
 	return ""
 
 
-# The labels in the picture, like [{ "text": "Apfel €2", "at": Vector2(18, 29) }].
+# The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }].
 func tags() -> Array[Dictionary]:
 	return []
 
@@ -171,7 +171,7 @@ func describe() -> PackedStringArray:
 	var gender: String = "non-binary" if life["gender"] == "nonbinary" else life["gender"]
 	return PackedStringArray([
 		"It's %s in the %s on day %d of the player's new life." % [Run.clock(), Run.BLOCKS[life["block"]], life["day"]],
-		"The player is %s and %s, has €%d and works as a %s." % [gender, _how_hungry(), life["money"], life["job"]],
+		"The player is %s and %s, has $%d and works as a %s." % [gender, _how_hungry(), life["money"], life["job"]],
 	])
 
 

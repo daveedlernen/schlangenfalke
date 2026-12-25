@@ -23,7 +23,7 @@ const STICKS_OUT: int = 8
 func _init() -> void:
 	super()
 	hints = "The store has only what's on the shelves today. Wanting, taking or buying something puts it in the basket. If the player wants two of something, list it twice. Paying means leaving the store, so that's going home."
-	text_hints = "The player is shopping. Prices are only in whole euros."
+	text_hints = "The player is shopping. Prices are only in whole dollars."
 
 
 func deeds() -> Array[Dictionary]:
@@ -39,7 +39,7 @@ func deeds() -> Array[Dictionary]:
 func _take(item: String) -> String:
 	var left: int = Run.life["money"] - Run.basket_total()
 	if Run.price(item) > left:
-		return "It's €%d for the %s, and you have €%d left." % [Run.price(item), Food.english(item), left]
+		return "It's $%d for the %s, and you have $%d left." % [Run.price(item), Food.english(item), left]
 	Run.put_in_basket(item)
 	_tell("You put the %s in your basket." % Food.english(item))
 	return ""
@@ -64,7 +64,7 @@ func line(result: Dictionary, had_mistake: bool) -> String:
 
 
 func opening() -> String:
-	return "You take a basket and look at the shelves. You have €%d." % Run.life["money"]
+	return "You take a basket and look at the shelves. You have $%d." % Run.life["money"]
 
 
 func what_is_next() -> String:
@@ -101,12 +101,12 @@ func describe() -> PackedStringArray:
 	lines.append("The player is in the supermarket, in front of the shelves.")
 	var prices: PackedStringArray = []
 	for item: String in Run.life["stock"]:
-		prices.append("%s €%d" % [_in_both(item), Run.price(item)])
+		prices.append("%s $%d" % [_in_both(item), Run.price(item)])
 	lines.append("The shelves have only this today: %s." % ", ".join(prices))
 	var basket: PackedStringArray = []
 	for item: String in Run.life["basket"]:
 		basket.append(Food.amount(item, Run.life["basket"][item]))
-	lines.append("In the basket: %s, €%d altogether." % ["nothing" if basket.is_empty() else ", ".join(basket), Run.basket_total()])
+	lines.append("In the basket: %s, $%d altogether." % ["nothing" if basket.is_empty() else ", ".join(basket), Run.basket_total()])
 	return lines
 
 
@@ -122,9 +122,9 @@ func tags() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var items: Array = _on_shelves()
 	for i: int in items.size():
-		result.append({ "text": "%s  €%d" % [Food.ALL[items[i]]["noun"], Run.price(items[i])], "at": PLACES[i] + Vector2(0, 2.5) })
+		result.append({ "text": "%s  $%d" % [Food.ALL[items[i]]["noun"], Run.price(items[i])], "at": PLACES[i] + Vector2(0, 2.5) })
 	if Run.basket_total() > 0:
-		result.append({ "text": "€%d" % Run.basket_total(), "at": Vector2(BASKET.get_center().x, 76) })
+		result.append({ "text": "$%d" % Run.basket_total(), "at": Vector2(BASKET.get_center().x, 76) })
 	return result
 
 
