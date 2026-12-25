@@ -3,7 +3,8 @@ extends Control
 # here because it's on every screen.
 #
 # The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
-# in a scene use 1 to 6, and would be drawn on top of the Menu otherwise.
+# in a scene use 1 to 6, and would be drawn on top of the Menu otherwise. The page with
+# the typewriters has 11, because it covers everything.
 
 const MAIN_MENU: PackedScene = preload("res://main_menu.tscn")
 const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
@@ -20,9 +21,11 @@ const LIFE_BACKGROUND: Color = Color("1a1014")
 @onready var menu_panel: PanelContainer = $Area/MenuPanel
 @onready var input_row: Button = $Area/MenuPanel/Rows/Input
 @onready var output_row: Button = $Area/MenuPanel/Rows/Output
+@onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
 @onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
 @onready var picker: PanelContainer = $Area/Picker
 @onready var languages: VBoxContainer = $Area/Picker/Languages
+@onready var typewriter_page: Control = $Area/TypewriterPage
 
 # The main menu, a scene or a page of a life, whichever is showing.
 var current: Control
@@ -37,6 +40,8 @@ func _ready() -> void:
 	dim.gui_input.connect(_on_dim_input)
 	input_row.pressed.connect(_toggle_picker.bind(input_row))
 	output_row.pressed.connect(_toggle_picker.bind(output_row))
+	typewriter_row.pressed.connect(_open_typewriters)
+	typewriter_page.closed.connect(_show_picked)
 	main_menu_row.pressed.connect(show_main_menu)
 	for language: String in Settings.LANGUAGES:
 		var button: Button = Button.new()
@@ -49,6 +54,7 @@ func _ready() -> void:
 
 	for row: Button in [input_row, output_row]:
 		row.get_node("Arrow").draw.connect(_draw_arrow.bind(row.get_node("Arrow")))
+	typewriter_row.get_node("Arrow").draw.connect(_draw_side_arrow.bind(typewriter_row.get_node("Arrow")))
 
 	get_window().size_changed.connect(_layout)
 	Web.visible_area_changed.connect(_layout)
@@ -112,6 +118,7 @@ func _show(new_screen: Control) -> void:
 	# A life is always in German, with English text.
 	input_row.visible = not in_life
 	output_row.visible = not in_life
+	typewriter_row.visible = in_life
 	area.theme = LIFE_THEME if in_life else null
 	RenderingServer.set_default_clear_color(LIFE_BACKGROUND if in_life else BACKGROUND)
 	_layout()
@@ -150,6 +157,7 @@ func _layout() -> void:
 
 	if current != null:
 		current.layout(wide)
+	typewriter_page.layout(wide)
 
 
 func _on_menu_toggled(open: bool) -> void:
@@ -164,6 +172,11 @@ func _on_menu_toggled(open: bool) -> void:
 func _on_dim_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		menu_button.button_pressed = false
+
+
+func _open_typewriters() -> void:
+	menu_button.button_pressed = false
+	typewriter_page.open()
 
 
 # The box stays where it is, and the list of languages drops down from it.
@@ -205,9 +218,16 @@ func _pick(language: String) -> void:
 func _show_picked() -> void:
 	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
 	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
+	typewriter_row.get_node("Picked").text = Typewriter.NAMES[Settings.typewriter]
 
 
-# A small triangle made of blocks, like the rest of the pixel art.
+# Small triangles made of blocks, like the rest of the pixel art.
+
 func _draw_arrow(arrow: Control) -> void:
 	for row: int in 4:
 		arrow.draw_rect(Rect2(row * 2, row * 2, 14 - row * 4, 2), Color("0c0c12"))
+
+
+func _draw_side_arrow(arrow: Control) -> void:
+	for column: int in 4:
+		arrow.draw_rect(Rect2(4 + column * 2, -3 + column * 2, 2, 14 - column * 4), Color("0c0c12"))
