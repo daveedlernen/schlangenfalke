@@ -64,6 +64,9 @@ const GOING: Dictionary = {
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
 
+# Where the picture ends on the left and on the right. The screen fills this in.
+var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
+
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
 # Going somewhere and starting overtime don't take any time.

@@ -232,8 +232,9 @@ func layout(is_wide: bool) -> void:
 	if is_bedtime:
 		send_button.position.x = box.position.x
 		send_button.size.x = size.x - box.position.x * 2
-	scene.set_wide(wide)
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
+	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
+	scene.set_wide(wide)
 	phrase_menu.layout(wide, picture.size.y)
 	var right_of_you: float = scene.position.x + scene.right_of_you() * scene.scale.x
 	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else Rect2(Vector2.ZERO, size))

@@ -1,7 +1,10 @@
 extends "res://heimatlos/places/work.gd"
 # The greeter's work, inside the supermarket. The door is on the left and the shelves are
-# on the right, so you can tell from where someone is and where they look whether they're
-# coming in or leaving.
+# on the right, so you can tell from where someone walks whether they're coming in or
+# leaving. You also hear the door when someone comes in, but not when they leave.
+#
+# While the next customer comes, you still see the last one on their way out of the
+# picture: "Customer" is the one in front of you, and "Gone" is the one before.
 
 # Where things are, on a phone and on a wide screen.
 const DOOR_AT: Array[Vector2] = [Vector2(0, 8), Vector2(-20, 8)]
@@ -9,15 +12,29 @@ const ARRIVES_AT: Array[int] = [4, -2]
 const LEAVES_AT: Array[int] = [54, 61]
 const FLOOR: int = 28   # where a person's picture starts, so that they stand on the floor
 const PERSON_WIDTH: int = 19
+const DOOR_WIDTH: int = 26
+
+# How many seconds someone walks, how long the next one waits after the last one goes, and
+# how long the door stays open behind someone who came in.
+const WALK: float = 0.6
+const WAIT: float = 0.4
+const SHUT: float = 0.2
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
 # The room, on a phone and on a wide screen.
 @export var rooms: Array[Texture2D]
 @export var from_the_front: Texture2D
+@export var door_shut: Texture2D
+@export var door_open: Texture2D
 # What you hear after the right and the wrong words.
 @export var right_sounds: Array[AudioStream]
 @export var wrong_sounds: Array[AudioStream]
+
+# The customer before this one, like Run.life["person"], or {}.
+var _gone: Dictionary = {}
+# How many seconds ago that one went.
+var _since: float = 0
 
 
 func introduction() -> Dictionary:
@@ -44,6 +61,22 @@ func _first_person() -> void:
 	_next_person()
 	_draw_now()
 	went_on.emit()
+
+
+func _next_person() -> void:
+	_gone = Run.life["person"]
+	_since = 0
+	super()
+
+
+func _process(delta: float) -> void:
+	var before: float = _since
+	_since += delta
+	if before > _time_until_next() + WALK + SHUT:
+		return   # everyone is where they should be
+	if _is_coming("arrives") and before <= _time_until_next() and _since > _time_until_next():
+		$DoorSound.play()
+	_place_people()
 
 
 func can_talk() -> bool:
@@ -83,23 +116,62 @@ func _play_one_of(sounds: Array[AudioStream]) -> void:
 
 
 func draw() -> void:
-	var size_now: int = 1 if wide else 0
-	$Room.texture = rooms[size_now]
-	$Door.position = DOOR_AT[size_now]
+	$Room.texture = rooms[1 if wide else 0]
+	$Door.position = DOOR_AT[1 if wide else 0]
 	var person: Dictionary = Run.life["person"]
-	$Customer.visible = _is_serving() and not person.is_empty()
-	if not $Customer.visible:
-		$Heimatlos.texture = from_the_front
-		$Heimatlos.flip_h = false
-		return
-	var is_leaving: bool = person["kind"] == "leaves"
-	$Heimatlos.texture = greeter
-	$Heimatlos.flip_h = not is_leaving
-	$Customer.dress("side", person["look"], person.get("wears", []))
-	_stand_at($Customer, LEAVES_AT[size_now] if is_leaving else ARRIVES_AT[size_now], is_leaving)
+	$Heimatlos.texture = from_the_front if person.is_empty() else greeter
+	$Heimatlos.flip_h = _is_coming("arrives")
+	if not person.is_empty():
+		$Customer.dress("side", person["look"], person.get("wears", []))
+	if not _gone.is_empty():
+		$Gone.dress("side", _gone["look"], _gone.get("wears", []))
+	_place_people()
 
 
-# In the pictures everyone looks to the left, so whoever goes to the right is turned around.
-func _stand_at(someone: Node2D, x: int, to_the_left: bool) -> void:
-	someone.scale.x = 1 if to_the_left else -1
-	someone.position = Vector2(x if to_the_left else x + PERSON_WIDTH, FLOOR)
+func _is_coming(kind: String) -> bool:
+	return Run.life["person"].get("kind") == kind
+
+
+# When the last one goes out through the door, the next one can only come in after that.
+func _time_until_next() -> float:
+	if _gone.is_empty():
+		return 0
+	return WALK if _gone["kind"] == "leaves" and _is_coming("arrives") else WAIT
+
+
+# Where everyone is at this moment, and whether the door is open.
+func _place_people() -> void:
+	var size_now: int = 1 if wide else 0
+	var door: float = DOOR_AT[size_now].x
+	var came: float = (_since - _time_until_next()) / WALK
+	$Customer.visible = not Run.life["person"].is_empty() and came > 0
+	if _is_coming("arrives"):
+		_walk($Customer, door, ARRIVES_AT[size_now], came)
+	else:
+		_walk($Customer, edges.y, LEAVES_AT[size_now], came)
+
+	# The last one stays in the corner of your eye, half out of the picture. But if there's
+	# nobody else, or someone needs the door, they're gone.
+	var went: float = _since / WALK
+	var has_left: bool = _gone.get("kind") == "leaves"
+	var stays: bool = not Run.life["person"].is_empty() and not (has_left and _is_coming("arrives"))
+	$Gone.visible = not _gone.is_empty() and (went < 1 or stays)
+	if has_left:
+		var outside: float = edges.x - PERSON_WIDTH / 2.0
+		_walk($Gone, LEAVES_AT[size_now], outside if outside > door - DOOR_WIDTH / 2.0 else door, went)
+	else:
+		_walk($Gone, ARRIVES_AT[size_now], edges.y - PERSON_WIDTH / 2.0, went)
+
+	var is_coming_in: bool = _is_coming("arrives") and came > 0 and came < 1 + SHUT / WALK
+	var is_going_out: bool = $Gone.visible and has_left and $Gone.position.x < door + DOOR_WIDTH
+	$Door.texture = door_open if is_coming_in or is_going_out else door_shut
+
+
+# Someone who is this far (0 to 1) on the way from one place to the other. In the pictures
+# everyone looks to the left, so whoever goes to the right is turned around.
+func _walk(someone: Node2D, from: float, to: float, how_far: float) -> void:
+	var x: float = floorf(lerpf(from, to, clampf(how_far, 0, 1)))
+	var goes_right: bool = to > from
+	var step: int = posmod(int(x) / 4, 2) if how_far > 0 and how_far < 1 else 0
+	someone.scale.x = -1 if goes_right else 1
+	someone.position = Vector2(x + PERSON_WIDTH if goes_right else x, FLOOR - step)

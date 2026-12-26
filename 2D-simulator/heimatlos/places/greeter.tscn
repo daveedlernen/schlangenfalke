@@ -7,6 +7,8 @@
 [ext_resource type="Texture2D" path="res://heimatlos/images/entrance_tall.png" id="tall"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/entrance_wide.png" id="wide"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/door_shut.png" id="door_shut"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/door_open.png" id="door_open"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/door.wav" id="door"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/right_two_notes_up.wav" id="two_notes_up"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/right_three_notes_up.wav" id="three_notes_up"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/right_soft_bell.wav" id="soft_bell"]
@@ -22,6 +24,8 @@ texture_filter = 1
 script = ExtResource("script")
 rooms = Array[Texture2D]([ExtResource("tall"), ExtResource("wide")])
 from_the_front = ExtResource("from_the_front")
+door_shut = ExtResource("door_shut")
+door_open = ExtResource("door_open")
 right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("soft_bell"), ExtResource("coin_in_the_till")])
 wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
 greeter = ExtResource("greeter")
@@ -41,8 +45,16 @@ position = Vector2(29, 28)
 texture = ExtResource("from_the_front")
 centered = false
 
+[node name="Gone" type="Node2D" parent="."]
+visible = false
+position = Vector2(71, 28)
+script = ExtResource("person")
+
 [node name="Customer" type="Node2D" parent="."]
 position = Vector2(54, 28)
 script = ExtResource("person")
 
 [node name="Sound" type="AudioStreamPlayer" parent="."]
+
+[node name="DoorSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("door")
