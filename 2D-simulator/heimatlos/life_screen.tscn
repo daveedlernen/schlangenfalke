@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://heimatlos/phrase_menu.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://heimatlos/popup.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://heimatlos/speech_bubble.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://heimatlos/timer.tscn" id="7"]
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -45,6 +46,9 @@ text = "Send"
 layout_mode = 0
 
 [node name="SpeechBubble" parent="." instance=ExtResource("6")]
+layout_mode = 0
+
+[node name="Timer" parent="." instance=ExtResource("7")]
 layout_mode = 0
 
 [node name="PhraseMenu" parent="." instance=ExtResource("4")]

@@ -2,12 +2,15 @@ extends Control
 # The screen of a life in Heimatlos: the place you're in, how you're doing, what you can
 # say, the text and the box you type in. This is also where a turn happens, from your
 # sentence to the line you read. Unlike in the 2D simulator, time passes and you go
-# places.
+# places. Time only passes when you say something, except at work as a greeter, where
+# there's a timer.
 
 # Your evening is over, and you go to bed.
 signal day_over
 
 const STATUS_HEIGHT: float = 78
+# How much room the Menu button takes up on a phone. It's in main.gd.
+const MENU_WIDTH: float = 120
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
@@ -19,6 +22,7 @@ const STATUS_HEIGHT: float = 78
 @onready var phrase_menu: Control = $PhraseMenu
 @onready var popup: Control = $Popup
 @onready var bubble: Control = $SpeechBubble
+@onready var timer: Control = $Timer
 
 var scene: LifeScene
 var wide: bool = true
@@ -47,6 +51,25 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Llm.cancel()
+
+
+# The timer waits for you to read the popup, and for the LLM to read your sentence. It
+# doesn't wait while you look at the phrases.
+func _process(delta: float) -> void:
+	timer.visible = scene.seconds_left() > 0 and not popup.visible
+	timer.show_running(not busy)
+	if not timer.visible or busy:
+		return
+	var clock: String = Run.clock()
+	scene.pass_time(delta)
+	timer.show_seconds(scene.seconds_left())
+	if Run.clock() != clock:
+		status.show_life()
+	if scene.seconds_left() <= 0:
+		timer.hide()
+		box.clear()
+		if DisplayServer.is_touchscreen_available():
+			box.release_focus()   # closes the keyboard, so you can see what's next
 
 
 # One turn. The correction and what you do come back together, the place decides what
@@ -253,6 +276,12 @@ func layout(is_wide: bool) -> void:
 	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
 	scene.set_wide(wide)
 	phrase_menu.layout(wide, picture.size.y)
+	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
+	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
+	if wide:
+		timer.layout(0, picture.size.x, phrases)
+	else:
+		timer.layout(phrases.end.x, size.x - MENU_WIDTH, phrases)
 	var right_of_you: float = _where_you_are().end.x
 	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else Rect2(Vector2.ZERO, size))
 	_place_bubble()

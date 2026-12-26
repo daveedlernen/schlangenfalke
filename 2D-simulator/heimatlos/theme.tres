@@ -344,6 +344,15 @@ border_width_bottom = 4
 border_color = Color(0.07059, 0.04314, 0.0549, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="timer"]
+bg_color = Color(0.07059, 0.04314, 0.0549, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.8118, 0.5608, 0.1098, 1)
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="menu_background"]
 bg_color = Color(0.102, 0.06275, 0.07843, 1)
 anti_aliasing = false
@@ -486,6 +495,10 @@ Tag/fonts/font = SubResource("inter_semibold")
 Tag/styles/normal = SubResource("tag")
 NotePanel/base_type = &"PanelContainer"
 NotePanel/styles/panel = SubResource("note")
+TimerBox/base_type = &"PanelContainer"
+TimerBox/styles/panel = SubResource("timer")
+TimerText/base_type = &"BoldLabel"
+TimerText/colors/font_color = Color(0.9843, 0.9412, 0.8235, 1)
 BubbleText/base_type = &"Label"
 BubbleText/fonts/font = SubResource("lora_medium")
 PopupBox/base_type = &"PanelContainer"

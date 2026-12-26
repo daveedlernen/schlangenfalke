@@ -4,6 +4,7 @@ extends SceneTree
 #
 # With LIVES=200 in the environment it also plays that many lives for each kind of
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
+# PACE=8 lets them take 8 seconds for each customer as a greeter.
 
 var run: Node
 var place: Node = null
@@ -14,6 +15,8 @@ var wrong: int = 0
 # correction.
 var skill: float = 1.0
 var skill_after: float = 1.0
+# How many seconds a customer takes the greeter. With 15 there are 8 in a shift.
+var pace: float = 15
 
 
 func _init() -> void:
@@ -29,6 +32,7 @@ func _start() -> void:
 	_test_food()
 	_test_time()
 	_test_work()
+	_test_greeter()
 	_test_sounds()
 	_test_typewriters()
 	_test_store()
@@ -38,6 +42,8 @@ func _start() -> void:
 	_test_price()
 	_test_phrases()
 	_test_saving()
+	if OS.has_environment("PACE"):
+		pace = OS.get_environment("PACE").to_float()
 	if OS.has_environment("LIVES"):
 		_try_players(OS.get_environment("LIVES").to_int())
 	if place != null:
@@ -121,6 +127,7 @@ func _serve() -> void:
 			_do("customer", "good_day" if "good_day" in expected else expected[0])
 	else:
 		_make_mistake()
+	place.pass_time(pace)
 
 
 # One day of a player who does everything there is to do. Returns the days they lived
@@ -300,6 +307,50 @@ func _test_work() -> void:
 	_do("customer", "good_morning")
 	_check("it isn't morning after 12:00", run.life["money"], 1)
 	_check("lunch comes after that", place._is_serving(), true)
+
+
+func _test_greeter() -> void:
+	_new_life()
+	run.life["place"] = "work"
+	run.life["block"] = run.MIDDAY
+	place.free()
+	place = load("res://heimatlos/places/greeter.tscn").instantiate()
+	root.add_child(place)
+	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
+	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
+	place._first_person()
+	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
+	for i: int in 20:
+		_do("customer", "good_day" if run.life["person"]["kind"] == "arrives" else "goodbye")
+	_check("there are more than 8 customers", place._is_serving(), true)
+	_check("and each one pays", run.life["money"], 21)
+	_check("talking doesn't take any time", [run.clock(), place.seconds_left()], ["10:00", 120.0])
+	for i: int in 60:
+		place.pass_time(1)
+	_check("the clock goes on by itself", [run.clock(), place.seconds_left()], ["11:36", 60.0])
+	for i: int in 60:
+		place.pass_time(1)
+	_check("after 2 minutes it's lunch", [place.seconds_left(), run.life["person"], place.what_is_next()], [0.0, {}, "It's your lunch break. You can go to the cafeteria or keep working."])
+	_do("player", "works_on")
+	_check("working through lunch is 30 seconds more", place.seconds_left(), 30.0)
+	place.pass_time(30)
+	_check("then it's 14:00", [run.clock(), place.what_is_next()], ["14:00", "Your shift is over. Where do you go?"])
+
+	_new_life()
+	_do("player", "goes_work")
+	var heard: Array = []
+	for kind: String in ["arrives", "leaves"]:
+		run.life["person"] = { "kind": kind, "look": "plum", "scene": "", "price": 3 }
+		place._gone = {}
+		place._since = 0
+		place.get_node("DoorSound").stop()
+		place._process(0.1)
+		heard.append([place.get_node("DoorSound").playing, place.get_node("Door").texture == place.door_open])
+	_check("the door opens with a sound for someone who comes in", heard, [[true, true], [false, false]])
+	place._gone = run.life["person"]
+	place._since = 0
+	place._process(place.WALK)
+	_check("and without one for someone who leaves", [place.get_node("DoorSound").playing, place.get_node("Door").texture == place.door_open], [false, true])
 
 
 func _test_sounds() -> void:

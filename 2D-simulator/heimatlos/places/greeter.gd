@@ -3,6 +3,9 @@ extends "res://heimatlos/places/work.gd"
 # on the right, so you can tell from where someone walks whether they're coming in or
 # leaving. You also hear the door when someone comes in, but not when they leave.
 #
+# A shift takes two real minutes, and customers keep coming until it's over. So a sentence
+# doesn't use up any time here. Instead, the clock goes 24 minutes further every 15 seconds.
+#
 # While the next customer comes, you still see the last one on their way out of the
 # picture: "Customer" is the one in front of you, and "Gone" is the one before.
 
@@ -19,6 +22,9 @@ const DOOR_WIDTH: int = 26
 const WALK: float = 0.6
 const WAIT: float = 0.4
 const SHUT: float = 0.2
+
+# How many real seconds the 24 minutes of a sentence take.
+const STEP: float = Run.SHIFT_SECONDS / (Run.SENTENCES - Run.LUNCH_SENTENCES)
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
@@ -35,6 +41,8 @@ const ALONE: float = 1.5
 var _gone: Dictionary = {}
 # How many seconds ago that one went.
 var _since: float = 0
+# How many seconds ago the clock went further.
+var _since_step: float = 0
 
 
 func introduction() -> Dictionary:
@@ -81,6 +89,39 @@ func _process(delta: float) -> void:
 
 func can_talk() -> bool:
 	return not _is_serving() or not Run.life["person"].is_empty()
+
+
+func seconds_left() -> float:
+	if not _is_serving():
+		return 0
+	var steps: int = Run.sentences_left() - (0 if Run.life["overtime"] else Run.LUNCH_SENTENCES)
+	return steps * STEP - _since_step
+
+
+func pass_time(seconds: float) -> void:
+	_since_step += seconds
+	while _is_serving() and _since_step >= STEP:
+		_since_step -= STEP
+		Run.use_sentence()
+	if not _is_serving():
+		_end_shift()
+
+
+# Whoever is still there goes on without a word from you.
+func _end_shift() -> void:
+	_since_step = 0
+	_gone = Run.life["person"]
+	_since = 0
+	Run.life["person"] = {}
+	Run.save()
+	_draw_now()
+	went_on.emit()
+
+
+func finish_turn() -> void:
+	if _is_serving():
+		_is_free = true
+	super()
 
 
 func where_you_are() -> Rect2:

@@ -123,6 +123,16 @@ func can_talk() -> bool:
 	return true
 
 
+# How much time is left, in a place with a timer. Without one it's 0.
+func seconds_left() -> float:
+	return 0
+
+
+# Real time has passed, in a place with a timer.
+func pass_time(_seconds: float) -> void:
+	pass
+
+
 # Where you are in the picture, for the popup next to you and the speech bubble over you.
 func where_you_are() -> Rect2:
 	return Rect2()
