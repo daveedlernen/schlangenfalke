@@ -18,6 +18,7 @@ const STATUS_HEIGHT: float = 78
 @onready var status: Control = $Status
 @onready var phrase_menu: Control = $PhraseMenu
 @onready var popup: Control = $Popup
+@onready var bubble: Control = $SpeechBubble
 
 var scene: LifeScene
 var wide: bool = true
@@ -60,6 +61,9 @@ func _send() -> void:
 		return
 	_set_busy(true)
 	box.clear()
+	if scene.has_speech_bubble():
+		_place_bubble()
+		bubble.say(sentence)
 	if DisplayServer.is_touchscreen_available():
 		box.release_focus()   # closes the keyboard, so you can see the picture
 	var turn: VBoxContainer = text.new_turn()
@@ -191,9 +195,22 @@ func _place_tags() -> void:
 		label.position = (scene.position + label.get_meta("at") * scene.scale - label.size / 2).round()
 
 
+func _where_you_are() -> Rect2:
+	var you: Rect2 = scene.where_you_are()
+	return Rect2(scene.position + you.position * scene.scale, you.size * scene.scale)
+
+
+func _place_bubble() -> void:
+	var you: Rect2 = _where_you_are()
+	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
+	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, picture.size.x)
+
+
 func _set_busy(now_busy: bool) -> void:
 	busy = now_busy
 	send_button.disabled = busy
+	if not busy:
+		bubble.hide()
 
 
 func layout(is_wide: bool) -> void:
@@ -236,7 +253,8 @@ func layout(is_wide: bool) -> void:
 	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
 	scene.set_wide(wide)
 	phrase_menu.layout(wide, picture.size.y)
-	var right_of_you: float = scene.position.x + scene.right_of_you() * scene.scale.x
+	var right_of_you: float = _where_you_are().end.x
 	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else Rect2(Vector2.ZERO, size))
+	_place_bubble()
 	tags.size = picture.size
 	_place_tags()

@@ -83,8 +83,16 @@ func can_talk() -> bool:
 	return not _is_serving() or not Run.life["person"].is_empty()
 
 
-func right_of_you() -> float:
-	return $Heimatlos.position.x + from_the_front.get_width()
+func where_you_are() -> Rect2:
+	return Rect2($Heimatlos.position, from_the_front.get_size())
+
+
+func looks_right() -> bool:
+	return not _is_coming("arrives")
+
+
+func has_speech_bubble() -> bool:
+	return _is_serving()
 
 
 func opening() -> String:
@@ -120,7 +128,7 @@ func draw() -> void:
 	$Door.position = DOOR_AT[1 if wide else 0]
 	var person: Dictionary = Run.life["person"]
 	$Heimatlos.texture = from_the_front if person.is_empty() else greeter
-	$Heimatlos.flip_h = _is_coming("arrives")
+	$Heimatlos.flip_h = not looks_right()
 	if not person.is_empty():
 		$Customer.dress("side", person["look"], person.get("wears", []))
 	if not _gone.is_empty():

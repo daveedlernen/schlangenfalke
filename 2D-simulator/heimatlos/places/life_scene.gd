@@ -123,9 +123,18 @@ func can_talk() -> bool:
 	return true
 
 
-# How far to the right you are in the picture. The popup goes next to that.
-func right_of_you() -> float:
-	return 0
+# Where you are in the picture, for the popup next to you and the speech bubble over you.
+func where_you_are() -> Rect2:
+	return Rect2()
+
+
+func looks_right() -> bool:
+	return true
+
+
+# Whether what you say shows up in a speech bubble.
+func has_speech_bubble() -> bool:
+	return false
 
 
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".
