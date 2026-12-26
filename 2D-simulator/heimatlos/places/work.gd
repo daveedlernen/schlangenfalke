@@ -1,7 +1,10 @@
 extends LifeScene
-# The door of the supermarket, where every customer needs the right words from you. The
-# greeter says hello, goodbye and you're welcome, the guard shouts, and the cashier also
-# says prices. Whoever gets the right words pays, and then the next one comes.
+# Work at the supermarket, where every customer needs the right words from you. The greeter
+# says hello and goodbye, the guard shouts, and the cashier also says you're welcome and
+# prices. Whoever gets the right words pays, and then the next one comes.
+#
+# This is the door, for the guard and the cashier. What's different for the greeter is in
+# greeter.gd.
 
 # Who comes for each job. "expects" is what fits. "scene" is what you read when they come,
 # with what they have on because of it. Everyone who leaves has a full shopping bag.
@@ -70,7 +73,7 @@ const PEOPLE: Dictionary = {
 	},
 }
 const COMING: Dictionary = {
-	"greeter": ["arrives", "leaves", "arrives", "thanks"],
+	"greeter": ["arrives", "leaves"],
 	"guard": ["smokes", "runs", "takes photos", "touches", "sneaks off"],
 	"cashier": ["arrives", "pays", "thanks", "pays", "leaves"],
 }
@@ -96,7 +99,7 @@ const MEANS: Dictionary = {
 # What the list has for each job. At the door it has everything your job says, whoever is
 # in front of you.
 const SAYS: Dictionary = {
-	"greeter": ["Say hello", "Say goodbye", "Say you're welcome"],
+	"greeter": ["Say hello", "Say goodbye"],
 	"guard": [
 		"Tell them to stop", "Tell them not to smoke", "Tell them not to run",
 		"Tell them not to take photos", "Tell them not to touch that",
@@ -117,9 +120,6 @@ const PHRASES: Dictionary = {
 
 @export var greeter: Texture2D
 @export var guard: Texture2D
-# What the greeter hears after the right and the wrong words.
-@export var right_sounds: Array[AudioStream]
-@export var wrong_sounds: Array[AudioStream]
 
 # How the last customer reacted.
 var _reaction: String = ""
@@ -132,7 +132,13 @@ func _ready() -> void:
 	super()
 	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
 	tells_numbers = Run.life["job"] == "cashier" and _is_serving()
-	if Run.life["person"].is_empty() and _is_serving():
+	if _is_serving():
+		_get_ready()
+
+
+# Someone is already in front of you when you get there.
+func _get_ready() -> void:
+	if Run.life["person"].is_empty():
 		_next_person()
 		_draw_now()
 
@@ -239,25 +245,13 @@ func apply(changes: Array) -> Dictionary:
 	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
 	if fitting.is_empty():
 		fitting = changes.filter(func(change: Dictionary) -> bool: return change["to"] == "price")
-	var result: Dictionary = super((fitting if not fitting.is_empty() else changes).slice(0, 1))
-	_play_one_of(right_sounds if _was_right else wrong_sounds)
-	return result
+	return super((fitting if not fitting.is_empty() else changes).slice(0, 1))
 
 
 # Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
 	_reaction = _confusion() if _is_serving() else "You stay where you are."
-	if _is_serving():
-		_play_one_of(wrong_sounds)
 	return super()
-
-
-# Never the same one twice in a row.
-func _play_one_of(sounds: Array[AudioStream]) -> void:
-	if Run.life["job"] != "greeter":
-		return
-	$Sound.stream = sounds.filter(func(sound: AudioStream) -> bool: return sound != $Sound.stream).pick_random()
-	$Sound.play()
 
 
 func line(result: Dictionary, _had_mistake: bool) -> String:
@@ -279,7 +273,6 @@ func opening() -> String:
 	if not _is_serving():
 		return what_is_next()
 	var starts: Dictionary = {
-		"greeter": "You put on the red vest and stand at the door. Every customer needs the right words from you.",
 		"guard": "You put on the cap and stand at the door. When someone does something wrong, you shout.",
 		"cashier": "You sit down at the till. Every customer needs the right words from you.",
 	}
@@ -298,6 +291,10 @@ func what_is_next() -> String:
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
+	if _is_serving():
+		# The first line has the time, and then "Guten Morgen!" at 10:00 is a mistake for the
+		# LLM. The customers look at the clock themselves, see _fits().
+		lines.remove_at(0)
 	lines.append("The player is at work, at the door of the supermarket.")
 	if _is_serving() and Run.life["person"]["kind"] == "pays":
 		lines.append("The customer has put everything on the till and waits for the player to say a price.")

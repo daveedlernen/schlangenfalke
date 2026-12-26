@@ -27,6 +27,8 @@ const SCENES: Dictionary = {
 	"store": "res://heimatlos/places/store.tscn",
 	"interview": "res://heimatlos/places/interview.tscn",
 }
+# What work looks like for the greeter.
+const GREETER: String = "res://heimatlos/places/greeter.tscn"
 const GOING: Dictionary = {
 	"home": {
 		"means": "goes home",
@@ -62,10 +64,20 @@ const GOING: Dictionary = {
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
 
+# Where the picture ends on the left and on the right. The screen fills this in.
+var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
+
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
 # Going somewhere and starting overtime don't take any time.
 var _is_free: bool = false
+
+
+# The place you're in now.
+static func file_now() -> String:
+	if Run.life["place"] == "work" and Run.life["job"] == "greeter":
+		return GREETER
+	return SCENES[Run.life["place"]]
 
 
 func _init() -> void:

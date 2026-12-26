@@ -5,7 +5,7 @@ extends RefCounted
 # The list is a card on the main menu of every page except /main/.
 
 # What's being worked on right now. It's the big card at the top, with a picture.
-const FEATURED: String = "Home, morning"
+const FEATURED: String = "Greeter"
 
 # What each one starts with:
 #   job      otherwise you're a greeter
@@ -18,7 +18,7 @@ const SCENES: Dictionary = {
 	"Prison": { "page": "show_new_life", "picture": "small" },
 	"Release form": { "page": "show_release" },
 	"Home, morning": { "picture": "small_home" },
-	"Greeter": { "goes": "work" },
+	"Greeter": { "goes": "work", "picture": "small_greeter" },
 	"Security guard": { "job": "guard", "goes": "work" },
 	"Cashier": { "job": "cashier", "goes": "work" },
 	"Cafeteria": { "life": { "block": 1, "used": 8, "hunger": 7 }, "goes": "cafeteria" },

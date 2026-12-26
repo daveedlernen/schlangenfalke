@@ -261,7 +261,7 @@ func _open_place() -> void:
 	if scene != null:
 		picture.remove_child(scene)
 		scene.queue_free()
-	scene = load(LifeScene.SCENES[Run.life["place"]]).instantiate()
+	scene = load(LifeScene.file_now()).instantiate()
 	scene.went_on.connect(_go_on)
 	picture.add_child(scene)
 	stats_menu.close()
@@ -374,8 +374,9 @@ func layout(is_wide: bool) -> void:
 	if is_bedtime:
 		send_button.position.x = box.position.x
 		send_button.size.x = size.x - box.position.x * 2
-	scene.set_wide(wide)
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
+	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
+	scene.set_wide(wide)
 	phrase_menu.layout(wide, picture.size.y)
 	stats_menu.layout(wide, picture.size.y)
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.

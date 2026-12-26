@@ -16,6 +16,8 @@ const MINUTES: int = 24
 const FIRST_HOUR: int = 6
 # The end of the midday block is lunch, or two more customers.
 const LUNCH_SENTENCES: int = 2
+# The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
+const SHIFT_SECONDS: float = 120
 
 const STIPEND: int = 1
 # What a customer who got the right words pays you.

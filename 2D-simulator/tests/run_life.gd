@@ -4,6 +4,7 @@ extends SceneTree
 #
 # With LIVES=200 in the environment it also plays that many lives for each kind of
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
+# PACE=8 lets them take 8 seconds for each customer as a greeter.
 
 var run: Node
 var place: Node = null
@@ -14,6 +15,8 @@ var wrong: int = 0
 # correction.
 var skill: float = 1.0
 var skill_after: float = 1.0
+# How many seconds a customer takes the greeter. With 15 there are 8 in a shift.
+var pace: float = 15
 
 
 func _init() -> void:
@@ -29,6 +32,7 @@ func _start() -> void:
 	_test_food()
 	_test_time()
 	_test_work()
+	_test_greeter()
 	_test_debug()
 	_test_sounds()
 	_test_typewriters()
@@ -39,6 +43,8 @@ func _start() -> void:
 	_test_price()
 	_test_phrases()
 	_test_saving()
+	if OS.has_environment("PACE"):
+		pace = OS.get_environment("PACE").to_float()
 	if OS.has_environment("LIVES"):
 		_try_players(OS.get_environment("LIVES").to_int())
 	if place != null:
@@ -69,8 +75,10 @@ func _open_place() -> void:
 		place = null
 	if run.life["place"] != "bed":
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
-		place = load("res://heimatlos/places/%s.tscn" % run.life["place"]).instantiate()
+		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
 		root.add_child(place)
+		if not place.can_talk():
+			place._first_person()   # the greeter is alone until Start and a moment after
 
 
 # A sentence without a mistake. Returns why it wasn't possible, or "".
@@ -120,6 +128,7 @@ func _serve() -> void:
 			_do("customer", "good_day" if "good_day" in expected else expected[0])
 	else:
 		_make_mistake()
+	place.pass_time(pace)
 
 
 # One day of a player who does everything there is to do. Returns the days they lived
@@ -301,6 +310,69 @@ func _test_work() -> void:
 	_check("lunch comes after that", place._is_serving(), true)
 
 
+func _test_greeter() -> void:
+	_new_life()
+	run.life["place"] = "work"
+	run.life["block"] = run.MIDDAY
+	place.free()
+	place = load("res://heimatlos/places/greeter.tscn").instantiate()
+	root.add_child(place)
+	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
+	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
+	_check("the screen holds still during the shift", place.is_timed(), true)
+	place._first_person()
+	_check("the LLM doesn't know what time it is", "\n".join(place.describe()).contains(run.clock()), false)
+	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
+	for i: int in 20:
+		_do("customer", "good_day" if run.life["person"]["kind"] == "arrives" else "goodbye")
+	_check("there are more than 8 customers", place._is_serving(), true)
+	_check("and each one pays", run.life["money"], 21)
+	_check("talking doesn't take any time", [run.clock(), place.seconds_left()], ["10:00", 120.0])
+	for i: int in 60:
+		place.pass_time(1)
+	_check("the clock goes on by itself", [run.clock(), place.seconds_left()], ["11:36", 60.0])
+	for i: int in 60:
+		place.pass_time(1)
+	_check("after 2 minutes it's lunch", [place.seconds_left(), run.life["person"], place.what_is_next()], [0.0, {}, "It's your lunch break. You can go to the cafeteria or keep working."])
+	_check("and everything is back to normal", place.is_timed(), false)
+	_do("player", "works_on")
+	_check("working through lunch is 30 seconds more", place.seconds_left(), 30.0)
+	place.pass_time(30)
+	_check("then it's 14:00", [run.clock(), place.what_is_next()], ["14:00", "Your shift is over. Where do you go?"])
+
+	_new_life()
+	_do("player", "goes_work")
+	var door: Sprite2D = place.get_node("Door")
+	var sound: AudioStreamPlayer = place.get_node("DoorSound")
+	var as_expected: bool = true
+	for i: int in 40:
+		sound.stop()
+		place._next_person()
+		place.draw()
+		var comes_in: bool = run.life["person"]["kind"] == "arrives"
+		as_expected = as_expected and sound.playing == comes_in and (door.texture == place.door_open) == comes_in
+		place.start_turn()
+		as_expected = as_expected and door.texture == place.door_shut
+	_check("the door opens with a sound for someone who comes in, and shuts when you talk", as_expected, true)
+
+	var customer: Node2D = place.get_node("Customer")
+	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+	place.start_turn()
+	_check("you look at someone who comes in", [place.is_feedback(), place.looks_right()], [false, false])
+	sound.stop()
+	place.apply([{ "node": "customer", "to": "good_day" }])
+	_check("then you see them go in, and look after them", [place.is_feedback(), place.looks_right(), customer.visible, customer.position.x > 60, door.texture == place.door_shut], [true, true, true, true, true])
+	place.finish_turn()
+	_check("before the next one comes", place.is_feedback(), false)
+	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
+	place.start_turn()
+	sound.stop()
+	place.apply_mistake()
+	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x < 0, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
+	place.pass_time(120)
+	_check("the time doesn't wait for you to go on", [place.is_feedback(), place.seconds_left(), run.life["person"]], [false, 0.0, {}])
+
+
 func _test_debug() -> void:
 	var debug: GDScript = load("res://heimatlos/debug.gd")
 	_new_life()
@@ -346,6 +418,20 @@ func _test_sounds() -> void:
 	_check("four sounds for the right words", heard["right"].size() == 4 and heard["right"].all(func(sound: AudioStream) -> bool: return sound in place.right_sounds), true)
 	_check("five sounds for the wrong ones", heard["wrong"].size() == 5 and heard["wrong"].all(func(sound: AudioStream) -> bool: return sound in place.wrong_sounds), true)
 	_check("never the same one twice in a row", repeated, false)
+
+	var player: AudioStreamPlayer = place.get_node("FootstepSound")
+	var steps: Array = []
+	var always: bool = true
+	repeated = false
+	for i: int in 100:
+		last = player.stream
+		player.stop()
+		place._next_person()
+		always = always and player.playing
+		repeated = repeated or player.stream == last
+		if not player.stream in steps:
+			steps.append(player.stream)
+	_check("footsteps for everyone who comes up to you, of six kinds", [always, steps.size(), repeated], [true, 6, false])
 
 
 func _test_typewriters() -> void:
@@ -531,7 +617,7 @@ func _test_phrases() -> void:
 	_do("fridge", "closed")
 	_check("a closed fridge comes first", _list()[0], "Open the fridge")
 	_do("player", "goes_work")
-	_check("the greeter", _list(), ["Say hello", "Say goodbye", "Say you're welcome"])
+	_check("the greeter", _list(), ["Say hello", "Say goodbye"])
 	while place._is_serving():
 		_serve()
 	_check("the lunch break", _list(), ["Keep working (Until 14:00)", "Go to the cafeteria", "Go shopping (1 energy)", "Go home"])
