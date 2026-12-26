@@ -318,6 +318,7 @@ func _test_greeter() -> void:
 	root.add_child(place)
 	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
 	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
+	_check("how you're doing is behind a button", place.hides_stats(), true)
 	place._first_person()
 	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
 	for i: int in 20:

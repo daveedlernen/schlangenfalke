@@ -19,6 +19,7 @@ const MENU_WIDTH: float = 120
 @onready var box: LineEdit = $Sentence
 @onready var send_button: Button = $Send
 @onready var status: Control = $Status
+@onready var stats_menu: Control = $StatsMenu
 @onready var phrase_menu: Control = $PhraseMenu
 @onready var popup: Control = $Popup
 @onready var bubble: Control = $SpeechBubble
@@ -35,7 +36,9 @@ var before: PackedStringArray = []
 func _ready() -> void:
 	send_button.pressed.connect(_send)
 	box.text_submitted.connect(func(_text: String) -> void: _send())
-	box.text_changed.connect(func(_text: String) -> void: phrase_menu.close())
+	box.text_changed.connect(func(_text: String) -> void:
+		phrase_menu.close()
+		stats_menu.close())
 	Typewriter.listen_to(box)
 	phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
 		if is_open and DisplayServer.is_touchscreen_available():
@@ -56,6 +59,7 @@ func _exit_tree() -> void:
 # The timer waits for you to read the popup, and for the LLM to read your sentence. It
 # doesn't wait while you look at the phrases.
 func _process(delta: float) -> void:
+	stats_menu.visible = scene.hides_stats() and not popup.visible
 	timer.visible = scene.seconds_left() > 0 and not popup.visible
 	timer.show_running(not busy)
 	if not timer.visible or busy:
@@ -64,7 +68,7 @@ func _process(delta: float) -> void:
 	scene.pass_time(delta)
 	timer.show_seconds(scene.seconds_left())
 	if Run.clock() != clock:
-		status.show_life()
+		_show_stats()
 	if scene.seconds_left() <= 0:
 		timer.hide()
 		box.clear()
@@ -192,12 +196,19 @@ func _open_place() -> void:
 	scene = load(LifeScene.file_now()).instantiate()
 	scene.went_on.connect(_go_on)
 	picture.add_child(scene)
+	status.visible = not scene.hides_stats()
+	stats_menu.close()
 	popup.open(scene.introduction())
 	before.clear()
 
 
-func _show_life() -> void:
+func _show_stats() -> void:
 	status.show_life()
+	stats_menu.show_life()
+
+
+func _show_life() -> void:
+	_show_stats()
 	phrase_menu.visible = not is_bedtime
 	phrase_menu.show_phrases(scene.phrases())
 	for old: Node in tags.get_children():
@@ -243,6 +254,7 @@ func layout(is_wide: bool) -> void:
 	send_button.text = "Go to bed" if is_bedtime else "Send" if wide else "↑"
 	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
+	var status_height: float = 0.0 if scene.hides_stats() else STATUS_HEIGHT
 
 	if wide:
 		var side_width: float = clampf(size.x / 4, 240, 380)
@@ -250,8 +262,8 @@ func layout(is_wide: bool) -> void:
 		side.position = Vector2(picture.size.x, 0)
 		side.size = Vector2(side_width, picture.size.y)
 		status.position = Vector2(picture.size.x + 4, 76)
-		status.size = Vector2(side_width - 4, STATUS_HEIGHT)
-		text.position = Vector2(picture.size.x + 26, 84 + STATUS_HEIGHT)
+		status.size = Vector2(side_width - 4, status_height)
+		text.position = Vector2(picture.size.x + 26, 84 + status_height)
 		text.size = Vector2(side_width - 50, picture.size.y - text.position.y - 28)
 		box.position = Vector2(20, size.y - 68)
 		box.size = Vector2(size.x - 20 - 14 - 104 - 20, 50)
@@ -259,11 +271,11 @@ func layout(is_wide: bool) -> void:
 		send_button.size = Vector2(104, 50)
 	else:
 		var text_height: float = clampf(text.full_height(), 52, size.y * 0.4)
-		var picture_height: float = minf(size.x * 400 / 390, size.y - STATUS_HEIGHT - text_height - 60)
+		var picture_height: float = minf(size.x * 400 / 390, size.y - status_height - text_height - 60)
 		picture.size = Vector2(size.x, picture_height)
 		status.position = Vector2(0, picture_height)
-		status.size = Vector2(size.x, STATUS_HEIGHT)
-		text.position = Vector2(16, picture_height + STATUS_HEIGHT)
+		status.size = Vector2(size.x, status_height)
+		text.position = Vector2(16, picture_height + status_height)
 		text.size = Vector2(size.x - 32, text_height)
 		box.position = Vector2(12, text.position.y + text_height)
 		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
@@ -276,6 +288,7 @@ func layout(is_wide: bool) -> void:
 	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
 	scene.set_wide(wide)
 	phrase_menu.layout(wide, picture.size.y)
+	stats_menu.layout(wide, picture.size.y)
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
 	if wide:

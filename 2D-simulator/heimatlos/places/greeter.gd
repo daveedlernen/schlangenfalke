@@ -136,6 +136,10 @@ func has_speech_bubble() -> bool:
 	return _is_serving()
 
 
+func hides_stats() -> bool:
+	return true
+
+
 func opening() -> String:
 	return what_is_next()
 

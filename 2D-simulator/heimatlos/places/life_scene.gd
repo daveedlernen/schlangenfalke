@@ -147,6 +147,11 @@ func has_speech_bubble() -> bool:
 	return false
 
 
+# Whether how you're doing is behind a button, so that there's less to look at.
+func hides_stats() -> bool:
+	return false
+
+
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".
 func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""

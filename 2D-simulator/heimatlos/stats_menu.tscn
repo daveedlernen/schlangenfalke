@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/stats_menu.gd" id="1"]
+[ext_resource type="PackedScene" path="res://heimatlos/status.tscn" id="2"]
+
+[node name="StatsMenu" type="Control"]
+visible = false
+z_index = 7
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Panel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+theme_type_variation = &"StatsBox"
+
+[node name="Status" parent="Panel" instance=ExtResource("2")]
+layout_mode = 2
+
+[node name="Button" type="Button" parent="."]
+layout_mode = 0
+focus_mode = 0
+toggle_mode = true
+
+[node name="Icon" type="Control" parent="Button"]
+layout_mode = 0
+mouse_filter = 2
