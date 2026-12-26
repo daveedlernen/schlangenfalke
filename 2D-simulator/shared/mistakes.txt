@@ -1,0 +1,35 @@
+== en
+- spelling
+- verb forms, like "the cat go"
+- articles and prepositions
+- word order
+
+== es
+- spelling, including accents and ñ
+- gender and agreement of articles, nouns and adjectives
+- verb forms
+- contractions: "al" and "del"
+- missing ¿ or ¡ is not a mistake
+
+== de
+- spelling. "ae", "oe", "ue" and "ss" in place of "ä", "ö", "ü" and "ß" are fine
+- a noun without its capital letter, like "die katze"
+- gender (der, die, das)
+- case. After "auf", "unter", "in", "an" and "neben", going somewhere takes the accusative ("auf den Tisch") and being somewhere takes the dative ("auf dem Tisch")
+- contractions. "zum" and "zur" are correct and already contain "dem" and "der", so "zum das" is wrong
+- verb forms
+- word order
+
+== fr
+- spelling, including accents and ç
+- gender and agreement of articles, nouns and adjectives
+- verb forms
+- contractions: "au", "aux", "du" and "des"
+- elision, like "l'eau"
+
+== tl
+- spelling. Missing stress marks are fine
+- verb focus and aspect
+- markers: "ang", "ng", "sa", "si", "ni", "kay"
+- linkers: "na" and "-ng"
+- everyday loanwords from English or Spanish, like "lamesa", are not a mistake

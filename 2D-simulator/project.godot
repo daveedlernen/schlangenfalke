@@ -16,12 +16,12 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 
-Web="*res://web.gd"
-Settings="*res://settings.gd"
-Typewriter="*res://typewriter.gd"
-Llm="*res://llm.gd"
-Mic="*res://mic.gd"
-Run="*res://run.gd"
+Web="*res://shared/web.gd"
+Settings="*res://shared/settings.gd"
+Typewriter="*res://heimatlos/typewriter.gd"
+Llm="*res://shared/llm.gd"
+Mic="*res://2d_simulator/mic.gd"
+Run="*res://heimatlos/run.gd"
 
 [display]
 
@@ -29,7 +29,7 @@ window/size/viewport_height=710
 
 [gui]
 
-theme/custom="res://theme.tres"
+theme/custom="res://shared/theme.tres"
 
 [rendering]
 

@@ -1,0 +1,228 @@
+extends Control
+# The list with what you can say right now, in the top left of a life. First you see it in
+# English, and when you pick something, how to say it in German. As soon as you type or
+# tap somewhere else it closes, so you type the German from memory.
+#
+# It has a z_index of 8 in phrase_menu.tscn, above the things in a scene and below the Menu.
+
+# Sizes: on a phone, on a wide screen.
+const BUTTON_AT: Array[Vector2] = [Vector2(12, 8), Vector2(24, 19)]
+const BUTTON_SIZE: Array[Vector2] = [Vector2(126, 44), Vector2(140, 46)]
+const PANEL_WIDTH: Array[float] = [246, 300]
+const ROW_HEIGHT: Array[float] = [50, 56]
+const HEADER_HEIGHT: float = 44
+const BORDER: float = 4
+
+const INK: Color = Color("120b0e")
+const PALE: Color = Color("fbf0d2")
+const DARK: Color = Color("4a2a22")
+const GOLD: Color = Color("cf8f1c")
+const LINE: Color = Color("c4a562")
+const BROWN: Color = Color("6b4a2a")
+const ARTICLE: Color = Color("7e1830")
+
+@onready var button: Button = $Button
+@onready var bubble: Control = $Button/Bubble
+@onready var panel: PanelContainer = $Panel
+@onready var scroll: ScrollContainer = $Panel/Scroll
+@onready var rows: VBoxContainer = $Panel/Scroll/Rows
+
+# See phrases() in places/life_scene.gd.
+var phrases: Array[Dictionary] = []
+# The name of the one you're looking at in German, or "" for the list.
+var picked: String = ""
+var size_now: int = 0   # 0 on a phone, 1 on a wide screen
+var room: float = 0     # how tall the panel can get
+
+
+func _ready() -> void:
+	button.toggled.connect(_on_toggled)
+	bubble.draw.connect(_draw_bubble)
+	rows.minimum_size_changed.connect(_fit)
+	scroll.get_v_scroll_bar().modulate = LINE
+
+
+# Taps and clicks anywhere else.
+func _input(event: InputEvent) -> void:
+	if not is_open() or not event is InputEventMouseButton or not event.pressed:
+		return
+	for part: Control in [button, panel]:
+		if part.get_global_rect().has_point(event.position):
+			return
+	close()
+
+
+func is_open() -> bool:
+	return button.button_pressed
+
+
+func close() -> void:
+	button.button_pressed = false
+
+
+func show_phrases(now: Array[Dictionary]) -> void:
+	phrases = now
+	if is_open():
+		_show_rows()
+
+
+func layout(wide: bool, height: float) -> void:
+	var size_before: int = size_now
+	size_now = 1 if wide else 0
+	button.position = BUTTON_AT[size_now]
+	button.size = BUTTON_SIZE[size_now]
+	button.add_theme_font_size_override("font_size", 18 if wide else 16)
+	bubble.position = Vector2(18, roundf(button.size.y / 2 - 8))
+	panel.position = button.position + Vector2(0, button.size.y - BORDER)
+	room = height - panel.position.y - BORDER * 2
+	if size_now != size_before and is_open():
+		_show_rows()
+	else:
+		_fit()
+
+
+func _on_toggled(open: bool) -> void:
+	picked = ""
+	panel.visible = open
+	bubble.queue_redraw()
+	if open:
+		_show_rows()
+
+
+func _pick(phrase_name: String) -> void:
+	picked = phrase_name
+	_show_rows()
+
+
+func _show_rows() -> void:
+	for old: Node in rows.get_children():
+		rows.remove_child(old)
+		old.queue_free()
+	scroll.scroll_vertical = 0
+	var found: Array[Dictionary] = phrases.filter(func(phrase: Dictionary) -> bool: return phrase["name"] == picked)
+	if found.is_empty():
+		picked = ""
+		for phrase: Dictionary in phrases:
+			_add_line(LINE, 2)
+			_add_english(phrase)
+	else:
+		_add_header(picked)
+		for i: int in found[0]["says"].size():
+			_add_line(INK if i == 0 else LINE, BORDER if i == 0 else 2.0)
+			_add_german(found[0]["says"][i])
+	_fit()
+
+
+func _fit() -> void:
+	scroll.custom_minimum_size = Vector2(PANEL_WIDTH[size_now] - BORDER * 2, minf(rows.get_combined_minimum_size().y, room))
+	panel.size = Vector2.ZERO
+
+
+# The parts of the panel
+
+func _add_line(color: Color, height: float) -> void:
+	if rows.get_child_count() == 0:
+		return
+	var line: ColorRect = ColorRect.new()
+	line.color = color
+	line.custom_minimum_size.y = height
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	rows.add_child(line)
+
+
+# A button with its text on top, so that a long name can take up two lines.
+func _add_row(type: StringName, height: float, pressed: Callable) -> VBoxContainer:
+	var row: MarginContainer = MarginContainer.new()
+	row.custom_minimum_size.y = height
+	rows.add_child(row)
+	var area: Button = Button.new()
+	area.theme_type_variation = type
+	area.focus_mode = Control.FOCUS_NONE
+	area.mouse_filter = Control.MOUSE_FILTER_PASS   # so that you can scroll on a phone
+	area.disabled = not pressed.is_valid()
+	if pressed.is_valid():
+		area.pressed.connect(pressed)
+	row.add_child(area)
+	var margin: MarginContainer = MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	for side: String in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	row.add_child(margin)
+	var lines: VBoxContainer = VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 1)
+	margin.add_child(lines)
+	return lines
+
+
+func _add_label(lines: VBoxContainer, type: StringName, label_text: String, font_size: int) -> Label:
+	var label: Label = Label.new()
+	label.theme_type_variation = type
+	label.text = label_text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	lines.add_child(label)
+	return label
+
+
+func _add_english(phrase: Dictionary) -> void:
+	var lines: VBoxContainer = _add_row(&"PhraseRow", ROW_HEIGHT[size_now], _pick.bind(phrase["name"]))
+	var area: Button = lines.get_parent().get_parent().get_child(0)
+	var labels: Array[Label] = [_add_label(lines, &"PhraseName", phrase["name"], [17, 19][size_now])]
+	if not phrase["detail"].is_empty():
+		labels.append(_add_label(lines, &"PhraseDetail", phrase["detail"], [14, 15][size_now]))
+	# The one you're on is dark, with light text. A finger isn't on anything once it's gone.
+	var normal: Array[int] = [BaseButton.DRAW_NORMAL]
+	if DisplayServer.is_touchscreen_available():
+		normal.append(BaseButton.DRAW_HOVER)
+		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"PhraseRow"))
+	area.draw.connect(func() -> void:
+		var is_dark: bool = not area.get_draw_mode() in normal
+		for i: int in labels.size():
+			labels[i].add_theme_color_override("font_color", PALE if is_dark else [INK, BROWN][i]))
+
+
+func _add_header(phrase_name: String) -> void:
+	var lines: VBoxContainer = _add_row(&"PhraseHeader", HEADER_HEIGHT, _pick.bind(""))
+	var margin: MarginContainer = lines.get_parent()
+	margin.add_theme_constant_override("margin_left", 34)
+	var label: Label = _add_label(lines, &"PhraseName", phrase_name, [16, 17][size_now])
+	label.add_theme_color_override("font_color", PALE)
+	var area: Button = margin.get_parent().get_child(0)
+	area.draw.connect(_draw_arrow.bind(area))
+
+
+func _add_german(says: String) -> void:
+	var lines: VBoxContainer = _add_row(&"PhraseRow", ROW_HEIGHT[size_now], Callable())
+	var label: RichTextLabel = RichTextLabel.new()
+	label.theme_type_variation = &"PhraseText"
+	label.bbcode_enabled = true
+	label.fit_content = true
+	label.scroll_active = false
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for font_size: String in ["normal_font_size", "bold_font_size"]:
+		label.add_theme_font_size_override(font_size, [18, 20][size_now])
+	# In the store the article is what you have to know.
+	for article: String in ["den", "die", "das"]:
+		says = says.replace(" %s …" % article, " [b][color=#%s]%s[/color][/b] …" % [ARTICLE.to_html(false), article])
+	label.text = says
+	lines.add_child(label)
+
+
+# Made of blocks, like the rest of the pixel art.
+
+func _draw_arrow(area: Button) -> void:
+	var middle: float = roundf(area.size.y / 2)
+	for column: int in 4:
+		area.draw_rect(Rect2(14 + column * 2, middle - 1 - column * 2, 2, 2 + column * 4), PALE)
+
+
+func _draw_bubble() -> void:
+	var color: Color = INK if is_open() else PALE
+	for part: Rect2 in [Rect2(1, 0, 17, 13), Rect2(0, 1, 19, 11), Rect2(5, 13, 4, 2), Rect2(5, 15, 2, 2)]:
+		bubble.draw_rect(part, color)
+	for line: Rect2 in [Rect2(4, 4, 11, 2), Rect2(4, 8, 7, 2)]:
+		bubble.draw_rect(line, GOLD if is_open() else DARK)

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
-[ext_resource type="PackedScene" path="res://typewriter_page.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://heimatlos/typewriter_page.tscn" id="2"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -32,6 +32,7 @@ color = Color(0.047, 0.047, 0.07, 0.55)
 [node name="MenuButton" type="Button" parent="Area"]
 z_index = 10
 layout_mode = 0
+theme_type_variation = &"TopButton"
 toggle_mode = true
 text = "Menu"
 alignment = 2
@@ -171,6 +172,12 @@ offset_right = -44.0
 theme_type_variation = &"BoldLabel"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="Debug" type="Button" parent="Area/MenuPanel/Rows"]
+layout_mode = 2
+theme_type_variation = &"RowButton"
+text = "Debug: Skar attacks"
+alignment = 0
 
 [node name="MainMenu" type="Button" parent="Area/MenuPanel/Rows"]
 layout_mode = 2

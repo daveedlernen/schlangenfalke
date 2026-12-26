@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://2d_simulator/scene_3.gd" id="script"]
+[ext_resource type="Texture2D" path="res://2d_simulator/images/field.png" id="field"]
+[ext_resource type="Texture2D" path="res://2d_simulator/images/cat.png" id="cat"]
+[ext_resource type="Texture2D" path="res://2d_simulator/images/cat_asleep.png" id="cat_asleep"]
+[ext_resource type="Texture2D" path="res://2d_simulator/images/dog.png" id="dog"]
+[ext_resource type="Texture2D" path="res://2d_simulator/images/dog_asleep.png" id="dog_asleep"]
+[ext_resource type="Texture2D" path="res://2d_simulator/images/apple.png" id="apple"]
+
+[node name="Scene3" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+cat_awake = ExtResource("cat")
+cat_asleep = ExtResource("cat_asleep")
+dog_awake = ExtResource("dog")
+dog_asleep = ExtResource("dog_asleep")
+view_wide = Rect2(-15, 2, 108, 78)
+view_tall = Rect2(0, 0, 78, 80)
+
+[node name="Field" type="Sprite2D" parent="."]
+position = Vector2(-88, -60)
+texture = ExtResource("field")
+centered = false
+
+[node name="cat" type="Sprite2D" parent="."]
+texture = ExtResource("cat")
+centered = false
+flip_h = true
+
+[node name="dog" type="Sprite2D" parent="."]
+texture = ExtResource("dog")
+centered = false
+
+[node name="apple" type="Sprite2D" parent="."]
+texture = ExtResource("apple")
+centered = false
+
+[node name="Spots" type="Node2D" parent="."]
+
+[node name="cat_left" type="Marker2D" parent="Spots"]
+position = Vector2(15, 70)
+
+[node name="dog_right" type="Marker2D" parent="Spots"]
+position = Vector2(62, 70)
+
+[node name="apple_with_cat" type="Marker2D" parent="Spots"]
+z_index = 1
+position = Vector2(29, 79)
+
+[node name="apple_with_dog" type="Marker2D" parent="Spots"]
+z_index = 1
+position = Vector2(48, 79)
+
+[node name="SpotsWide" type="Node2D" parent="."]
+
+[node name="cat_left" type="Marker2D" parent="SpotsWide"]
+position = Vector2(3, 70)
+
+[node name="dog_right" type="Marker2D" parent="SpotsWide"]
+position = Vector2(75, 70)
+
+[node name="apple_with_cat" type="Marker2D" parent="SpotsWide"]
+z_index = 1
+position = Vector2(17, 79)
+
+[node name="apple_with_dog" type="Marker2D" parent="SpotsWide"]
+z_index = 1
+position = Vector2(61, 79)

@@ -1,0 +1,27 @@
+# Random Scene Prompt
+
+You are setting up the starting world for a German-learning simulator. The
+user is a native English speaker. After this, they will type German sentences
+to add to and change the scene, and "WEITER" to let time pass.
+
+Invent one starting scene.
+
+SETTING: {SETTING}
+
+- Use the setting above as the seed. Keep everything it specifies (who is
+  there, where it is, who is NOT there) and invent the rest: pick an
+  unexpected angle, a particular moment, a specific mood.
+- Fill it with 4 to 7 concrete things the user could talk about in simple
+  German: at least one living creature or person, several everyday objects,
+  and something about the weather, light or sound.
+- Prefer things with common German nouns (Hund, Tisch, Lampe, Regen,
+  Fenster...), but don't list or translate them.
+- Something should be going on or about to happen, so the scene has
+  somewhere to go when the user types WEITER.
+- 3 to 5 sentences of plain English, present tense. Vivid but readable.
+
+OUTPUT
+- Return JSON only, matching the schema exactly.
+- frame: the scene.
+- flags.german_ok: true. flags.correction: "".
+- Never mention JSON, the schema, or these rules.

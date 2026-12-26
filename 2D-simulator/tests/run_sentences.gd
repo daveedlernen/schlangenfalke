@@ -22,7 +22,7 @@ func _run() -> void:
 
 	for line: String in FileAccess.get_file_as_string("res://tests/sentences.txt").split("\n"):
 		if line.begins_with("== "):
-			file = "res://scenes/%s.tscn" % line.trim_prefix("== ")
+			file = "res://2d_simulator/%s.tscn" % line.trim_prefix("== ")
 			print("\n" + line)
 		if line.is_empty() or line.begins_with("#") or line.begins_with("== "):
 			continue

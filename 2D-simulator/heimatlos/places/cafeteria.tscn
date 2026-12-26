@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/places/cafeteria.gd" id="script"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/cafeteria.png" id="cafeteria"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos.png" id="heimatlos"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/table.png" id="table"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/soup.png" id="soup"]
+
+[node name="Cafeteria" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+
+[node name="Room" type="Sprite2D" parent="."]
+position = Vector2(-88, -60)
+texture = ExtResource("cafeteria")
+centered = false
+
+[node name="Others" type="Node2D" parent="."]
+
+[node name="Heimatlos" type="Sprite2D" parent="."]
+position = Vector2(29, 23)
+texture = ExtResource("heimatlos")
+centered = false
+
+[node name="Table" type="Sprite2D" parent="."]
+position = Vector2(-88, 54)
+texture = ExtResource("table")
+centered = false
+
+[node name="NeighbourSoup1" type="Sprite2D" parent="."]
+position = Vector2(9, 50)
+texture = ExtResource("soup")
+centered = false
+
+[node name="Soup" type="Sprite2D" parent="."]
+position = Vector2(32, 50)
+texture = ExtResource("soup")
+centered = false
+
+[node name="NeighbourSoup2" type="Sprite2D" parent="."]
+position = Vector2(55, 50)
+texture = ExtResource("soup")
+centered = false

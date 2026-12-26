@@ -1,21 +1,23 @@
 extends Control
-# Switches between the main menu, the 2D simulator and Heimatlos. The 2D simulator has a
-# list of scenes and a screen for each scene. Heimatlos has a list too, some pages and the
-# screen of a life, and it looks different. The Menu button is here because it's on every
-# screen.
+# Switches between the main menu and the four games. Every game has a folder, and starts
+# with a page where you pick something: an opening, a world, a life or a scene. The Menu
+# button is here because it's on every screen.
 #
 # The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
 # in a scene use 1 to 6, and would be drawn on top of the Menu otherwise. The page with
 # the typewriters has 11, because it covers everything.
 
-const MAIN_MENU: PackedScene = preload("res://main_menu.tscn")
-const MENU_PAGE: PackedScene = preload("res://menu_page.tscn")
-const SCENE_SCREEN: PackedScene = preload("res://scene_screen.tscn")
-const LIFE_SCREEN: PackedScene = preload("res://life_screen.tscn")
-const LIFE_PAGE: PackedScene = preload("res://life_page.tscn")
-const HEIMATLOS_THEME: Theme = preload("res://life_theme.tres")
-const BACKGROUND: Color = Color("23262e")
-const HEIMATLOS_BACKGROUND: Color = Color("1a1014")
+const MAIN_MENU: PackedScene = preload("res://menu/main_menu.tscn")
+const MENU_PAGE: PackedScene = preload("res://menu/menu_page.tscn")
+
+const SCHLANGENFALKE: PackedScene = preload("res://schlangenfalke/schlangenfalke.tscn")
+const SCHLANGENFALKE_THEME: Theme = preload("res://schlangenfalke/theme.tres")
+const TEXT_SIMULATOR: PackedScene = preload("res://text_simulator/text_simulator.tscn")
+const TEXT_SIMULATOR_THEME: Theme = preload("res://text_simulator/theme.tres")
+const LIFE_SCREEN: PackedScene = preload("res://heimatlos/life_screen.tscn")
+const LIFE_PAGE: PackedScene = preload("res://heimatlos/life_page.tscn")
+const HEIMATLOS_THEME: Theme = preload("res://heimatlos/theme.tres")
+const SCENE_SCREEN: PackedScene = preload("res://2d_simulator/scene_screen.tscn")
 
 @onready var area: Control = $Area
 @onready var screen: Control = $Area/Screen
@@ -27,6 +29,7 @@ const HEIMATLOS_BACKGROUND: Color = Color("1a1014")
 @onready var output_row: Button = $Area/MenuPanel/Rows/Output
 @onready var send_speech_row: Button = $Area/MenuPanel/Rows/SendSpeech
 @onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
+@onready var debug_row: Button = $Area/MenuPanel/Rows/Debug
 @onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
 @onready var picker: PanelContainer = $Area/Picker
 @onready var languages: VBoxContainer = $Area/Picker/Languages
@@ -34,9 +37,8 @@ const HEIMATLOS_BACKGROUND: Color = Color("1a1014")
 
 # The screen that's showing.
 var current: Control
-var in_heimatlos: bool = false
-# Whether it has the bar with the title on top, like the main menu.
-var has_header: bool = false
+# Whether it has the bar with the title on top.
+var has_bar: bool = false
 # The row whose list of languages is open, or null.
 var picking_for: Button = null
 
@@ -49,6 +51,7 @@ func _ready() -> void:
 	send_speech_row.pressed.connect(_toggle_send_speech)
 	typewriter_row.pressed.connect(_open_typewriters)
 	typewriter_page.closed.connect(_show_picked)
+	debug_row.pressed.connect(_let_skar_attack)
 	main_menu_row.pressed.connect(show_main_menu)
 	for language: String in Settings.LANGUAGES:
 		var button: Button = Button.new()
@@ -70,51 +73,64 @@ func _ready() -> void:
 
 
 func show_main_menu() -> void:
-	in_heimatlos = false
-	has_header = true
 	var menu: Control = MAIN_MENU.instantiate()
+	menu.schlangenfalke_picked.connect(show_openings)
+	menu.text_simulator_picked.connect(show_worlds)
 	menu.heimatlos_picked.connect(show_lives)
 	menu.simulator_picked.connect(show_scenes)
 	# The key prompt covers everything, so the Menu waits until it's gone.
 	menu.prompt_changed.connect(func(open: bool) -> void:
 		menu_button.disabled = open
 		menu_button.modulate = Color(0.45, 0.45, 0.45) if open else Color.WHITE)
-	_show(menu)
+	_show(menu, null, true)
 	main_menu_row.hide()
 
 
-# The 2D simulator
+# Schlangenfalke
 
-func show_scenes() -> void:
-	in_heimatlos = false
-	has_header = true
+func show_openings() -> void:
 	var page: Control = MENU_PAGE.instantiate()
-	page.set_title("2D simulator")
-	page.add_card("Scene 1", preload("res://images/scene_1_small.png"), show_scene.bind("res://scenes/scene_1.tscn"))
-	page.add_card("Scene 2", preload("res://images/scene_2_small.png"), show_scene.bind("res://scenes/scene_2.tscn"))
-	page.add_card("Scene 3", preload("res://images/scene_3_small.png"), show_scene.bind("res://scenes/scene_3.tscn"))
-	_show(page)
+	page.set_title("Schlangenfalke")
+	for opening: String in _files_in(Schlangenfalke.OPENINGS):
+		var parts: PackedStringArray = opening.split(" - ")   # like "39a0 - BLUE EGG"
+		page.add_name(parts[-1].strip_edges(), parts[0] if parts.size() > 1 else "", show_story.bind(opening))
+	_show(page, SCHLANGENFALKE_THEME, true)
 
 
-func show_scene(file: String) -> void:
-	in_heimatlos = false
-	has_header = false
-	var scene_screen: Control = SCENE_SCREEN.instantiate()
-	scene_screen.open(load(file))
-	_show(scene_screen)
+func show_story(opening: String) -> void:
+	var story: Schlangenfalke = SCHLANGENFALKE.instantiate()
+	story.open(opening)
+	_show(story, SCHLANGENFALKE_THEME, true)
+
+
+# The text simulator
+
+func show_worlds() -> void:
+	var page: Control = MENU_PAGE.instantiate()
+	page.set_title("Text simulator")
+	page.add_name("Empty world", "", show_world.bind(""))
+	page.add_name("Random scene", "", func() -> void: show_world(TextSimulator.SETTINGS.pick_random()))
+	for file: String in _files_in(TextSimulator.SCENES):
+		var setting: String = FileAccess.get_file_as_string("%s/%s.txt" % [TextSimulator.SCENES, file]).strip_edges()
+		page.add_name(file.left(1).to_upper() + file.substr(1).replace("_", " "), "", show_world.bind(setting))
+	_show(page, TEXT_SIMULATOR_THEME, true)
+
+
+func show_world(setting: String) -> void:
+	var world: TextSimulator = TEXT_SIMULATOR.instantiate()
+	world.open(setting)
+	_show(world, TEXT_SIMULATOR_THEME, true)
 
 
 # Heimatlos
 
 func show_lives() -> void:
-	in_heimatlos = true
-	has_header = true
 	var page: Control = MENU_PAGE.instantiate()
 	page.set_title("Heimatlos")
 	if Run.exists():
-		page.add_card("Continue day %d" % Run.life["day"], preload("res://images/life/small_home.png"), show_life)
-	page.add_card("New life", preload("res://images/life/small.png"), show_new_life)
-	_show(page)
+		page.add_card("Continue day %d" % Run.life["day"], preload("res://heimatlos/images/small_home.png"), show_life)
+	page.add_card("New life", preload("res://heimatlos/images/small.png"), show_new_life)
+	_show(page, HEIMATLOS_THEME, true)
 
 
 func show_new_life() -> void:
@@ -126,39 +142,68 @@ func show_life() -> void:
 	if Run.life["place"] == "bed":
 		_show_life_page().show_day_over()
 		return
-	in_heimatlos = true
-	has_header = false
 	var life_screen: Control = LIFE_SCREEN.instantiate()
 	life_screen.day_over.connect(show_life)
-	_show(life_screen)
+	_show(life_screen, HEIMATLOS_THEME, false)
 
 
 func _show_life_page() -> Control:
-	in_heimatlos = true
-	has_header = false
 	var page: Control = LIFE_PAGE.instantiate()
 	page.life_goes_on.connect(show_life)
-	_show(page)
+	_show(page, HEIMATLOS_THEME, false)
 	return page
 
 
-func _show(new_screen: Control) -> void:
+# The 2D simulator
+
+func show_scenes() -> void:
+	var page: Control = MENU_PAGE.instantiate()
+	page.set_title("2D simulator")
+	page.add_card("Scene 1", preload("res://2d_simulator/images/scene_1_small.png"), show_scene.bind("res://2d_simulator/scene_1.tscn"))
+	page.add_card("Scene 2", preload("res://2d_simulator/images/scene_2_small.png"), show_scene.bind("res://2d_simulator/scene_2.tscn"))
+	page.add_card("Scene 3", preload("res://2d_simulator/images/scene_3_small.png"), show_scene.bind("res://2d_simulator/scene_3.tscn"))
+	_show(page, null, true)
+
+
+func show_scene(file: String) -> void:
+	var scene_screen: Control = SCENE_SCREEN.instantiate()
+	scene_screen.open(load(file))
+	_show(scene_screen, null, false)
+
+
+# The text files in a folder, without ".txt".
+func _files_in(folder: String) -> PackedStringArray:
+	var files: PackedStringArray = []
+	for file: String in DirAccess.get_files_at(folder):
+		if file.ends_with(".txt"):
+			files.append(file.trim_suffix(".txt"))
+	files.sort()
+	return files
+
+
+# "look" is the game's theme. The main menu and the 2D simulator don't have one, because
+# they look like the project's own theme. "bar" is whether the screen has the bar with the
+# title on top.
+func _show(new_screen: Control, look: Theme, bar: bool) -> void:
 	menu_button.button_pressed = false
 	if current != null:
 		# Out right away, so a scene cancels its request before the main menu makes one.
 		screen.remove_child(current)
 		current.queue_free()
 	current = new_screen
+	has_bar = bar
 	# Before the screen is added, so it's drawn in the right colors from the start.
-	area.theme = HEIMATLOS_THEME if in_heimatlos else null
-	RenderingServer.set_default_clear_color(HEIMATLOS_BACKGROUND if in_heimatlos else BACKGROUND)
+	area.theme = look
+	RenderingServer.set_default_clear_color(area.get_theme_color("background", "Screen"))
 	screen.add_child(current)
+
+	# What the game has in the Menu. The languages and the mic are only for the 2D simulator.
+	input_row.visible = look == null
+	output_row.visible = look == null
+	send_speech_row.visible = look == null
+	typewriter_row.visible = look == HEIMATLOS_THEME
+	debug_row.visible = current is Schlangenfalke
 	main_menu_row.show()
-	# Heimatlos is always in German, with English text, and it doesn't have the mic.
-	input_row.visible = not in_heimatlos
-	output_row.visible = not in_heimatlos
-	send_speech_row.visible = not in_heimatlos
-	typewriter_row.visible = in_heimatlos
 	_layout()
 
 
@@ -177,7 +222,7 @@ func _layout() -> void:
 	menu_button.size = Vector2(120, 46) if wide else Vector2(108, 44)
 	bars.position = Vector2(22 if wide else 18, menu_button.size.y / 2 - 7)
 	var edge: float = 24 if wide else 12
-	var top: float = 19 if wide else 12 if has_header else 8
+	var top: float = 19 if wide else 12 if has_bar else 8
 	menu_button.position = Vector2(area.size.x - edge - menu_button.size.x, top)
 
 	for row: Button in menu_panel.get_node("Rows").get_children():
@@ -209,6 +254,11 @@ func _on_dim_input(event: InputEvent) -> void:
 func _open_typewriters() -> void:
 	menu_button.button_pressed = false
 	typewriter_page.open()
+
+
+func _let_skar_attack() -> void:
+	menu_button.button_pressed = false
+	(current as Schlangenfalke).let_skar_attack()
 
 
 # The box stays where it is, and the list of languages drops down from it.

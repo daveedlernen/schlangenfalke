@@ -68,7 +68,7 @@ func _open_place() -> void:
 		place = null
 	if run.life["place"] != "bed":
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
-		place = load("res://scenes/%s.tscn" % run.life["place"]).instantiate()
+		place = load("res://heimatlos/places/%s.tscn" % run.life["place"]).instantiate()
 		root.add_child(place)
 
 
@@ -327,7 +327,7 @@ func _test_sounds() -> void:
 func _test_typewriters() -> void:
 	var typewriter: Node = root.get_node("Typewriter")
 	var names: Array = typewriter.NAMES.keys()
-	var folders: Array = Array(DirAccess.get_directories_at("res://sounds/typewriter"))
+	var folders: Array = Array(DirAccess.get_directories_at("res://heimatlos/sounds/typewriter"))
 	names.sort()
 	folders.sort()
 	_check("every typewriter has a folder with sounds", folders, names)
@@ -402,16 +402,16 @@ func _test_night() -> void:
 func _test_pictures() -> void:
 	var missing: Array = []
 	for item: String in Food.ALL.keys() + Food.COOKED.values():
-		if not ResourceLoader.exists("res://images/life/food/%s.png" % item):
+		if not ResourceLoader.exists("res://heimatlos/images/food/%s.png" % item):
 			missing.append(item)
 	# These need the autoloads too, so they can't be named here.
-	var person: GDScript = load("res://person.gd")
+	var person: GDScript = load("res://heimatlos/person.gd")
 	var things: Array = person.RARE_HATS.duplicate()
 	for row: String in person.WEAR:
 		things.append_array(person.WEAR[row])
 	for thing: String in things:
 		for view: String in person.SKELETON:
-			if not ResourceLoader.exists("res://images/life/wear/%s/%s.png" % [view, thing]):
+			if not ResourceLoader.exists("res://heimatlos/images/wear/%s/%s.png" % [view, thing]):
 				missing.append(thing)
 	_check("everything has a picture", missing, [])
 
