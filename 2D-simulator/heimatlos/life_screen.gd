@@ -44,8 +44,10 @@ var whole: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	send_button.pressed.connect(_send)
-	box.text_submitted.connect(func(_text: String) -> void: _send())
-	box.text_submitted.connect(func(_text: String) -> void: Typewriter.clack())
+	box.text_submitted.connect(func(_text: String) -> void:
+		if _can_type() or scene.is_feedback():   # Enter goes on from there
+			Typewriter.clack()
+		_send())
 	box.text_changed.connect(_on_typed)
 	box.gui_input.connect(_on_box_input)
 	phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
@@ -88,9 +90,14 @@ func _process(delta: float) -> void:
 		box.clear()
 
 
+# Against the clock you can't, from when you hit Send until the next customer comes.
+func _can_type() -> bool:
+	return not scene.is_feedback() and not (busy and scene.is_timed())
+
+
 func _on_typed(_text: String) -> void:
-	if scene.is_feedback():
-		_set_box("")   # there's nobody to say it to
+	if not _can_type():
+		_set_box("")
 		return
 	Typewriter.clack()
 	phrase_menu.close()
@@ -246,6 +253,9 @@ func _hold_keyboard(hold: bool) -> void:
 	Web.hold_keyboard(hold)
 	# The box opens the keyboard when you tap it, and closes it when you hit Enter.
 	box.virtual_keyboard_enabled = not hold
+	# Without this there's no cursor on a phone, because the browser has the focus. With the
+	# keyboard always open, it's how you see that you can type.
+	box.caret_force_displayed = hold
 	if hold:
 		box.edit()
 		_open_keyboard()
@@ -331,8 +341,13 @@ func _place_bubble() -> void:
 func _set_busy(now_busy: bool) -> void:
 	busy = now_busy
 	send_button.disabled = busy
+	_show_whether_you_can_type()
 	if not busy:
 		bubble.hide()
+
+
+func _show_whether_you_can_type() -> void:
+	box.theme_type_variation = &"" if _can_type() else &"InertBox"
 
 
 # The height of the picture on a phone while there's a timer. The pixels of the scene fit
@@ -355,8 +370,7 @@ func layout(is_wide: bool) -> void:
 	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
 	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
-	box.modulate.a = 0.35 if is_feedback else 1.0
-	box.add_theme_color_override("caret_color", Color(box.get_theme_color("font_color"), 0.0 if is_feedback else 1.0))
+	_show_whether_you_can_type()
 	status.visible = not is_timed
 	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 
