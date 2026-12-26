@@ -16,6 +16,9 @@ signal pasted
 func _ready() -> void:
 	if not in_browser:
 		return
+	# The tab says which branch this is, like in the address. export_presets.cfg does the same
+	# while the page loads.
+	get_window().title = folder().get_file()
 	_set_up_paste()
 	_resize_callback = JavaScriptBridge.create_callback(_on_visible_area_changed)
 	var viewport: JavaScriptObject = JavaScriptBridge.get_interface("window").visualViewport
