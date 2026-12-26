@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://shared/turn_list.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://heimatlos/status.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://heimatlos/phrase_menu.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://heimatlos/popup.tscn" id="5"]
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -43,4 +44,7 @@ text = "Send"
 layout_mode = 0
 
 [node name="PhraseMenu" parent="." instance=ExtResource("4")]
+layout_mode = 0
+
+[node name="Popup" parent="." instance=ExtResource("5")]
 layout_mode = 0

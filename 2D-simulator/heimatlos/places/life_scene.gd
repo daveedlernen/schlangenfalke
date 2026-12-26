@@ -13,6 +13,9 @@ extends BaseScene
 # type goes to the LLM.
 # Run knows everything that's true about the life, so a place keeps nothing itself.
 
+# Something happened without a sentence from you, and what_is_next() is what you read.
+signal went_on
+
 # The parts of a room that are always on the screen. The same for every place.
 const WIDE: Rect2 = Rect2(-15, 2, 108, 78)
 const TALL: Rect2 = Rect2(0, 0, 78, 80)
@@ -98,6 +101,28 @@ func phrases() -> Array[Dictionary]:
 # What you read when you get there, and when you continue a saved life there.
 func opening() -> String:
 	return ""
+
+
+# What you read in a popup before you start with something here, like a shift: { "title",
+# "text" }. Without anything to start, it's {}.
+func introduction() -> Dictionary:
+	return {}
+
+
+# You've hit Start in that popup.
+func begin() -> void:
+	pass
+
+
+# Whether there's anyone or anything to say something to. You can type while there isn't,
+# but not send it.
+func can_talk() -> bool:
+	return true
+
+
+# How far to the right you are in the picture. The popup goes next to that.
+func right_of_you() -> float:
+	return 0
 
 
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".

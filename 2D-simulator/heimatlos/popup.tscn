@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/popup.gd" id="1"]
+
+[node name="Popup" type="PanelContainer"]
+visible = false
+z_index = 7
+theme_type_variation = &"PopupBox"
+script = ExtResource("1")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Lines"]
+layout_mode = 2
+theme_type_variation = &"PopupTitle"
+autowrap_mode = 2
+
+[node name="Text" type="RichTextLabel" parent="Lines"]
+layout_mode = 2
+theme_type_variation = &"PopupText"
+fit_content = true
+scroll_active = false
+
+[node name="Start" type="Button" parent="Lines"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Start"

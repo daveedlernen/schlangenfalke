@@ -70,6 +70,8 @@ func _open_place() -> void:
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
 		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
 		root.add_child(place)
+		if not place.can_talk():
+			place._first_person()   # the greeter is alone until Start and a moment after
 
 
 # A sentence without a mistake. Returns why it wasn't possible, or "".

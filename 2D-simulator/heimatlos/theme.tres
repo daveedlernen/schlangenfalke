@@ -331,6 +331,19 @@ border_width_bottom = 4
 border_color = Color(0.07059, 0.04314, 0.0549, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="popup"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 22.0
+bg_color = Color(0.902, 0.8039, 0.5804, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.07059, 0.04314, 0.0549, 1)
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="menu_background"]
 bg_color = Color(0.102, 0.06275, 0.07843, 1)
 anti_aliasing = false
@@ -473,6 +486,13 @@ Tag/fonts/font = SubResource("inter_semibold")
 Tag/styles/normal = SubResource("tag")
 NotePanel/base_type = &"PanelContainer"
 NotePanel/styles/panel = SubResource("note")
+PopupBox/base_type = &"PanelContainer"
+PopupBox/styles/panel = SubResource("popup")
+PopupTitle/base_type = &"StoryTitle"
+PopupTitle/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
+PopupText/base_type = &"RichTextLabel"
+PopupText/colors/default_color = Color(0.07059, 0.04314, 0.0549, 1)
+PopupText/constants/paragraph_separation = 12
 PhraseRow/base_type = &"Button"
 PhraseRow/styles/normal = SubResource("phrase")
 PhraseRow/styles/hover = SubResource("phrase_on")

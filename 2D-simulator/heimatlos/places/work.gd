@@ -132,7 +132,13 @@ func _ready() -> void:
 	super()
 	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
 	tells_numbers = Run.life["job"] == "cashier" and _is_serving()
-	if Run.life["person"].is_empty() and _is_serving():
+	if _is_serving():
+		_get_ready()
+
+
+# Someone is already in front of you when you get there.
+func _get_ready() -> void:
+	if Run.life["person"].is_empty():
 		_next_person()
 		_draw_now()
 
@@ -267,7 +273,6 @@ func opening() -> String:
 	if not _is_serving():
 		return what_is_next()
 	var starts: Dictionary = {
-		"greeter": "You put on the red vest and stand at the door. Every customer needs the right words from you.",
 		"guard": "You put on the cap and stand at the door. When someone does something wrong, you shout.",
 		"cashier": "You sit down at the till. Every customer needs the right words from you.",
 	}

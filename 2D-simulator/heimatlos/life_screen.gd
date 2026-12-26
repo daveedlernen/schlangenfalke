@@ -17,6 +17,7 @@ const STATUS_HEIGHT: float = 78
 @onready var send_button: Button = $Send
 @onready var status: Control = $Status
 @onready var phrase_menu: Control = $PhraseMenu
+@onready var popup: Control = $Popup
 
 var scene: LifeScene
 var wide: bool = true
@@ -35,10 +36,11 @@ func _ready() -> void:
 		if is_open and DisplayServer.is_touchscreen_available():
 			box.release_focus())   # closes the keyboard, so there's room for the list
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
+	popup.started.connect(_start)
 	_open_place()
-	text.add_line(text.new_turn(), scene.opening(), TurnList.PALE, TurnList.OUTPUT_SIZE)
+	_add_next(text.new_turn(), scene.opening())
 	_show_life()
-	if not DisplayServer.is_touchscreen_available():
+	if not popup.visible and not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
 
@@ -54,7 +56,7 @@ func _send() -> void:
 		day_over.emit()
 		return
 	var sentence: String = box.text.strip_edges()
-	if busy or sentence.is_empty():
+	if busy or sentence.is_empty() or not scene.can_talk():
 		return
 	_set_busy(true)
 	box.clear()
@@ -114,6 +116,7 @@ func _leave_place(output: RichTextLabel) -> void:
 		return
 	_open_place()
 	text.show_text(output, scene.opening())
+	output.visible = not output.text.is_empty()
 	_show_life()
 	layout(wide)
 
@@ -130,8 +133,26 @@ func _finish_turn(turn: VBoxContainer) -> void:
 	elif Run.life["place"] != place:
 		_open_place()
 		next = scene.opening()
+	_add_next(turn, next)
+	_show_life()
+	layout(wide)
+
+
+func _add_next(turn: VBoxContainer, next: String) -> void:
 	if not next.is_empty():
 		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
+
+
+# You've read the popup and hit Start.
+func _start() -> void:
+	scene.begin()
+	if not DisplayServer.is_touchscreen_available():
+		box.grab_focus()
+
+
+# Something happened by itself, like the first customer coming in.
+func _go_on() -> void:
+	_add_next(text.new_turn(), scene.what_is_next())
 	_show_life()
 	layout(wide)
 
@@ -142,7 +163,9 @@ func _open_place() -> void:
 		picture.remove_child(scene)
 		scene.queue_free()
 	scene = load(LifeScene.file_now()).instantiate()
+	scene.went_on.connect(_go_on)
 	picture.add_child(scene)
+	popup.open(scene.introduction())
 	before.clear()
 
 
@@ -212,5 +235,7 @@ func layout(is_wide: bool) -> void:
 	scene.set_wide(wide)
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
 	phrase_menu.layout(wide, picture.size.y)
+	var right_of_you: float = scene.position.x + scene.right_of_you() * scene.scale.x
+	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else Rect2(Vector2.ZERO, size))
 	tags.size = picture.size
 	_place_tags()
