@@ -142,6 +142,11 @@ func looks_right() -> bool:
 	return true
 
 
+# You've said something, and the LLM is still reading it.
+func start_turn() -> void:
+	pass
+
+
 # Whether what you say shows up in a speech bubble.
 func has_speech_bubble() -> bool:
 	return false

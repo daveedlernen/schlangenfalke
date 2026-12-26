@@ -339,19 +339,27 @@ func _test_greeter() -> void:
 
 	_new_life()
 	_do("player", "goes_work")
-	var heard: Array = []
-	for kind: String in ["arrives", "leaves"]:
-		run.life["person"] = { "kind": kind, "look": "plum", "scene": "", "price": 3 }
-		place._gone = {}
-		place._since = 0
-		place.get_node("DoorSound").stop()
-		place._process(0.1)
-		heard.append([place.get_node("DoorSound").playing, place.get_node("Door").texture == place.door_open])
-	_check("the door opens with a sound for someone who comes in", heard, [[true, true], [false, false]])
-	place._gone = run.life["person"]
-	place._since = 0
-	place._process(place.WALK)
-	_check("and without one for someone who leaves", [place.get_node("DoorSound").playing, place.get_node("Door").texture == place.door_open], [false, true])
+	var door: Sprite2D = place.get_node("Door")
+	var sound: AudioStreamPlayer = place.get_node("DoorSound")
+	var as_expected: bool = true
+	for i: int in 40:
+		place.start_turn()
+		as_expected = as_expected and door.texture == place.door_shut and not place.get_node("Gone").visible
+		sound.stop()
+		var before: Dictionary = run.life["person"]
+		place._next_person()
+		place.draw()
+		var comes_in: bool = run.life["person"]["kind"] == "arrives"
+		as_expected = as_expected and sound.playing == comes_in and (door.texture == place.door_open) == comes_in
+		as_expected = as_expected and place.get_node("Gone").visible == (before["kind"] == "arrives")
+	_check("the door opens with a sound for someone who comes in, and shuts when you talk", as_expected, true)
+	var gone: Node2D = place.get_node("Gone")
+	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
+	place._gone = { "kind": "leaves", "look": "rust", "scene": "", "price": 3 }
+	place._is_in_door = false
+	sound.stop()
+	place.draw()
+	_check("someone who leaves stands in the open door, without the sound", [gone.visible, door.texture == place.door_open, sound.playing], [true, true, false])
 
 
 func _test_sounds() -> void:

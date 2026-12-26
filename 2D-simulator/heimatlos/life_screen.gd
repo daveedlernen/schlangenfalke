@@ -88,6 +88,7 @@ func _send() -> void:
 		return
 	_set_busy(true)
 	box.clear()
+	scene.start_turn()
 	if scene.has_speech_bubble():
 		_place_bubble()
 		bubble.say(sentence)
