@@ -36,6 +36,8 @@ layout_mode = 0
 
 [node name="Sentence" type="LineEdit" parent="."]
 layout_mode = 0
+theme_override_colors/font_placeholder_color = Color(0.5412, 0.502, 0.5137, 1)
+caret_blink = true
 keep_editing_on_text_submit = true
 
 [node name="Send" type="Button" parent="."]

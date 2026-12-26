@@ -12,7 +12,8 @@ const STATUS_HEIGHT: float = 78
 # How much room the Menu button takes up on a phone. It's in main.gd.
 const MENU_WIDTH: float = 120
 # What stays the same on a phone while there's a timer. The picture is about this part of
-# the screen, so that there's room for the text and the keyboard below it.
+# the screen, so that there's room for the text and the keyboard below it. The text gets
+# what's left between the picture and the keyboard, and this much until the keyboard opens.
 const TIMED_PICTURE: float = 0.36
 const TIMED_TEXT: float = 100
 const TIMED_TEXT_SMALLEST: float = 64
@@ -40,6 +41,10 @@ var before: PackedStringArray = []
 var holds_keyboard: bool = false
 # How big the screen is without the keyboard.
 var whole: Vector2 = Vector2.ZERO
+# How much of its height is left above the keyboard, or 0 if it hasn't been open yet.
+var above_keyboard: float = 0
+# Whether you've said something since you got here.
+var has_talked: bool = false
 
 
 func _ready() -> void:
@@ -121,6 +126,8 @@ func _send() -> void:
 	var is_timed: bool = scene.is_timed()
 	_set_busy(true)
 	_set_box("")
+	has_talked = true
+	_show_hint()
 	scene.start_turn()
 	if scene.has_speech_bubble():
 		_place_bubble()
@@ -298,6 +305,7 @@ func _open_place() -> void:
 	stats_menu.close()
 	popup.open(scene.introduction())
 	before.clear()
+	has_talked = false
 
 
 func _show_stats() -> void:
@@ -350,19 +358,30 @@ func _show_whether_you_can_type() -> void:
 	box.theme_type_variation = &"" if _can_type() else &"InertBox"
 
 
+# Before the first sentence of a shift, it says what the box is for.
+func _show_hint() -> void:
+	box.placeholder_text = "Type your response here" if scene.is_timed() and not has_talked else ""
+
+
 # The height of the picture on a phone while there's a timer. The pixels of the scene fit
 # into it exactly, so nothing is lost.
 func _timed_picture() -> float:
 	var density: float = get_window().content_scale_factor
 	var view: float = scene.view_tall.size.y
 	var zoom: float = maxf(roundf(whole.y * TIMED_PICTURE / view * density), 1) / density
-	return minf(zoom * view, size.y - TIMED_TEXT_SMALLEST - 60)
+	var room: float = above_keyboard if above_keyboard > 0 else size.y
+	return minf(zoom * view, room - TIMED_TEXT_SMALLEST - 60)
 
 
 func layout(is_wide: bool) -> void:
 	wide = is_wide
 	var is_timed: bool = scene.is_timed()
-	whole = Vector2(size.x, maxf(size.y, whole.y if whole.x == size.x else 0.0))
+	if whole.x != size.x:   # a phone that was turned
+		whole = size
+		above_keyboard = 0
+	whole.y = maxf(whole.y, size.y)
+	if holds_keyboard and size.y < whole.y * 0.9:
+		above_keyboard = size.y
 	text.set_wide(wide)
 	side.visible = wide
 	var is_feedback: bool = scene.is_feedback()
@@ -371,6 +390,7 @@ func layout(is_wide: bool) -> void:
 	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
 	_show_whether_you_can_type()
+	_show_hint()
 	status.visible = not is_timed
 	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 
@@ -395,6 +415,8 @@ func layout(is_wide: bool) -> void:
 		if is_timed:
 			picture_height = _timed_picture()
 			text_height = minf(TIMED_TEXT, size.y - picture_height - 60)
+			if above_keyboard > 0:
+				text_height = above_keyboard - picture_height - 60
 			text.fit_letters(Vector2(size.x - 32, text_height - 10))
 		else:
 			text.use_normal_letters()
