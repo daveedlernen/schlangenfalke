@@ -22,6 +22,8 @@ var output_language: String = "en"
 var send_speech: bool = false
 # One of the names in typewriter.gd.
 var typewriter: String = "touch_of_bright"
+# How big the letters of the text in Heimatlos are, as a part of their normal size.
+var letters: float = 1
 var key: String = ""
 # True once OpenRouter has accepted the key, false again if it's ever refused.
 var key_works: bool = false
@@ -35,6 +37,7 @@ func _ready() -> void:
 		output_language = _known(Web.load_text("localStorage", "2d_output_language"), output_language)
 		send_speech = Web.load_text("localStorage", "2d_send_speech") == "on"
 		typewriter = _known_typewriter(Web.load_text("localStorage", "2d_typewriter"))
+		letters = _known_letters(Web.load_text("localStorage", "2d_letters"))
 		key = Web.load_text("sessionStorage", SAVED_KEY_NAME)
 		return
 
@@ -44,6 +47,7 @@ func _ready() -> void:
 		output_language = _known(str(file.get_value("languages", "output", "")), output_language)
 		send_speech = file.get_value("speech", "send", false) == true
 		typewriter = _known_typewriter(str(file.get_value("sounds", "typewriter", "")))
+		letters = _known_letters(str(file.get_value("text", "letters", "")))
 		key = str(file.get_value("auth", "api_key", ""))
 
 
@@ -53,6 +57,7 @@ func save() -> void:
 		Web.save_text("localStorage", "2d_output_language", output_language)
 		Web.save_text("localStorage", "2d_send_speech", "on" if send_speech else "")
 		Web.save_text("localStorage", "2d_typewriter", typewriter)
+		Web.save_text("localStorage", "2d_letters", str(letters))
 		Web.save_text("sessionStorage", SAVED_KEY_NAME, key)
 		return
 
@@ -61,6 +66,7 @@ func save() -> void:
 	file.set_value("languages", "output", output_language)
 	file.set_value("speech", "send", send_speech)
 	file.set_value("sounds", "typewriter", typewriter)
+	file.set_value("text", "letters", letters)
 	file.set_value("auth", "api_key", key)
 	file.save(SAVED_FILE)
 
@@ -71,3 +77,7 @@ func _known(language: String, otherwise: String) -> String:
 
 func _known_typewriter(saved: String) -> String:
 	return saved if Typewriter.NAMES.has(saved) else typewriter
+
+
+func _known_letters(saved: String) -> float:
+	return clampf(saved.to_float(), TurnList.SMALLEST, TurnList.BIGGEST) if saved.is_valid_float() else letters

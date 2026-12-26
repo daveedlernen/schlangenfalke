@@ -13,6 +13,8 @@ const MENU_WIDTH: float = 120
 # How much room the text gets on a phone at least, however short it is. That way the picture
 # doesn't change its size with every sentence. Long text gets smaller letters.
 const TEXT_HEIGHT: float = 140
+# How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
+const LETTER_STEP: float = 0.1
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
@@ -62,13 +64,31 @@ func _exit_tree() -> void:
 
 
 # A phone's keyboard stays open when you hit the button. A tap anywhere else closes it.
+# On a computer, Ctrl and the mouse wheel make the text bigger and smaller.
 func _input(event: InputEvent) -> void:
-	if not event is InputEventMouseButton or event.pressed:
+	if not event is InputEventMouseButton:
+		return
+	if event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			_resize_text(event)
+		get_viewport().set_input_as_handled()
+		return
+	if event.pressed:
 		return
 	for part: Control in [box, send_button]:
 		if part.get_global_rect().has_point(event.position):
 			return
 	_close_keyboard()
+
+
+func _resize_text(event: InputEventMouseButton) -> void:
+	# One notch is 3 in a browser and 1 outside it. A touchpad has a lot of small steps.
+	var step: float = LETTER_STEP * minf(event.factor, 1)
+	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		step = -step
+	Settings.letters = clampf(Settings.letters + step, TurnList.SMALLEST, TurnList.BIGGEST)
+	Settings.save()
+	layout(wide)
 
 
 # The timer waits for you to read the popup, and for the LLM to read your sentence. It
@@ -343,7 +363,7 @@ func layout(is_wide: bool) -> void:
 	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 
 	if wide:
-		text.use_normal_letters()
+		text.set_letters(Settings.letters)
 		var side_width: float = clampf(size.x / 4, 240, 380)
 		picture.size = Vector2(size.x - side_width, size.y - 86)
 		side.position = Vector2(picture.size.x, 0)
@@ -361,7 +381,7 @@ func layout(is_wide: bool) -> void:
 		var room: float = size.y - status_height - 60
 		var picture_height: float = minf(size.x * 400 / 390, room - minf(TEXT_HEIGHT, room * 0.4))
 		var text_height: float = room - picture_height
-		text.fit_letters(Vector2(size.x - 32, text_height - 10))
+		text.fit_letters(Vector2(size.x - 32, text_height - 10), Settings.letters)
 		picture.size = Vector2(size.x, picture_height)
 		status.position = Vector2(0, picture_height)
 		status.size = Vector2(size.x, status_height)

@@ -17,8 +17,9 @@ const OUTPUT_SIZE: Array[int] = [20, 22]
 const CORRECTION_SIZE: Array[int] = [17, 17]
 const WHY_SIZE: Array[int] = [14, 14]
 const TYPED_SIZE: Array[int] = [16, 17]
-# The letters never get smaller than this part of their size.
+# The letters never get smaller or bigger than this, as a part of their normal size.
 const SMALLEST: float = 0.6
+const BIGGEST: float = 2
 
 @onready var turns: VBoxContainer = $Turns
 
@@ -85,19 +86,15 @@ func full_height() -> float:
 	return turns.get_combined_minimum_size().y + 20
 
 
-# Makes the letters of the newest turn as small as it takes to fit into this space.
-func fit_letters(space: Vector2) -> void:
-	var smaller: float = 1
+# Gives the letters this size, or smaller if the newest turn doesn't fit into this space.
+func fit_letters(space: Vector2, new_letters: float) -> void:
+	var smaller: float = new_letters
 	while smaller > SMALLEST and _height_with(smaller, space.x) > space.y:
 		smaller -= 0.05
-	_set_letters(smaller)
+	set_letters(smaller)
 
 
-func use_normal_letters() -> void:
-	_set_letters(1)
-
-
-func _set_letters(new_letters: float) -> void:
+func set_letters(new_letters: float) -> void:
 	if not is_equal_approx(letters, new_letters):
 		letters = new_letters
 		_show_turns()
