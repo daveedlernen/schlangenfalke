@@ -158,6 +158,11 @@ func is_timed() -> bool:
 	return false
 
 
+# Whether the picture shows how your words went. You read that, and hit Next to go on.
+func is_feedback() -> bool:
+	return false
+
+
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".
 func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""

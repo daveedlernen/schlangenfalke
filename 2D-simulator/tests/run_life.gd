@@ -344,23 +344,31 @@ func _test_greeter() -> void:
 	var sound: AudioStreamPlayer = place.get_node("DoorSound")
 	var as_expected: bool = true
 	for i: int in 40:
-		place.start_turn()
-		as_expected = as_expected and door.texture == place.door_shut and not place.get_node("Gone").visible
 		sound.stop()
-		var before: Dictionary = run.life["person"]
 		place._next_person()
 		place.draw()
 		var comes_in: bool = run.life["person"]["kind"] == "arrives"
 		as_expected = as_expected and sound.playing == comes_in and (door.texture == place.door_open) == comes_in
-		as_expected = as_expected and place.get_node("Gone").visible == (before["kind"] == "arrives")
+		place.start_turn()
+		as_expected = as_expected and door.texture == place.door_shut
 	_check("the door opens with a sound for someone who comes in, and shuts when you talk", as_expected, true)
-	var gone: Node2D = place.get_node("Gone")
-	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
-	place._gone = { "kind": "leaves", "look": "rust", "scene": "", "price": 3 }
-	place._is_in_door = false
+
+	var customer: Node2D = place.get_node("Customer")
+	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+	place.start_turn()
+	_check("you look at someone who comes in", [place.is_feedback(), place.looks_right()], [false, false])
 	sound.stop()
-	place.draw()
-	_check("someone who leaves stands in the open door, without the sound", [gone.visible, door.texture == place.door_open, sound.playing], [true, true, false])
+	place.apply([{ "node": "customer", "to": "good_day" }])
+	_check("then you see them go in, and look after them", [place.is_feedback(), place.looks_right(), customer.visible, customer.position.x > 60, door.texture == place.door_shut], [true, true, true, true, true])
+	place.finish_turn()
+	_check("before the next one comes", place.is_feedback(), false)
+	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
+	place.start_turn()
+	sound.stop()
+	place.apply_mistake()
+	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x < 0, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
+	place.pass_time(120)
+	_check("the time doesn't wait for you to go on", [place.is_feedback(), place.seconds_left(), run.life["person"]], [false, 0.0, {}])
 
 
 func _test_sounds() -> void:

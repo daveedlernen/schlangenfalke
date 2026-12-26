@@ -45,10 +45,8 @@ var whole: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	send_button.pressed.connect(_send)
 	box.text_submitted.connect(func(_text: String) -> void: _send())
-	box.text_changed.connect(func(_text: String) -> void:
-		phrase_menu.close()
-		stats_menu.close())
-	Typewriter.listen_to(box)
+	box.text_submitted.connect(func(_text: String) -> void: Typewriter.clack())
+	box.text_changed.connect(_on_typed)
 	box.gui_input.connect(_on_box_input)
 	phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
 		if is_open:
@@ -90,16 +88,30 @@ func _process(delta: float) -> void:
 		box.clear()
 
 
+func _on_typed(_text: String) -> void:
+	if scene.is_feedback():
+		_set_box("")   # there's nobody to say it to
+		return
+	Typewriter.clack()
+	phrase_menu.close()
+	stats_menu.close()
+
+
 # One turn. The correction and what you do come back together, the place decides what
 # happens, and the text is written from that. From top to bottom, you see that text, the
-# correction if there is one, what you typed, and what comes next.
+# correction if there is one, what you typed, and what comes next. Against the clock, what
+# comes next is on its own screen.
 func _send() -> void:
 	if is_bedtime:
 		day_over.emit()
 		return
+	if scene.is_feedback():
+		_next()
+		return
 	var sentence: String = box.text.strip_edges()
 	if busy or sentence.is_empty() or not scene.can_talk():
 		return
+	var is_timed: bool = scene.is_timed()
 	_set_busy(true)
 	_set_box("")
 	scene.start_turn()
@@ -107,11 +119,12 @@ func _send() -> void:
 		_place_bubble()
 		bubble.say(sentence)
 	_close_keyboard()   # so you can see the picture
-	var turn: VBoxContainer = text.new_turn()
-	var output: RichTextLabel = text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
-	var typed: RichTextLabel = text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
-
+	var turn: VBoxContainer = null if is_timed else _new_turn(sentence)
 	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
+	if is_timed:   # until now you still read who's in front of you
+		turn = _new_turn(sentence)
+	var output: RichTextLabel = turn.get_child(0)
+	var typed: RichTextLabel = turn.get_child(1)
 	if not check["error"].is_empty():
 		text.show_problem(output, check["error"])
 		if box.text.is_empty():
@@ -124,7 +137,7 @@ func _send() -> void:
 	var result: Dictionary
 	var place: String = Run.life["place"]
 	if had_mistake:
-		text.add_correction(turn, sentence, check["correction"], "" if scene.is_timed() else check["why"])
+		text.add_correction(turn, sentence, check["correction"], "" if is_timed else check["why"])
 		turn.move_child(typed, -1)
 		result = scene.apply_mistake()
 	else:
@@ -136,8 +149,26 @@ func _send() -> void:
 		_leave_place(output)
 	else:
 		await _write(output, sentence, had_mistake, result)
-		_finish_turn(turn)
+		if scene.is_feedback():
+			_show_life()
+			layout(wide)
+		else:
+			_finish_turn(turn)
 	_set_busy(false)
+
+
+func _new_turn(sentence: String) -> VBoxContainer:
+	var turn: VBoxContainer = text.new_turn()
+	text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
+	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
+	return turn
+
+
+# You've read the feedback.
+func _next() -> void:
+	_finish_turn(text.new_turn())
+	if not DisplayServer.is_touchscreen_available():
+		box.grab_focus()   # you may have clicked on the button
 
 
 # The text for what happened. A place has some of it ready.
@@ -319,9 +350,13 @@ func layout(is_wide: bool) -> void:
 	whole = Vector2(size.x, maxf(size.y, whole.y if whole.x == size.x else 0.0))
 	text.set_wide(wide)
 	side.visible = wide
-	send_button.text = "Go to bed" if is_bedtime else "Send" if wide or is_timed else "↑"
+	var is_feedback: bool = scene.is_feedback()
+	send_button.text = "Go to bed" if is_bedtime else "Next" if is_feedback else "Send" if wide or is_timed else "↑"
+	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
 	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
+	box.modulate.a = 0.35 if is_feedback else 1.0
+	box.add_theme_color_override("caret_color", Color(box.get_theme_color("font_color"), 0.0 if is_feedback else 1.0))
 	status.visible = not is_timed
 	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 

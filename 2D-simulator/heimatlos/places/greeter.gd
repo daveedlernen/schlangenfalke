@@ -6,9 +6,9 @@ extends "res://heimatlos/places/work.gd"
 # A shift takes two real minutes, and customers keep coming until it's over. So a sentence
 # doesn't use up any time here. Instead, the clock goes 24 minutes further every 15 seconds.
 #
-# Every screen is a still picture. "Customer" is the one in front of you, and "Gone" is the
-# one before, who is already half out of the picture. Once you say something, that one is
-# gone and the door is shut.
+# Every screen is a still picture. After the one with a customer in front of you comes one
+# with the same customer going, and what they thought of your words. Then you go on to the
+# next customer. The time doesn't wait for that.
 
 # Where things are, on a phone and on a wide screen.
 const DOOR_AT: Array[Vector2] = [Vector2(0, 8), Vector2(-20, 8)]
@@ -33,8 +33,8 @@ const ALONE: float = 1.5
 @export var right_sounds: Array[AudioStream]
 @export var wrong_sounds: Array[AudioStream]
 
-# The customer before this one, like Run.life["person"], or {}.
-var _gone: Dictionary = {}
+# The customer has heard your words and is going.
+var _is_going: bool = false
 # Someone has just come in, and the door is still open.
 var _is_in_door: bool = false
 # How many seconds ago the clock went further.
@@ -68,7 +68,7 @@ func _first_person() -> void:
 
 
 func _next_person() -> void:
-	_gone = Run.life["person"]
+	_is_going = false
 	super()
 	_is_in_door = _is_coming("arrives")
 	if _is_in_door:
@@ -76,7 +76,6 @@ func _next_person() -> void:
 
 
 func start_turn() -> void:
-	_gone = {}
 	_is_in_door = false
 	_draw_now()
 
@@ -104,6 +103,7 @@ func pass_time(seconds: float) -> void:
 # Whoever is still there goes on without a word from you.
 func _end_shift() -> void:
 	_since_step = 0
+	_is_going = false
 	Run.life["person"] = {}
 	Run.save()
 	_draw_now()
@@ -120,8 +120,9 @@ func where_you_are() -> Rect2:
 	return Rect2($Heimatlos.position, from_the_front.get_size())
 
 
+# After whoever is in front of you, or after whoever is going.
 func looks_right() -> bool:
-	return not _is_coming("arrives")
+	return _is_coming("arrives") == _is_going
 
 
 func has_speech_bubble() -> bool:
@@ -130,6 +131,10 @@ func has_speech_bubble() -> bool:
 
 func is_timed() -> bool:
 	return _is_serving()
+
+
+func is_feedback() -> bool:
+	return _is_going
 
 
 func opening() -> String:
@@ -144,14 +149,21 @@ func apply(changes: Array) -> Dictionary:
 	var was_serving: bool = _is_serving()
 	var result: Dictionary = super(changes)
 	if was_serving:
-		_play_one_of(right_sounds if _was_right else wrong_sounds)
+		_let_go(_was_right)
 	return result
 
 
 func apply_mistake() -> Dictionary:
 	if _is_serving():
-		_play_one_of(wrong_sounds)
+		_let_go(false)
 	return super()
+
+
+func _let_go(was_right: bool) -> void:
+	_play_one_of(right_sounds if was_right else wrong_sounds)
+	_is_going = true
+	Run.save()
+	_draw_now()
 
 
 # Never the same one twice in a row.
@@ -170,13 +182,7 @@ func draw() -> void:
 	if $Customer.visible:
 		$Customer.dress("side", person["look"], person.get("wears", []))
 		_place_customer()
-	# Someone who left isn't there anymore if the next one is standing in the door.
-	var has_left: bool = _gone.get("kind") == "leaves"
-	$Gone.visible = $Customer.visible and not _gone.is_empty() and not (has_left and _is_coming("arrives"))
-	if $Gone.visible:
-		$Gone.dress("side", _gone["look"], _gone.get("wears", []))
-		_place_gone(has_left)
-	$Door.texture = door_open if _is_in_door or ($Gone.visible and has_left) else door_shut
+	$Door.texture = door_open if _is_in_door or (_is_going and _is_coming("leaves")) else door_shut
 
 
 func _is_coming(kind: String) -> bool:
@@ -185,20 +191,23 @@ func _is_coming(kind: String) -> bool:
 
 func _place_customer() -> void:
 	var size_now: int = 1 if wide else 0
-	if _is_coming("arrives"):
-		_place($Customer, (IN_DOOR_AT if _is_in_door else ARRIVES_AT)[size_now], true)
+	var x: float
+	if _is_going:
+		x = _where_they_go()
+	elif _is_coming("arrives"):
+		x = (IN_DOOR_AT if _is_in_door else ARRIVES_AT)[size_now]
 	else:
-		_place($Customer, LEAVES_AT[size_now], false)
+		x = LEAVES_AT[size_now]
+	_place($Customer, x, _is_coming("arrives"))
 
 
 # Half out of the picture, or in the door if that's further in.
-func _place_gone(has_left: bool) -> void:
-	if has_left:
-		var door: float = DOOR_AT[1 if wide else 0].x
-		var outside: float = edges.x - PERSON_WIDTH / 2.0
-		_place($Gone, outside if outside > door - DOOR_WIDTH / 2.0 else door, false)
-	else:
-		_place($Gone, edges.y - PERSON_WIDTH / 2.0, true)
+func _where_they_go() -> float:
+	if _is_coming("arrives"):
+		return edges.y - PERSON_WIDTH / 2.0
+	var door: float = DOOR_AT[1 if wide else 0].x
+	var outside: float = edges.x - PERSON_WIDTH / 2.0
+	return outside if outside > door - DOOR_WIDTH / 2.0 else door
 
 
 # In the pictures everyone looks to the left, so whoever goes to the right is turned around.

@@ -113,6 +113,17 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="next"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.8118, 0.5608, 0.1098, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
 [sub_resource type="StyleBoxFlat" id="send_off"]
 content_margin_left = 12.0
 content_margin_top = 8.0
@@ -443,6 +454,16 @@ SendButton/styles/pressed = SubResource("send_hover")
 SendButton/styles/hover_pressed = SubResource("send_hover")
 SendButton/styles/disabled = SubResource("send_off")
 SendButton/styles/focus = SubResource("send_focus")
+NextButton/base_type = &"SendButton"
+NextButton/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_hover_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_focus_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_pressed_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_hover_pressed_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/styles/normal = SubResource("next")
+NextButton/styles/hover = SubResource("next")
+NextButton/styles/pressed = SubResource("next")
+NextButton/styles/hover_pressed = SubResource("next")
 Label/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
 BoldLabel/base_type = &"Label"
 BoldLabel/font_sizes/font_size = 19
