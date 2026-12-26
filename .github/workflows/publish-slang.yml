@@ -1,7 +1,7 @@
 # Exports the simulator for the web on every push and publishes it to a folder of
-# the gh-pages branch, which GitHub Pages serves. master publishes to
-# 2D-simulator/, the 2D-simulator branch to 2D-simulator-test/, and every other
-# branch to a folder with its own name. Deleting a branch removes its folder.
+# the gh-pages branch, which GitHub Pages serves. master publishes to main/, the
+# 2D-simulator branch to 2D-simulator-test/, and every other branch to a folder
+# with its own name. Deleting a branch removes its folder.
 # Slang isn't published from here. slang/ stays the way it is, and the slang branch
 # has the version that's on it.
 name: Publish the simulator
@@ -53,7 +53,7 @@ jobs:
       - name: Publish to gh-pages
         run: |
           case "$GITHUB_REF_NAME" in
-            master) folder="2D-simulator" ;;
+            master) folder="main" ;;
             2D-simulator) folder="2D-simulator-test" ;;
             *) folder="$GITHUB_REF_NAME" ;;
           esac
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      # 2D-simulator/ is master's page, so it stays.
+      # The 2D-simulator branch is the only one whose folder has another name.
       FOLDER: ${{ github.event.ref == '2D-simulator' && '2D-simulator-test' || github.event.ref }}
     steps:
       - uses: actions/checkout@v6
