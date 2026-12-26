@@ -113,3 +113,8 @@ func save_text(storage: String, item: String, text: String) -> void:
 # The folder the page is in, like "/schlangenfalke/dev/".
 func folder() -> String:
 	return str(JavaScriptBridge.get_interface("location").pathname).get_base_dir()
+
+
+# Every branch has its own page. This one is for everybody, and the others are for testing.
+func is_main_page() -> bool:
+	return in_browser and folder().get_file() == "main"

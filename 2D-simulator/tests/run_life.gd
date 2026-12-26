@@ -33,6 +33,7 @@ func _start() -> void:
 	_test_time()
 	_test_work()
 	_test_greeter()
+	_test_debug()
 	_test_sounds()
 	_test_typewriters()
 	_test_store()
@@ -370,6 +371,29 @@ func _test_greeter() -> void:
 	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x < 0, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
 	place.pass_time(120)
 	_check("the time doesn't wait for you to go on", [place.is_feedback(), place.seconds_left(), run.life["person"]], [false, 0.0, {}])
+
+
+func _test_debug() -> void:
+	var debug: GDScript = load("res://heimatlos/debug.gd")
+	_new_life()
+	run.life["money"] = 77
+	var yours: Dictionary = run.life
+	var places: Dictionary = {}
+	for scene_name: String in debug.SCENES:
+		var page: String = debug.start(scene_name)
+		places[scene_name] = page if not page.is_empty() else "%s %s" % [run.life["place"], run.clock()]
+		_open_place()
+		run.save()
+	_check("the debug list takes you everywhere", places, {
+		"Prison": "show_new_life", "Release form": "show_release", "Home, morning": "home 06:00",
+		"Greeter": "work 10:00", "Security guard": "work 10:00", "Cashier": "work 10:00",
+		"Cafeteria": "cafeteria 13:12", "Store": "store 14:00", "Interview": "interview 14:00",
+		"Home, evening": "home 18:00", "End of the day": "bed 18:00", "End of the life": "show_life_over",
+	})
+	_check("with a picture for the big card", debug.picture(debug.FEATURED) != null, true)
+	_check("in a life that isn't yours", [run.is_made_up, run.life["money"] == yours["money"]], [true, false])
+	run.back_to_your_life()
+	_check("and that ends on the main menu", run.is_made_up, false)
 
 
 func _test_sounds() -> void:

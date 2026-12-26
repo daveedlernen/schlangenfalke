@@ -6,8 +6,10 @@ const CARD: PackedScene = preload("res://menu/menu_card.tscn")
 
 # How big the wide pictures are, if the cards have them.
 var wide_size: Vector2 = Vector2.ZERO
-# Whether the cards only have a name.
-var only_names: bool = false
+# How many cards without pictures are next to each other.
+var name_columns: int = 1
+# The card above all the others, or null.
+var big_card: MenuCard = null
 
 @onready var bar: TitleBar = $Bar
 @onready var cards: GridContainer = $Cards
@@ -41,8 +43,14 @@ func add_word_card(card_name: String, words: String, small_words: String, letter
 func add_name(card_name: String, note: String, picked: Callable) -> void:
 	var card: MenuCard = _new_card(card_name, picked, &"CardButton")
 	card.note = note
-	only_names = true
 	$Cards.add_child(card)
+
+
+# A card with a small picture above all the others, and as wide as all of them together.
+func add_big_card(card_name: String, picture: Texture2D, picked: Callable) -> void:
+	big_card = _new_card(card_name, picked, &"CardButton")
+	big_card.small_picture = picture
+	add_child(big_card)
 
 
 func _new_card(card_name: String, picked: Callable, type: StringName) -> MenuCard:
@@ -53,6 +61,10 @@ func _new_card(card_name: String, picked: Callable, type: StringName) -> MenuCar
 	return card
 
 
+func _only_names() -> bool:
+	return cards.get_children().all(func(card: MenuCard) -> bool: return not card.has_picture())
+
+
 func layout(wide: bool) -> void:
 	bar.layout(wide)
 	if wide and wide_size != Vector2.ZERO:
@@ -60,8 +72,13 @@ func layout(wide: bool) -> void:
 			_show_tiles()
 		else:
 			_show_rows(wide, 125, 18, 23, 2)   # a phone held sideways
-	elif only_names:
-		_show_rows(wide, 76 if wide else 64, 18 if wide else 12, 24 if wide else 20)
+	elif _only_names():
+		# A phone held sideways has room for more of them next to each other.
+		var is_low: bool = size.y < 500 and name_columns > 1
+		var font_size: int = 24 if wide else 20
+		if name_columns > 1:
+			font_size = 21 if wide and not is_low else 17
+		_show_rows(wide, 76 if wide else 64, 18 if wide else 12, font_size, name_columns * (2 if is_low else 1))
 	elif wide:
 		_show_rows(wide, 164, 28, 28)
 	else:
@@ -72,21 +89,34 @@ func layout(wide: bool) -> void:
 func _show_rows(wide: bool, card_height: float, gap: float, font_size: int, columns: int = 1) -> void:
 	var rows: int = ceili(cards.get_child_count() / float(columns))
 	var gaps: float = gap * (rows - 1)
+	var big_height: float = 0
+	if big_card != null:
+		big_height = minf(125, size.y * 0.2)
+		big_card.show_as_row(big_height, 23, 18)
+		gaps += gap
 	# Smaller on a phone held sideways, so every card fits.
-	card_height = minf(card_height, (size.y - bar.size.y - gaps - 40) / rows)
+	card_height = minf(card_height, (size.y - bar.size.y - big_height - gaps - 40) / rows)
 	for card: MenuCard in cards.get_children():
 		card.show_as_row(card_height, font_size, 32 if wide and columns == 1 else 18)
-	_place_cards(columns, gap, Vector2(minf(760, size.x - 64) if wide else size.x - 32, rows * card_height + gaps))
-	if only_names or not wide:
+	_place_cards(columns, gap, Vector2(minf(760, size.x - 64) if wide else size.x - 32, big_height + rows * card_height + gaps))
+	if _only_names() or not wide:
 		cards.position.y = minf(cards.position.y, bar.size.y + (40 if wide else 24))
+	if big_card != null:
+		big_card.position = cards.position
+		big_card.size = Vector2(cards.size.x, big_height)
+		cards.position.y += big_height + gap
+		cards.size.y -= big_height + gap
 
 
-# Two cards next to each other, with the wide pictures.
+# Two cards next to each other, with the wide pictures. One without a picture is as low as
+# its name, below the others.
 func _show_tiles() -> void:
 	const GAP: float = 26
-	var rows: int = ceili(cards.get_child_count() / 2.0)
+	var tiles: Array = cards.get_children().filter(func(card: MenuCard) -> bool: return card.has_picture())
+	var rows: int = ceili(tiles.size() / 2.0)
 	var picture: Vector2 = wide_size
-	var room: Vector2 = Vector2(size.x - 102 - GAP, size.y - bar.size.y - 60 - GAP * (rows - 1))
+	var names: float = 0.0 if tiles.size() == cards.get_child_count() else MenuCard.NAME_HEIGHT + GAP
+	var room: Vector2 = Vector2(size.x - 102 - GAP, size.y - bar.size.y - 60 - GAP * (rows - 1) - names)
 	room = room / Vector2(2, rows) - MenuCard.tile_size(Vector2.ZERO)
 	var zoom: float = minf(minf(room.x / picture.x, room.y / picture.y), 4)
 	# Whole pixels on the screen, like in the scenes, unless that makes it tiny.
@@ -94,8 +124,11 @@ func _show_tiles() -> void:
 	if zoom * density >= 2:
 		zoom = floorf(zoom * density) / density
 	for card: MenuCard in cards.get_children():
-		card.show_as_tile(picture * zoom)
-	_place_cards(2, GAP, MenuCard.tile_size(picture * zoom) * Vector2(2, rows) + Vector2(GAP, GAP * (rows - 1)))
+		if card.has_picture():
+			card.show_as_tile(picture * zoom)
+		else:
+			card.show_as_row(MenuCard.NAME_HEIGHT, 26, 22)
+	_place_cards(2, GAP, MenuCard.tile_size(picture * zoom) * Vector2(2, rows) + Vector2(GAP, GAP * (rows - 1) + names))
 
 
 func _place_cards(columns: int, gap: float, all: Vector2) -> void:

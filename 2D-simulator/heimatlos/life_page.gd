@@ -99,7 +99,7 @@ func show_day_over() -> void:
 			life_goes_on.emit())
 
 
-func show_life_over(days: int) -> void:
+func show_life_over(days: int = Run.life["day"]) -> void:
 	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"], &"StoryTitle")
 	_add_button("New life", func() -> void:
 		gender = GENDERS.keys().pick_random()

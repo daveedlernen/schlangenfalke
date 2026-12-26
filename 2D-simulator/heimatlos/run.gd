@@ -55,6 +55,8 @@ const TOO_TIRED: String = "You're too tired for that today."
 var life: Dictionary = {}
 # Off in the tests, so they don't touch your own life.
 var saves: bool = true
+# A life from the debug list. It's never saved, and yours comes back after it.
+var is_made_up: bool = false
 
 
 func _ready() -> void:
@@ -93,6 +95,18 @@ func new_life(gender: String, job: String, stipend: bool) -> void:
 	}
 	_wake_up()
 	save()
+
+
+func start_made_up_life(job: String) -> void:
+	is_made_up = true
+	new_life("nonbinary", job, true)
+
+
+func back_to_your_life() -> void:
+	if is_made_up:
+		is_made_up = false
+		life = {}
+		_load()
 
 
 func _wake_up() -> void:
@@ -384,7 +398,7 @@ func sleep() -> int:
 # page's folder in it.
 
 func save() -> void:
-	if not saves:
+	if not saves or is_made_up:
 		return
 	var text: String = "" if life.is_empty() else JSON.stringify(life)
 	if Web.in_browser:
