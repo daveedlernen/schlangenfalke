@@ -16,6 +16,9 @@ signal pasted
 func _ready() -> void:
 	if not in_browser:
 		return
+	# The tab says which branch this is, like in the address. export_presets.cfg does the same
+	# while the page loads.
+	get_window().title = folder().get_file()
 	_set_up_paste()
 	_resize_callback = JavaScriptBridge.create_callback(_on_visible_area_changed)
 	var viewport: JavaScriptObject = JavaScriptBridge.get_interface("window").visualViewport
@@ -69,6 +72,28 @@ func visible_area(window_size: Vector2) -> Rect2:
 	return Rect2(0, top, window_size.x, minf(float(viewport.height), window_size.y - top))
 
 
+# A tap on the game closes the phone's keyboard, because Godot gives the focus to the canvas
+# with every tap. This stops that until it's called with false, so the game decides when the
+# keyboard closes.
+func hold_keyboard(hold: bool) -> void:
+	if in_browser:
+		JavaScriptBridge.eval("""{
+			const canvas = document.querySelector("canvas");
+			if (%s) canvas.focus = () => {
+				if (document.activeElement.tagName !== "INPUT") HTMLElement.prototype.focus.call(canvas);
+			}; else delete canvas.focus;
+		}""" % hold)
+
+
+# The browser's keyboard remembers what you've typed until it closes. While it stays open,
+# it has to know when the text in the box is a different one.
+func set_keyboard_text(text: String) -> void:
+	if in_browser:
+		JavaScriptBridge.eval("""
+			for (const input of document.querySelectorAll("input")) input.value = %s;
+		""" % JSON.stringify(text))
+
+
 # A phone only offers Paste on the browser's own text boxes, and the boxes here
 # are drawn by Godot. This opens the browser's own dialog instead.
 # Returns "" for Cancel, and for OK with nothing in it.
@@ -94,3 +119,8 @@ func save_text(storage: String, item: String, text: String) -> void:
 # The folder the page is in, like "/schlangenfalke/dev/".
 func folder() -> String:
 	return str(JavaScriptBridge.get_interface("location").pathname).get_base_dir()
+
+
+# Every branch has its own page. This one is for everybody, and the others are for testing.
+func is_main_page() -> bool:
+	return in_browser and folder().get_file() == "main"

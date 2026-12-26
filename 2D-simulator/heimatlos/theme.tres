@@ -113,6 +113,17 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="next"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.8118, 0.5608, 0.1098, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
 [sub_resource type="StyleBoxFlat" id="send_off"]
 content_margin_left = 12.0
 content_margin_top = 8.0
@@ -256,6 +267,17 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="line_inert"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.1216, 0.0824, 0.098, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 4.0
 content_margin_top = 4.0
@@ -329,6 +351,36 @@ border_width_top = 4
 border_width_right = 4
 border_width_bottom = 4
 border_color = Color(0.07059, 0.04314, 0.0549, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="popup"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 22.0
+bg_color = Color(0.902, 0.8039, 0.5804, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.07059, 0.04314, 0.0549, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="timer"]
+bg_color = Color(0.07059, 0.04314, 0.0549, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.8118, 0.5608, 0.1098, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="stats"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.07059, 0.04314, 0.0549, 1)
 anti_aliasing = false
 
 [sub_resource type="StyleBoxFlat" id="menu_background"]
@@ -413,6 +465,16 @@ SendButton/styles/pressed = SubResource("send_hover")
 SendButton/styles/hover_pressed = SubResource("send_hover")
 SendButton/styles/disabled = SubResource("send_off")
 SendButton/styles/focus = SubResource("send_focus")
+NextButton/base_type = &"SendButton"
+NextButton/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_hover_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_focus_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_pressed_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/colors/font_hover_pressed_color = Color(0.07059, 0.04314, 0.0549, 1)
+NextButton/styles/normal = SubResource("next")
+NextButton/styles/hover = SubResource("next")
+NextButton/styles/pressed = SubResource("next")
+NextButton/styles/hover_pressed = SubResource("next")
 Label/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
 BoldLabel/base_type = &"Label"
 BoldLabel/font_sizes/font_size = 19
@@ -426,6 +488,10 @@ LineEdit/font_sizes/font_size = 21
 LineEdit/styles/normal = SubResource("line")
 LineEdit/styles/read_only = SubResource("line")
 LineEdit/styles/focus = SubResource("line_focus")
+InertBox/base_type = &"LineEdit"
+InertBox/colors/caret_color = Color(0, 0, 0, 0)
+InertBox/styles/normal = SubResource("line_inert")
+InertBox/styles/focus = SubResource("line_inert")
 PanelContainer/styles/panel = SubResource("panel")
 PromptPanel/base_type = &"PanelContainer"
 PromptPanel/styles/panel = SubResource("prompt")
@@ -473,6 +539,21 @@ Tag/fonts/font = SubResource("inter_semibold")
 Tag/styles/normal = SubResource("tag")
 NotePanel/base_type = &"PanelContainer"
 NotePanel/styles/panel = SubResource("note")
+TimerBox/base_type = &"PanelContainer"
+TimerBox/styles/panel = SubResource("timer")
+TimerText/base_type = &"BoldLabel"
+TimerText/colors/font_color = Color(0.9843, 0.9412, 0.8235, 1)
+StatsBox/base_type = &"PanelContainer"
+StatsBox/styles/panel = SubResource("stats")
+BubbleText/base_type = &"Label"
+BubbleText/fonts/font = SubResource("lora_medium")
+PopupBox/base_type = &"PanelContainer"
+PopupBox/styles/panel = SubResource("popup")
+PopupTitle/base_type = &"StoryTitle"
+PopupTitle/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
+PopupText/base_type = &"RichTextLabel"
+PopupText/colors/default_color = Color(0.07059, 0.04314, 0.0549, 1)
+PopupText/constants/paragraph_separation = 12
 PhraseRow/base_type = &"Button"
 PhraseRow/styles/normal = SubResource("phrase")
 PhraseRow/styles/hover = SubResource("phrase_on")

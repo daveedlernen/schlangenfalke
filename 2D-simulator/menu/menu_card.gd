@@ -29,7 +29,7 @@ func _ready() -> void:
 	label.add_theme_color_override("font_color", get_theme_color("font_color"))
 	note_label.text = note
 	line.color = (get_theme_stylebox("normal") as StyleBoxFlat).border_color
-	line.visible = _has_picture()
+	line.visible = has_picture()
 	picture.visible = small_picture != null
 	words_box.visible = not words.is_empty()
 	words_box.color = get_theme_color("picture_color")
@@ -39,7 +39,7 @@ func _ready() -> void:
 	small_words_label.visible = not small_words.is_empty()
 
 
-func _has_picture() -> bool:
+func has_picture() -> bool:
 	return small_picture != null or not words.is_empty()
 
 
@@ -52,11 +52,11 @@ func set_grey(grey: bool) -> void:
 
 # The small picture on the left, and the name next to it.
 func show_as_row(height: float, font_size: int, gap: float) -> void:
-	var side: float = height - BORDER * 2 if _has_picture() else 0.0
+	var side: float = height - BORDER * 2 if has_picture() else 0.0
 	picture.texture = small_picture
 	_place(Vector2(side, side), Rect2(BORDER + side, BORDER, BORDER, side))
 	label.add_theme_font_size_override("font_size", font_size)
-	label.position = Vector2(BORDER * (2 if _has_picture() else 1) + side + gap, 0)
+	label.position = Vector2(BORDER * (2 if has_picture() else 1) + side + gap, 0)
 	label.size.y = height
 	note_label.add_theme_font_size_override("font_size", roundi(font_size * 0.72))
 	note_label.offset_right = -BORDER - gap

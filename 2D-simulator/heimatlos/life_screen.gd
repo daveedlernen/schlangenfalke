@@ -2,12 +2,17 @@ extends Control
 # The screen of a life in Heimatlos: the place you're in, how you're doing, what you can
 # say, the text and the box you type in. This is also where a turn happens, from your
 # sentence to the line you read. Unlike in the 2D simulator, time passes and you go
-# places.
+# places. Time only passes when you say something, except in a place with a timer.
 
 # Your evening is over, and you go to bed.
 signal day_over
 
 const STATUS_HEIGHT: float = 78
+# How much room the Menu button takes up on a phone. It's in main.gd.
+const MENU_WIDTH: float = 120
+# How much room the text gets on a phone at least, however short it is. That way the picture
+# doesn't change its size with every sentence. Long text gets smaller letters.
+const TEXT_HEIGHT: float = 140
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
@@ -16,7 +21,11 @@ const STATUS_HEIGHT: float = 78
 @onready var box: LineEdit = $Sentence
 @onready var send_button: Button = $Send
 @onready var status: Control = $Status
+@onready var stats_menu: Control = $StatsMenu
 @onready var phrase_menu: Control = $PhraseMenu
+@onready var popup: Control = $Popup
+@onready var bubble: Control = $SpeechBubble
+@onready var timer: Control = $Timer
 
 var scene: LifeScene
 var wide: bool = true
@@ -24,53 +33,112 @@ var busy: bool = false
 var is_bedtime: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
+# Whether you've said something since you got here.
+var has_talked: bool = false
 
 
 func _ready() -> void:
 	send_button.pressed.connect(_send)
-	box.text_submitted.connect(func(_text: String) -> void: _send())
-	box.text_changed.connect(func(_text: String) -> void: phrase_menu.close())
-	Typewriter.listen_to(box)
-	phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
-		if is_open and DisplayServer.is_touchscreen_available():
-			box.release_focus())   # closes the keyboard, so there's room for the list
+	box.text_submitted.connect(func(_text: String) -> void:
+		if _can_type() or scene.is_feedback():   # Enter goes on from there
+			Typewriter.clack()
+		_send())
+	box.text_changed.connect(_on_typed)
+	box.editing_toggled.connect(_on_box_opened)
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
+	popup.started.connect(_start)
+	Web.hold_keyboard(true)
 	_open_place()
-	text.add_line(text.new_turn(), scene.opening(), TurnList.PALE, TurnList.OUTPUT_SIZE)
+	_add_next(text.new_turn(), scene.opening())
 	_show_life()
-	if not DisplayServer.is_touchscreen_available():
+	if not popup.visible and not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
 
 func _exit_tree() -> void:
 	Llm.cancel()
+	Web.hold_keyboard(false)
+	DisplayServer.virtual_keyboard_hide()
+
+
+# A phone's keyboard stays open when you hit the button. A tap anywhere else closes it.
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or event.pressed:
+		return
+	for part: Control in [box, send_button]:
+		if part.get_global_rect().has_point(event.position):
+			return
+	_close_keyboard()
+
+
+# The timer waits for you to read the popup, and for the LLM to read your sentence. It
+# doesn't wait while you look at the phrases.
+func _process(delta: float) -> void:
+	stats_menu.visible = scene.is_timed() and not popup.visible
+	timer.visible = scene.seconds_left() > 0 and not popup.visible
+	timer.show_running(not busy)
+	if not timer.visible or busy:
+		return
+	var clock: String = Run.clock()
+	scene.pass_time(delta)
+	timer.show_seconds(scene.seconds_left())
+	if Run.clock() != clock:
+		_show_stats()
+	if scene.seconds_left() <= 0:
+		timer.hide()
+		box.clear()
+
+
+# Against the clock you can't, from when you hit Send until what comes next.
+func _can_type() -> bool:
+	return not scene.is_feedback() and not (busy and scene.is_timed())
+
+
+func _on_typed(_text: String) -> void:
+	if not _can_type():
+		_set_box("")
+		return
+	Typewriter.clack()
+	phrase_menu.close()
+	stats_menu.close()
 
 
 # One turn. The correction and what you do come back together, the place decides what
 # happens, and the text is written from that. From top to bottom, you see that text, the
-# correction if there is one, what you typed, and what comes next.
+# correction if there is one, what you typed, and what comes next. Against the clock, what
+# comes next is on its own screen.
 func _send() -> void:
 	if is_bedtime:
 		day_over.emit()
 		return
-	var sentence: String = box.text.strip_edges()
-	if busy or sentence.is_empty():
+	if scene.is_feedback():
+		_next()
 		return
+	var sentence: String = box.text.strip_edges()
+	if busy or sentence.is_empty() or not scene.can_talk():
+		return
+	var is_timed: bool = scene.is_timed()
 	_set_busy(true)
-	box.clear()
-	if DisplayServer.is_touchscreen_available():
-		box.release_focus()   # closes the keyboard, so you can see the picture
-	var turn: VBoxContainer = text.new_turn()
-	var output: RichTextLabel = text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
-	var typed: RichTextLabel = text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
-
+	_set_box("")
+	has_talked = true
+	_show_hint()
+	scene.start_turn()
+	if scene.has_speech_bubble():
+		_place_bubble()
+		bubble.say(sentence)
+	if wide:
+		_close_keyboard()   # a phone held sideways has no room for the text next to it
+	var turn: VBoxContainer = null if is_timed else _new_turn(sentence)
 	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
+	if is_timed:   # until now you still read who's in front of you
+		turn = _new_turn(sentence)
+	var output: RichTextLabel = turn.get_child(0)
+	var typed: RichTextLabel = turn.get_child(1)
 	if not check["error"].is_empty():
 		text.show_problem(output, check["error"])
 		if box.text.is_empty():
 			typed.hide()   # it goes back into the box
-			box.text = sentence
-			box.caret_column = sentence.length()
+			_set_box(sentence)
 		_set_busy(false)
 		return
 
@@ -78,7 +146,7 @@ func _send() -> void:
 	var result: Dictionary
 	var place: String = Run.life["place"]
 	if had_mistake:
-		text.add_correction(turn, sentence, check["correction"], check["why"])
+		text.add_correction(turn, sentence, check["correction"], "" if is_timed else check["why"])
 		turn.move_child(typed, -1)
 		result = scene.apply_mistake()
 	else:
@@ -90,8 +158,24 @@ func _send() -> void:
 		_leave_place(output)
 	else:
 		await _write(output, sentence, had_mistake, result)
-		_finish_turn(turn)
+		if scene.is_feedback():
+			_show_life()
+			layout(wide)
+		else:
+			_finish_turn(turn)
 	_set_busy(false)
+
+
+func _new_turn(sentence: String) -> VBoxContainer:
+	var turn: VBoxContainer = text.new_turn()
+	text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
+	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
+	return turn
+
+
+# You've read the feedback.
+func _next() -> void:
+	_finish_turn(text.new_turn())
 
 
 # The text for what happened. A place has some of it ready.
@@ -114,6 +198,7 @@ func _leave_place(output: RichTextLabel) -> void:
 		return
 	_open_place()
 	text.show_text(output, scene.opening())
+	output.visible = not output.text.is_empty()
 	_show_life()
 	layout(wide)
 
@@ -130,10 +215,45 @@ func _finish_turn(turn: VBoxContainer) -> void:
 	elif Run.life["place"] != place:
 		_open_place()
 		next = scene.opening()
-	if not next.is_empty():
-		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
+	_add_next(turn, next)
 	_show_life()
 	layout(wide)
+
+
+func _add_next(turn: VBoxContainer, next: String) -> void:
+	if not next.is_empty():
+		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
+
+
+# You've read the popup and hit Start.
+func _start() -> void:
+	scene.begin()
+	if not DisplayServer.is_touchscreen_available():
+		box.grab_focus()
+
+
+# Something happened by itself, like someone coming in.
+func _go_on() -> void:
+	_add_next(text.new_turn(), scene.what_is_next())
+	_show_life()
+	layout(wide)
+
+
+func _close_keyboard() -> void:
+	if DisplayServer.is_touchscreen_available():
+		box.release_focus()
+
+
+# Without this there's no cursor on a phone, because the browser has the focus while the
+# keyboard is open.
+func _on_box_opened(is_open: bool) -> void:
+	box.caret_force_displayed = is_open and DisplayServer.is_touchscreen_available()
+
+
+func _set_box(new_text: String) -> void:
+	box.text = new_text
+	box.caret_column = new_text.length()
+	Web.set_keyboard_text(new_text)
 
 
 # Shows the place you're in now.
@@ -142,12 +262,23 @@ func _open_place() -> void:
 		picture.remove_child(scene)
 		scene.queue_free()
 	scene = load(LifeScene.SCENES[Run.life["place"]]).instantiate()
+	scene.went_on.connect(_go_on)
 	picture.add_child(scene)
+	stats_menu.close()
+	popup.open(scene.introduction())
+	if popup.visible:
+		_close_keyboard()   # there's nothing to type yet
 	before.clear()
+	has_talked = false
+
+
+func _show_stats() -> void:
+	status.show_life()
+	stats_menu.show_life()
 
 
 func _show_life() -> void:
-	status.show_life()
+	_show_stats()
 	phrase_menu.visible = not is_bedtime
 	phrase_menu.show_phrases(scene.phrases())
 	for old: Node in tags.get_children():
@@ -168,49 +299,94 @@ func _place_tags() -> void:
 		label.position = (scene.position + label.get_meta("at") * scene.scale - label.size / 2).round()
 
 
+func _where_you_are() -> Rect2:
+	var you: Rect2 = scene.where_you_are()
+	return Rect2(scene.position + you.position * scene.scale, you.size * scene.scale)
+
+
+func _place_bubble() -> void:
+	var you: Rect2 = _where_you_are()
+	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
+	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, picture.size.x, phrase_menu.button.position.y + phrase_menu.button.size.y)
+
+
 func _set_busy(now_busy: bool) -> void:
 	busy = now_busy
 	send_button.disabled = busy
+	_show_whether_you_can_type()
+	if not busy:
+		bubble.hide()
+
+
+func _show_whether_you_can_type() -> void:
+	box.theme_type_variation = &"" if _can_type() else &"InertBox"
+
+
+# Before the first sentence against the clock, it says what the box is for.
+func _show_hint() -> void:
+	box.placeholder_text = "Type your response here" if scene.is_timed() and not has_talked else ""
 
 
 func layout(is_wide: bool) -> void:
 	wide = is_wide
+	var is_timed: bool = scene.is_timed()
 	text.set_wide(wide)
 	side.visible = wide
-	send_button.text = "Go to bed" if is_bedtime else "Send" if wide else "↑"
-	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 24)
+	var is_feedback: bool = scene.is_feedback()
+	send_button.text = "Go to bed" if is_bedtime else "Next" if is_feedback else "Send" if wide or is_timed else "↑"
+	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
+	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
+	_show_whether_you_can_type()
+	_show_hint()
+	status.visible = not is_timed
+	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 
 	if wide:
+		text.use_normal_letters()
 		var side_width: float = clampf(size.x / 4, 240, 380)
 		picture.size = Vector2(size.x - side_width, size.y - 86)
 		side.position = Vector2(picture.size.x, 0)
 		side.size = Vector2(side_width, picture.size.y)
 		status.position = Vector2(picture.size.x + 4, 76)
-		status.size = Vector2(side_width - 4, STATUS_HEIGHT)
-		text.position = Vector2(picture.size.x + 26, 84 + STATUS_HEIGHT)
+		status.size = Vector2(side_width - 4, status_height)
+		text.position = Vector2(picture.size.x + 26, 84 + status_height)
 		text.size = Vector2(side_width - 50, picture.size.y - text.position.y - 28)
 		box.position = Vector2(20, size.y - 68)
 		box.size = Vector2(size.x - 20 - 14 - 104 - 20, 50)
 		send_button.position = Vector2(size.x - 124, size.y - 68)
 		send_button.size = Vector2(104, 50)
 	else:
-		var text_height: float = clampf(text.full_height(), 52, size.y * 0.4)
-		var picture_height: float = minf(size.x * 400 / 390, size.y - STATUS_HEIGHT - text_height - 60)
+		var send_width: float = 74 if is_timed else 46
+		var room: float = size.y - status_height - 60
+		var picture_height: float = minf(size.x * 400 / 390, room - minf(TEXT_HEIGHT, room * 0.4))
+		var text_height: float = room - picture_height
+		text.fit_letters(Vector2(size.x - 32, text_height - 10))
 		picture.size = Vector2(size.x, picture_height)
 		status.position = Vector2(0, picture_height)
-		status.size = Vector2(size.x, STATUS_HEIGHT)
-		text.position = Vector2(16, picture_height + STATUS_HEIGHT)
+		status.size = Vector2(size.x, status_height)
+		text.position = Vector2(16, picture_height + status_height)
 		text.size = Vector2(size.x - 32, text_height)
 		box.position = Vector2(12, text.position.y + text_height)
-		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
-		send_button.position = Vector2(size.x - 58, box.position.y)
-		send_button.size = Vector2(46, 48)
+		box.size = Vector2(size.x - 12 - 8 - send_width - 12, 48)
+		send_button.position = Vector2(size.x - 12 - send_width, box.position.y)
+		send_button.size = Vector2(send_width, 48)
 	if is_bedtime:
 		send_button.position.x = box.position.x
 		send_button.size.x = size.x - box.position.x * 2
 	scene.set_wide(wide)
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
 	phrase_menu.layout(wide, picture.size.y)
+	stats_menu.layout(wide, picture.size.y)
+	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
+	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
+	if wide:
+		timer.layout(0, picture.size.x, phrases)
+	else:
+		timer.layout(phrases.end.x, size.x - MENU_WIDTH, phrases)
+	var right_of_you: float = _where_you_are().end.x
+	var below_picture: Rect2 = Rect2(0, picture.size.y, size.x, size.y - picture.size.y)
+	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else below_picture)
+	_place_bubble()
 	tags.size = picture.size
 	_place_tags()

@@ -16,6 +16,7 @@ const TEXT_SIMULATOR: PackedScene = preload("res://text_simulator/text_simulator
 const TEXT_SIMULATOR_THEME: Theme = preload("res://text_simulator/theme.tres")
 const LIFE_SCREEN: PackedScene = preload("res://heimatlos/life_screen.tscn")
 const LIFE_PAGE: PackedScene = preload("res://heimatlos/life_page.tscn")
+const DEBUG: GDScript = preload("res://heimatlos/debug.gd")
 const HEIMATLOS_THEME: Theme = preload("res://heimatlos/theme.tres")
 const SCENE_SCREEN: PackedScene = preload("res://2d_simulator/scene_screen.tscn")
 
@@ -73,11 +74,13 @@ func _ready() -> void:
 
 
 func show_main_menu() -> void:
+	Run.back_to_your_life()
 	var menu: Control = MAIN_MENU.instantiate()
 	menu.schlangenfalke_picked.connect(show_openings)
 	menu.text_simulator_picked.connect(show_worlds)
 	menu.heimatlos_picked.connect(show_lives)
 	menu.simulator_picked.connect(show_scenes)
+	menu.debug_picked.connect(show_debug_list)
 	# The key prompt covers everything, so the Menu waits until it's gone.
 	menu.prompt_changed.connect(func(open: bool) -> void:
 		menu_button.disabled = open
@@ -152,6 +155,25 @@ func _show_life_page() -> Control:
 	page.life_goes_on.connect(show_life)
 	_show(page, HEIMATLOS_THEME, false)
 	return page
+
+
+func show_debug_list() -> void:
+	var page: Control = MENU_PAGE.instantiate()
+	page.set_title("Debug")
+	page.name_columns = 2
+	page.add_big_card(DEBUG.FEATURED, DEBUG.picture(DEBUG.FEATURED), show_debug_scene.bind(DEBUG.FEATURED))
+	for scene_name: String in DEBUG.SCENES:
+		if scene_name != DEBUG.FEATURED:
+			page.add_name(scene_name, "", show_debug_scene.bind(scene_name))
+	_show(page, HEIMATLOS_THEME, true)
+
+
+func show_debug_scene(scene_name: String) -> void:
+	var page: String = DEBUG.start(scene_name)
+	if page.is_empty():
+		show_life()
+	else:
+		_show_life_page().call(page)
 
 
 # The 2D simulator

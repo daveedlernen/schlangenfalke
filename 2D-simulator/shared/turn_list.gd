@@ -17,10 +17,14 @@ const OUTPUT_SIZE: Array[int] = [20, 22]
 const CORRECTION_SIZE: Array[int] = [17, 17]
 const WHY_SIZE: Array[int] = [14, 14]
 const TYPED_SIZE: Array[int] = [16, 17]
+# The letters never get smaller than this part of their size.
+const SMALLEST: float = 0.6
 
 @onready var turns: VBoxContainer = $Turns
 
 var wide: bool = true
+# How big the letters are, as a part of their normal size.
+var letters: float = 1
 
 
 func _ready() -> void:
@@ -81,8 +85,44 @@ func full_height() -> float:
 	return turns.get_combined_minimum_size().y + 20
 
 
+# Makes the letters of the newest turn as small as it takes to fit into this space.
+func fit_letters(space: Vector2) -> void:
+	var smaller: float = 1
+	while smaller > SMALLEST and _height_with(smaller, space.x) > space.y:
+		smaller -= 0.05
+	_set_letters(smaller)
+
+
+func use_normal_letters() -> void:
+	_set_letters(1)
+
+
+func _set_letters(new_letters: float) -> void:
+	if not is_equal_approx(letters, new_letters):
+		letters = new_letters
+		_show_turns()
+
+
+# How tall the newest turn is with letters of this size.
+func _height_with(size_of_letters: float, width: float) -> float:
+	var turn: Control = turns.get_child(-1)
+	var height: float = turn.get_theme_constant("separation") * (turn.get_child_count() - 1)
+	for label: RichTextLabel in turn.get_children():
+		if label.visible:
+			# The bold letters are a bit wider, so this is never too small.
+			var font: Font = label.get_theme_font("bold_font")
+			var font_size: int = _font_size(label, size_of_letters)
+			var all_lines: float = font.get_multiline_string_size(label.get_parsed_text(), HORIZONTAL_ALIGNMENT_CENTER, width, font_size).y
+			height += all_lines + roundf(all_lines / font.get_height(font_size)) * label.get_theme_constant("line_separation")
+	return height
+
+
+func _font_size(label: RichTextLabel, size_of_letters: float) -> int:
+	return roundi(label.get_meta("sizes")[1 if wide else 0] * size_of_letters)
+
+
 func _style_line(label: RichTextLabel) -> void:
-	var font_size: int = label.get_meta("sizes")[1 if wide else 0]
+	var font_size: int = _font_size(label, letters)
 	label.add_theme_font_size_override("normal_font_size", font_size)
 	label.add_theme_font_size_override("bold_font_size", font_size)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER

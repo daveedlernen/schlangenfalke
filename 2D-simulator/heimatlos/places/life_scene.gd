@@ -13,6 +13,9 @@ extends BaseScene
 # type goes to the LLM.
 # Run knows everything that's true about the life, so a place keeps nothing itself.
 
+# Something happened without a sentence from you, and what_is_next() is what you read.
+signal went_on
+
 # The parts of a room that are always on the screen. The same for every place.
 const WIDE: Rect2 = Rect2(-15, 2, 108, 78)
 const TALL: Rect2 = Rect2(0, 0, 78, 80)
@@ -89,6 +92,63 @@ func phrases() -> Array[Dictionary]:
 # What you read when you get there, and when you continue a saved life there.
 func opening() -> String:
 	return ""
+
+
+# What you read in a popup before you start with something here, like a shift: { "title",
+# "text" }. Without anything to start, it's {}.
+func introduction() -> Dictionary:
+	return {}
+
+
+# You've hit Start in that popup.
+func begin() -> void:
+	pass
+
+
+# Whether there's anyone or anything to say something to. You can type while there isn't,
+# but not send it.
+func can_talk() -> bool:
+	return true
+
+
+# How much time is left, in a place with a timer. Without one it's 0.
+func seconds_left() -> float:
+	return 0
+
+
+# Real time has passed, in a place with a timer.
+func pass_time(_seconds: float) -> void:
+	pass
+
+
+# Where you are in the picture, for the popup next to you and the speech bubble over you.
+func where_you_are() -> Rect2:
+	return Rect2()
+
+
+func looks_right() -> bool:
+	return true
+
+
+# You've said something, and the LLM is still reading it.
+func start_turn() -> void:
+	pass
+
+
+# Whether what you say shows up in a speech bubble.
+func has_speech_bubble() -> bool:
+	return false
+
+
+# Whether you're doing something against the clock. Then there's less to read and to look at,
+# and you can't type from when you hit Send until what comes next.
+func is_timed() -> bool:
+	return false
+
+
+# Whether the picture shows how your words went. You read that, and hit Next to go on.
+func is_feedback() -> bool:
+	return false
 
 
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".
