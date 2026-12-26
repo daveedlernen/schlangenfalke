@@ -141,7 +141,7 @@ func _open_place() -> void:
 	if scene != null:
 		picture.remove_child(scene)
 		scene.queue_free()
-	scene = load(LifeScene.SCENES[Run.life["place"]]).instantiate()
+	scene = load(LifeScene.file_now()).instantiate()
 	picture.add_child(scene)
 	before.clear()
 

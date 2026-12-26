@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/places/greeter.gd" id="script"]
+[ext_resource type="Script" path="res://heimatlos/person.gd" id="person"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/greeter.png" id="greeter"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/greeter_front.png" id="from_the_front"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/entrance_tall.png" id="tall"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/entrance_wide.png" id="wide"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/door_shut.png" id="door_shut"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_two_notes_up.wav" id="two_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_three_notes_up.wav" id="three_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_soft_bell.wav" id="soft_bell"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_coin_in_the_till.wav" id="coin_in_the_till"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_one_low_note.wav" id="one_low_note"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_two_notes_down.wav" id="two_notes_down"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_dull_thud.wav" id="dull_thud"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_short_buzzer.wav" id="short_buzzer"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_confused_hum.wav" id="confused_hum"]
+
+[node name="Greeter" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+rooms = Array[Texture2D]([ExtResource("tall"), ExtResource("wide")])
+from_the_front = ExtResource("from_the_front")
+right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("soft_bell"), ExtResource("coin_in_the_till")])
+wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
+greeter = ExtResource("greeter")
+
+[node name="Room" type="Sprite2D" parent="."]
+position = Vector2(-88, -60)
+texture = ExtResource("tall")
+centered = false
+
+[node name="Door" type="Sprite2D" parent="."]
+position = Vector2(0, 8)
+texture = ExtResource("door_shut")
+centered = false
+
+[node name="Heimatlos" type="Sprite2D" parent="."]
+position = Vector2(29, 28)
+texture = ExtResource("from_the_front")
+centered = false
+
+[node name="Customer" type="Node2D" parent="."]
+position = Vector2(54, 28)
+script = ExtResource("person")
+
+[node name="Sound" type="AudioStreamPlayer" parent="."]

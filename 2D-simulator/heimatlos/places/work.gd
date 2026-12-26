@@ -1,7 +1,10 @@
 extends LifeScene
-# The door of the supermarket, where every customer needs the right words from you. The
-# greeter says hello, goodbye and you're welcome, the guard shouts, and the cashier also
-# says prices. Whoever gets the right words pays, and then the next one comes.
+# Work at the supermarket, where every customer needs the right words from you. The greeter
+# says hello and goodbye, the guard shouts, and the cashier also says you're welcome and
+# prices. Whoever gets the right words pays, and then the next one comes.
+#
+# This is the door, for the guard and the cashier. What's different for the greeter is in
+# greeter.gd.
 
 # Who comes for each job. "expects" is what fits. "scene" is what you read when they come,
 # with what they have on because of it. Everyone who leaves has a full shopping bag.
@@ -70,7 +73,7 @@ const PEOPLE: Dictionary = {
 	},
 }
 const COMING: Dictionary = {
-	"greeter": ["arrives", "leaves", "arrives", "thanks"],
+	"greeter": ["arrives", "leaves"],
 	"guard": ["smokes", "runs", "takes photos", "touches", "sneaks off"],
 	"cashier": ["arrives", "pays", "thanks", "pays", "leaves"],
 }
@@ -96,7 +99,7 @@ const MEANS: Dictionary = {
 # What the list has for each job. At the door it has everything your job says, whoever is
 # in front of you.
 const SAYS: Dictionary = {
-	"greeter": ["Say hello", "Say goodbye", "Say you're welcome"],
+	"greeter": ["Say hello", "Say goodbye"],
 	"guard": [
 		"Tell them to stop", "Tell them not to smoke", "Tell them not to run",
 		"Tell them not to take photos", "Tell them not to touch that",
@@ -117,9 +120,6 @@ const PHRASES: Dictionary = {
 
 @export var greeter: Texture2D
 @export var guard: Texture2D
-# What the greeter hears after the right and the wrong words.
-@export var right_sounds: Array[AudioStream]
-@export var wrong_sounds: Array[AudioStream]
 
 # How the last customer reacted.
 var _reaction: String = ""
@@ -239,25 +239,13 @@ func apply(changes: Array) -> Dictionary:
 	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
 	if fitting.is_empty():
 		fitting = changes.filter(func(change: Dictionary) -> bool: return change["to"] == "price")
-	var result: Dictionary = super((fitting if not fitting.is_empty() else changes).slice(0, 1))
-	_play_one_of(right_sounds if _was_right else wrong_sounds)
-	return result
+	return super((fitting if not fitting.is_empty() else changes).slice(0, 1))
 
 
 # Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
 	_reaction = _confusion() if _is_serving() else "You stay where you are."
-	if _is_serving():
-		_play_one_of(wrong_sounds)
 	return super()
-
-
-# Never the same one twice in a row.
-func _play_one_of(sounds: Array[AudioStream]) -> void:
-	if Run.life["job"] != "greeter":
-		return
-	$Sound.stream = sounds.filter(func(sound: AudioStream) -> bool: return sound != $Sound.stream).pick_random()
-	$Sound.play()
 
 
 func line(result: Dictionary, _had_mistake: bool) -> String:

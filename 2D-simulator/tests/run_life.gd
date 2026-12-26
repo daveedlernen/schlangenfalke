@@ -68,7 +68,7 @@ func _open_place() -> void:
 		place = null
 	if run.life["place"] != "bed":
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
-		place = load("res://heimatlos/places/%s.tscn" % run.life["place"]).instantiate()
+		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
 		root.add_child(place)
 
 
@@ -507,7 +507,7 @@ func _test_phrases() -> void:
 	_do("fridge", "closed")
 	_check("a closed fridge comes first", _list()[0], "Open the fridge")
 	_do("player", "goes_work")
-	_check("the greeter", _list(), ["Say hello", "Say goodbye", "Say you're welcome"])
+	_check("the greeter", _list(), ["Say hello", "Say goodbye"])
 	while place._is_serving():
 		_serve()
 	_check("the lunch break", _list(), ["Keep working (Until 14:00)", "Go to the cafeteria", "Go shopping (1 energy)", "Go home"])

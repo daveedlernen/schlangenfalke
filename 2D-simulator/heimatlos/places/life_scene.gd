@@ -24,6 +24,8 @@ const SCENES: Dictionary = {
 	"store": "res://heimatlos/places/store.tscn",
 	"interview": "res://heimatlos/places/interview.tscn",
 }
+# What work looks like for the greeter.
+const GREETER: String = "res://heimatlos/places/greeter.tscn"
 const GOING: Dictionary = {
 	"home": {
 		"means": "goes home",
@@ -63,6 +65,13 @@ const OTHER_FOOD: String = "other_food"
 var _news: Array[String] = []
 # Going somewhere and starting overtime don't take any time.
 var _is_free: bool = false
+
+
+# The place you're in now.
+static func file_now() -> String:
+	if Run.life["place"] == "work" and Run.life["job"] == "greeter":
+		return GREETER
+	return SCENES[Run.life["place"]]
 
 
 func _init() -> void:
