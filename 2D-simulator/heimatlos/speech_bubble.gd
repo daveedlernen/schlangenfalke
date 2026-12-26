@@ -8,9 +8,11 @@ const INK: Color = Color("120b0e")
 const PALE: Color = Color("fbf0d2")
 # On a phone, on a wide screen.
 const FONT_SIZE: Array[int] = [21, 30]
+const SMALLEST_FONT: int = 12
 const LINES: int = 2
 const MARGIN: float = 12   # to the edges of the picture
 const TAIL: int = 3        # how many blocks long it is
+const OVERLAP: int = 4     # how many blocks of it can be in front of your head
 
 @onready var label: Label = $Label
 
@@ -18,6 +20,7 @@ var is_wide: bool = true
 var head: Vector2               # the middle of the top of your head
 var looks_right: bool = true
 var room: float = 0             # how wide the picture is
+var top: float = 0              # where the space over your head starts
 var block: float = 5
 var tail_at: float = 0
 
@@ -28,26 +31,33 @@ func say(sentence: String) -> void:
 	_fit()
 
 
-func layout(wide: bool, new_head: Vector2, to_the_right: bool, new_block: float, new_room: float) -> void:
+func layout(wide: bool, new_head: Vector2, to_the_right: bool, new_block: float, new_room: float, new_top: float) -> void:
 	is_wide = wide
 	head = new_head
 	looks_right = to_the_right
 	block = new_block
 	room = new_room
+	top = new_top
 	_fit()
 
 
 func _fit() -> void:
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = FONT_SIZE[1 if is_wide else 0]
-	label.add_theme_font_size_override("font_size", font_size)
 	var widest: float = room - MARGIN * 2 - block * 6
-	var text_size: Vector2 = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, widest, font_size, LINES)
+	var text_size: Vector2
+	while true:
+		text_size = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, widest, font_size, LINES)
+		size.y = (ceilf(text_size.y / block) + 3) * block
+		if font_size == SMALLEST_FONT or size.y + TAIL * block <= head.y - top + OVERLAP * block:
+			break
+		font_size -= 1
+	label.add_theme_font_size_override("font_size", font_size)
 	label.size = text_size.ceil() + Vector2(2, 0)   # so that it doesn't break the line on its own
-	size = Vector2(ceilf(label.size.x / block) + 6, ceilf(text_size.y / block) + 3) * block
+	size.x = (ceilf(label.size.x / block) + 6) * block
 	label.position = ((size - label.size) / 2).round()
 	position.x = roundf(clampf(head.x - size.x / 2, MARGIN, room - MARGIN - size.x))
-	position.y = roundf(head.y - size.y - TAIL * block)
+	position.y = roundf(maxf(top, head.y - size.y - TAIL * block))
 	tail_at = roundf((head.x - position.x) / block) * block
 	queue_redraw()
 

@@ -128,8 +128,8 @@ func has_speech_bubble() -> bool:
 	return _is_serving()
 
 
-func hides_stats() -> bool:
-	return true
+func is_timed() -> bool:
+	return _is_serving()
 
 
 func opening() -> String:

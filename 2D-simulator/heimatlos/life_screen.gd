@@ -11,6 +11,11 @@ signal day_over
 const STATUS_HEIGHT: float = 78
 # How much room the Menu button takes up on a phone. It's in main.gd.
 const MENU_WIDTH: float = 120
+# What stays the same on a phone while there's a timer. The picture is about this part of
+# the screen, so that there's room for the text and the keyboard below it.
+const TIMED_PICTURE: float = 0.36
+const TIMED_TEXT: float = 100
+const TIMED_TEXT_SMALLEST: float = 64
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
@@ -31,6 +36,10 @@ var busy: bool = false
 var is_bedtime: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
+# Whether a phone's keyboard stays open.
+var holds_keyboard: bool = false
+# How big the screen is without the keyboard.
+var whole: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -40,9 +49,10 @@ func _ready() -> void:
 		phrase_menu.close()
 		stats_menu.close())
 	Typewriter.listen_to(box)
+	box.gui_input.connect(_on_box_input)
 	phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
-		if is_open and DisplayServer.is_touchscreen_available():
-			box.release_focus())   # closes the keyboard, so there's room for the list
+		if is_open:
+			_close_keyboard())   # so there's room for the list
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
 	popup.started.connect(_start)
 	_open_place()
@@ -54,14 +64,20 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Llm.cancel()
+	if holds_keyboard:
+		Web.hold_keyboard(false)
+		DisplayServer.virtual_keyboard_hide()
 
 
 # The timer waits for you to read the popup, and for the LLM to read your sentence. It
 # doesn't wait while you look at the phrases.
 func _process(delta: float) -> void:
-	stats_menu.visible = scene.hides_stats() and not popup.visible
+	stats_menu.visible = scene.is_timed() and not popup.visible
 	timer.visible = scene.seconds_left() > 0 and not popup.visible
 	timer.show_running(not busy)
+	# A tap on a button takes the focus from the box, but you're still typing into it.
+	if holds_keyboard and not box.is_editing() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		box.edit()
 	if not timer.visible or busy:
 		return
 	var clock: String = Run.clock()
@@ -72,8 +88,6 @@ func _process(delta: float) -> void:
 	if scene.seconds_left() <= 0:
 		timer.hide()
 		box.clear()
-		if DisplayServer.is_touchscreen_available():
-			box.release_focus()   # closes the keyboard, so you can see what's next
 
 
 # One turn. The correction and what you do come back together, the place decides what
@@ -87,13 +101,12 @@ func _send() -> void:
 	if busy or sentence.is_empty() or not scene.can_talk():
 		return
 	_set_busy(true)
-	box.clear()
+	_set_box("")
 	scene.start_turn()
 	if scene.has_speech_bubble():
 		_place_bubble()
 		bubble.say(sentence)
-	if DisplayServer.is_touchscreen_available():
-		box.release_focus()   # closes the keyboard, so you can see the picture
+	_close_keyboard()   # so you can see the picture
 	var turn: VBoxContainer = text.new_turn()
 	var output: RichTextLabel = text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
 	var typed: RichTextLabel = text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
@@ -103,8 +116,7 @@ func _send() -> void:
 		text.show_problem(output, check["error"])
 		if box.text.is_empty():
 			typed.hide()   # it goes back into the box
-			box.text = sentence
-			box.caret_column = sentence.length()
+			_set_box(sentence)
 		_set_busy(false)
 		return
 
@@ -112,7 +124,7 @@ func _send() -> void:
 	var result: Dictionary
 	var place: String = Run.life["place"]
 	if had_mistake:
-		text.add_correction(turn, sentence, check["correction"], check["why"])
+		text.add_correction(turn, sentence, check["correction"], "" if scene.is_timed() else check["why"])
 		turn.move_child(typed, -1)
 		result = scene.apply_mistake()
 	else:
@@ -168,6 +180,7 @@ func _finish_turn(turn: VBoxContainer) -> void:
 	_add_next(turn, next)
 	_show_life()
 	layout(wide)
+	_hold_keyboard(scene.is_timed() and not popup.visible)
 
 
 func _add_next(turn: VBoxContainer, next: String) -> void:
@@ -178,6 +191,7 @@ func _add_next(turn: VBoxContainer, next: String) -> void:
 # You've read the popup and hit Start.
 func _start() -> void:
 	scene.begin()
+	_hold_keyboard(true)
 	if not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
@@ -187,6 +201,49 @@ func _go_on() -> void:
 	_add_next(text.new_turn(), scene.what_is_next())
 	_show_life()
 	layout(wide)
+	if not scene.is_timed():
+		_hold_keyboard(false)
+
+
+# On a phone, the keyboard opens and stays open. Otherwise it closes whenever you send
+# something. A phone held sideways has no room for it.
+func _hold_keyboard(hold: bool) -> void:
+	hold = hold and DisplayServer.is_touchscreen_available() and not wide
+	if hold == holds_keyboard:
+		return
+	holds_keyboard = hold
+	Web.hold_keyboard(hold)
+	# The box opens the keyboard when you tap it, and closes it when you hit Enter.
+	box.virtual_keyboard_enabled = not hold
+	if hold:
+		box.edit()
+		_open_keyboard()
+	else:
+		DisplayServer.virtual_keyboard_hide()
+		box.release_focus()
+
+
+func _open_keyboard() -> void:
+	DisplayServer.virtual_keyboard_show(box.text, Rect2(), DisplayServer.KEYBOARD_TYPE_DEFAULT, -1, box.caret_column, box.caret_column)
+
+
+func _close_keyboard() -> void:
+	if DisplayServer.is_touchscreen_available() and not holds_keyboard:
+		box.release_focus()
+
+
+# You can still close the keyboard yourself, with the button a phone has for that. Then a
+# tap on the box brings it back.
+func _on_box_input(event: InputEvent) -> void:
+	if holds_keyboard and size.y >= whole.y and event is InputEventMouseButton and not event.pressed:
+		_open_keyboard()
+
+
+func _set_box(new_text: String) -> void:
+	box.text = new_text
+	box.caret_column = new_text.length()
+	if holds_keyboard:
+		Web.set_keyboard_text(new_text)
 
 
 # Shows the place you're in now.
@@ -197,7 +254,6 @@ func _open_place() -> void:
 	scene = load(LifeScene.file_now()).instantiate()
 	scene.went_on.connect(_go_on)
 	picture.add_child(scene)
-	status.visible = not scene.hides_stats()
 	stats_menu.close()
 	popup.open(scene.introduction())
 	before.clear()
@@ -238,7 +294,7 @@ func _where_you_are() -> Rect2:
 func _place_bubble() -> void:
 	var you: Rect2 = _where_you_are()
 	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
-	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, picture.size.x)
+	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, picture.size.x, phrase_menu.button.position.y + phrase_menu.button.size.y)
 
 
 func _set_busy(now_busy: bool) -> void:
@@ -248,16 +304,29 @@ func _set_busy(now_busy: bool) -> void:
 		bubble.hide()
 
 
+# The height of the picture on a phone while there's a timer. The pixels of the scene fit
+# into it exactly, so nothing is lost.
+func _timed_picture() -> float:
+	var density: float = get_window().content_scale_factor
+	var view: float = scene.view_tall.size.y
+	var zoom: float = maxf(roundf(whole.y * TIMED_PICTURE / view * density), 1) / density
+	return minf(zoom * view, size.y - TIMED_TEXT_SMALLEST - 60)
+
+
 func layout(is_wide: bool) -> void:
 	wide = is_wide
+	var is_timed: bool = scene.is_timed()
+	whole = Vector2(size.x, maxf(size.y, whole.y if whole.x == size.x else 0.0))
 	text.set_wide(wide)
 	side.visible = wide
-	send_button.text = "Go to bed" if is_bedtime else "Send" if wide else "↑"
-	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 24)
+	send_button.text = "Go to bed" if is_bedtime else "Send" if wide or is_timed else "↑"
+	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
-	var status_height: float = 0.0 if scene.hides_stats() else STATUS_HEIGHT
+	status.visible = not is_timed
+	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 
 	if wide:
+		text.use_normal_letters()
 		var side_width: float = clampf(size.x / 4, 240, 380)
 		picture.size = Vector2(size.x - side_width, size.y - 86)
 		side.position = Vector2(picture.size.x, 0)
@@ -271,24 +340,33 @@ func layout(is_wide: bool) -> void:
 		send_button.position = Vector2(size.x - 124, size.y - 68)
 		send_button.size = Vector2(104, 50)
 	else:
-		var text_height: float = clampf(text.full_height(), 52, size.y * 0.4)
-		var picture_height: float = minf(size.x * 400 / 390, size.y - status_height - text_height - 60)
+		var text_height: float
+		var picture_height: float
+		var send_width: float = 74 if is_timed else 46
+		if is_timed:
+			picture_height = _timed_picture()
+			text_height = minf(TIMED_TEXT, size.y - picture_height - 60)
+			text.fit_letters(Vector2(size.x - 32, text_height - 10))
+		else:
+			text.use_normal_letters()
+			text_height = clampf(text.full_height(), 52, size.y * 0.4)
+			picture_height = minf(size.x * 400 / 390, size.y - status_height - text_height - 60)
 		picture.size = Vector2(size.x, picture_height)
 		status.position = Vector2(0, picture_height)
 		status.size = Vector2(size.x, status_height)
 		text.position = Vector2(16, picture_height + status_height)
 		text.size = Vector2(size.x - 32, text_height)
 		box.position = Vector2(12, text.position.y + text_height)
-		box.size = Vector2(size.x - 12 - 8 - 46 - 12, 48)
-		send_button.position = Vector2(size.x - 58, box.position.y)
-		send_button.size = Vector2(46, 48)
+		box.size = Vector2(size.x - 12 - 8 - send_width - 12, 48)
+		send_button.position = Vector2(size.x - 12 - send_width, box.position.y)
+		send_button.size = Vector2(send_width, 48)
 	if is_bedtime:
 		send_button.position.x = box.position.x
 		send_button.size.x = size.x - box.position.x * 2
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
 	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
 	scene.set_wide(wide)
-	phrase_menu.layout(wide, picture.size.y)
+	phrase_menu.layout(wide, box.position.y if is_timed and not wide else picture.size.y)
 	stats_menu.layout(wide, picture.size.y)
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)

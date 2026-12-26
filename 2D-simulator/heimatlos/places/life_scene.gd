@@ -152,8 +152,9 @@ func has_speech_bubble() -> bool:
 	return false
 
 
-# Whether how you're doing is behind a button, so that there's less to look at.
-func hides_stats() -> bool:
+# Whether you're doing something against the clock. Then the screen holds still: the picture
+# keeps its size, a phone's keyboard stays open, and there's less to read and to look at.
+func is_timed() -> bool:
 	return false
 
 

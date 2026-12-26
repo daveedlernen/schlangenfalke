@@ -318,7 +318,7 @@ func _test_greeter() -> void:
 	root.add_child(place)
 	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
 	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
-	_check("how you're doing is behind a button", place.hides_stats(), true)
+	_check("the screen holds still during the shift", place.is_timed(), true)
 	place._first_person()
 	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
 	for i: int in 20:
@@ -332,6 +332,7 @@ func _test_greeter() -> void:
 	for i: int in 60:
 		place.pass_time(1)
 	_check("after 2 minutes it's lunch", [place.seconds_left(), run.life["person"], place.what_is_next()], [0.0, {}, "It's your lunch break. You can go to the cafeteria or keep working."])
+	_check("and everything is back to normal", place.is_timed(), false)
 	_do("player", "works_on")
 	_check("working through lunch is 30 seconds more", place.seconds_left(), 30.0)
 	place.pass_time(30)

@@ -69,6 +69,25 @@ func visible_area(window_size: Vector2) -> Rect2:
 	return Rect2(0, top, window_size.x, minf(float(viewport.height), window_size.y - top))
 
 
+# A tap on the game closes the phone's keyboard, because Godot gives the focus to the canvas
+# with every tap. This stops that until it's called with false.
+func hold_keyboard(hold: bool) -> void:
+	if in_browser:
+		JavaScriptBridge.eval("""{
+			const canvas = document.querySelector("canvas");
+			if (%s) canvas.focus = () => {}; else delete canvas.focus;
+		}""" % hold)
+
+
+# The browser's keyboard remembers what you've typed until it closes. While it stays open,
+# it has to know when the text in the box is a different one.
+func set_keyboard_text(text: String) -> void:
+	if in_browser:
+		JavaScriptBridge.eval("""
+			for (const input of document.querySelectorAll("input")) input.value = %s;
+		""" % JSON.stringify(text))
+
+
 # A phone only offers Paste on the browser's own text boxes, and the boxes here
 # are drawn by Godot. This opens the browser's own dialog instead.
 # Returns "" for Cancel, and for OK with nothing in it.
