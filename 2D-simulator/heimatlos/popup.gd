@@ -12,7 +12,7 @@ const MARGIN: float = 16
 @onready var text: RichTextLabel = $Lines/Text
 @onready var start_button: Button = $Lines/Start
 
-# Where it can be: at the bottom of this on a phone, and in the middle on a wide screen.
+# Where it can be. It covers all of this on a phone, and is in the middle on a wide screen.
 var room: Rect2
 var is_wide: bool = true
 
@@ -42,11 +42,14 @@ func layout(wide: bool, new_room: Rect2) -> void:
 		room.size.x = maxf(room.size.x, WIDTH + MARGIN)
 	title.add_theme_font_size_override("font_size", 26 if wide else 24)
 	text.add_theme_font_size_override("normal_font_size", 20 if wide else 19)
-	custom_minimum_size.x = WIDTH if wide else room.size.x - MARGIN * 2
+	custom_minimum_size = Vector2(WIDTH, 0) if wide else room.size
+	# This pushes the button to the bottom.
+	text.size_flags_vertical = SIZE_FILL if wide else SIZE_EXPAND_FILL
 	_fit()
 
 
 func _fit() -> void:
 	size = Vector2.ZERO
 	position.x = roundf(room.get_center().x - size.x / 2)
-	position.y = maxf(8, roundf(room.get_center().y - size.y / 2)) if is_wide else room.end.y - size.y - MARGIN
+	# Without enough room for the text on a phone, it covers a bit of the picture.
+	position.y = maxf(8, roundf(room.get_center().y - size.y / 2)) if is_wide else room.end.y - size.y

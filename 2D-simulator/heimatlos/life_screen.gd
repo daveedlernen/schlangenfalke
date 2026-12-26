@@ -375,7 +375,8 @@ func layout(is_wide: bool) -> void:
 	else:
 		timer.layout(phrases.end.x, size.x - MENU_WIDTH, phrases)
 	var right_of_you: float = _where_you_are().end.x
-	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else Rect2(Vector2.ZERO, size))
+	var below_picture: Rect2 = Rect2(0, picture.size.y, size.x, size.y - picture.size.y)
+	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else below_picture)
 	_place_bubble()
 	tags.size = picture.size
 	_place_tags()
