@@ -152,8 +152,8 @@ func has_speech_bubble() -> bool:
 	return false
 
 
-# Whether you're doing something against the clock. Then the screen holds still: the picture
-# keeps its size, a phone's keyboard stays open, and there's less to read and to look at.
+# Whether you're doing something against the clock. Then there's less to read and to look at,
+# and you can't type from when you hit Send until the next customer comes.
 func is_timed() -> bool:
 	return false
 

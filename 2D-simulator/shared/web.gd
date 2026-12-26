@@ -70,12 +70,15 @@ func visible_area(window_size: Vector2) -> Rect2:
 
 
 # A tap on the game closes the phone's keyboard, because Godot gives the focus to the canvas
-# with every tap. This stops that until it's called with false.
+# with every tap. This stops that until it's called with false, so the game decides when the
+# keyboard closes.
 func hold_keyboard(hold: bool) -> void:
 	if in_browser:
 		JavaScriptBridge.eval("""{
 			const canvas = document.querySelector("canvas");
-			if (%s) canvas.focus = () => {}; else delete canvas.focus;
+			if (%s) canvas.focus = () => {
+				if (document.activeElement.tagName !== "INPUT") HTMLElement.prototype.focus.call(canvas);
+			}; else delete canvas.focus;
 		}""" % hold)
 
 

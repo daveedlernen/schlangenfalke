@@ -11,12 +11,9 @@ signal day_over
 const STATUS_HEIGHT: float = 78
 # How much room the Menu button takes up on a phone. It's in main.gd.
 const MENU_WIDTH: float = 120
-# What stays the same on a phone while there's a timer. The picture is about this part of
-# the screen, so that there's room for the text and the keyboard below it. The text gets
-# what's left between the picture and the keyboard, and this much until the keyboard opens.
-const TIMED_PICTURE: float = 0.36
-const TIMED_TEXT: float = 100
-const TIMED_TEXT_SMALLEST: float = 64
+# How much room the text gets on a phone at least, however short it is. That way the picture
+# doesn't change its size with every sentence. Long text gets smaller letters.
+const TEXT_HEIGHT: float = 140
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
@@ -37,12 +34,6 @@ var busy: bool = false
 var is_bedtime: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
-# Whether a phone's keyboard stays open.
-var holds_keyboard: bool = false
-# How big the screen is without the keyboard.
-var whole: Vector2 = Vector2.ZERO
-# How much of its height is left above the keyboard, or 0 if it hasn't been open yet.
-var above_keyboard: float = 0
 # Whether you've said something since you got here.
 var has_talked: bool = false
 
@@ -54,12 +45,10 @@ func _ready() -> void:
 			Typewriter.clack()
 		_send())
 	box.text_changed.connect(_on_typed)
-	box.gui_input.connect(_on_box_input)
-	phrase_menu.button.toggled.connect(func(is_open: bool) -> void:
-		if is_open:
-			_close_keyboard())   # so there's room for the list
+	box.editing_toggled.connect(_on_box_opened)
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
 	popup.started.connect(_start)
+	Web.hold_keyboard(true)
 	_open_place()
 	_add_next(text.new_turn(), scene.opening())
 	_show_life()
@@ -69,9 +58,18 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Llm.cancel()
-	if holds_keyboard:
-		Web.hold_keyboard(false)
-		DisplayServer.virtual_keyboard_hide()
+	Web.hold_keyboard(false)
+	DisplayServer.virtual_keyboard_hide()
+
+
+# A phone's keyboard stays open when you hit the button. A tap anywhere else closes it.
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or event.pressed:
+		return
+	for part: Control in [box, send_button]:
+		if part.get_global_rect().has_point(event.position):
+			return
+	_close_keyboard()
 
 
 # The timer waits for you to read the popup, and for the LLM to read your sentence. It
@@ -80,9 +78,6 @@ func _process(delta: float) -> void:
 	stats_menu.visible = scene.is_timed() and not popup.visible
 	timer.visible = scene.seconds_left() > 0 and not popup.visible
 	timer.show_running(not busy)
-	# A tap on a button takes the focus from the box, but you're still typing into it.
-	if holds_keyboard and not box.is_editing() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		box.edit()
 	if not timer.visible or busy:
 		return
 	var clock: String = Run.clock()
@@ -132,7 +127,8 @@ func _send() -> void:
 	if scene.has_speech_bubble():
 		_place_bubble()
 		bubble.say(sentence)
-	_close_keyboard()   # so you can see the picture
+	if wide:
+		_close_keyboard()   # a phone held sideways has no room for the text next to it
 	var turn: VBoxContainer = null if is_timed else _new_turn(sentence)
 	var check: Dictionary = await Llm.check_sentence(sentence, before, scene)
 	if is_timed:   # until now you still read who's in front of you
@@ -181,8 +177,6 @@ func _new_turn(sentence: String) -> VBoxContainer:
 # You've read the feedback.
 func _next() -> void:
 	_finish_turn(text.new_turn())
-	if not DisplayServer.is_touchscreen_available():
-		box.grab_focus()   # you may have clicked on the button
 
 
 # The text for what happened. A place has some of it ready.
@@ -225,7 +219,6 @@ func _finish_turn(turn: VBoxContainer) -> void:
 	_add_next(turn, next)
 	_show_life()
 	layout(wide)
-	_hold_keyboard(scene.is_timed() and not popup.visible)
 
 
 func _add_next(turn: VBoxContainer, next: String) -> void:
@@ -236,7 +229,6 @@ func _add_next(turn: VBoxContainer, next: String) -> void:
 # You've read the popup and hit Start.
 func _start() -> void:
 	scene.begin()
-	_hold_keyboard(true)
 	if not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
@@ -246,52 +238,23 @@ func _go_on() -> void:
 	_add_next(text.new_turn(), scene.what_is_next())
 	_show_life()
 	layout(wide)
-	if not scene.is_timed():
-		_hold_keyboard(false)
-
-
-# On a phone, the keyboard opens and stays open. Otherwise it closes whenever you send
-# something. A phone held sideways has no room for it.
-func _hold_keyboard(hold: bool) -> void:
-	hold = hold and DisplayServer.is_touchscreen_available() and not wide
-	if hold == holds_keyboard:
-		return
-	holds_keyboard = hold
-	Web.hold_keyboard(hold)
-	# The box opens the keyboard when you tap it, and closes it when you hit Enter.
-	box.virtual_keyboard_enabled = not hold
-	# Without this there's no cursor on a phone, because the browser has the focus. With the
-	# keyboard always open, it's how you see that you can type.
-	box.caret_force_displayed = hold
-	if hold:
-		box.edit()
-		_open_keyboard()
-	else:
-		DisplayServer.virtual_keyboard_hide()
-		box.release_focus()
-
-
-func _open_keyboard() -> void:
-	DisplayServer.virtual_keyboard_show(box.text, Rect2(), DisplayServer.KEYBOARD_TYPE_DEFAULT, -1, box.caret_column, box.caret_column)
 
 
 func _close_keyboard() -> void:
-	if DisplayServer.is_touchscreen_available() and not holds_keyboard:
+	if DisplayServer.is_touchscreen_available():
 		box.release_focus()
 
 
-# You can still close the keyboard yourself, with the button a phone has for that. Then a
-# tap on the box brings it back.
-func _on_box_input(event: InputEvent) -> void:
-	if holds_keyboard and size.y >= whole.y and event is InputEventMouseButton and not event.pressed:
-		_open_keyboard()
+# Without this there's no cursor on a phone, because the browser has the focus while the
+# keyboard is open.
+func _on_box_opened(is_open: bool) -> void:
+	box.caret_force_displayed = is_open and DisplayServer.is_touchscreen_available()
 
 
 func _set_box(new_text: String) -> void:
 	box.text = new_text
 	box.caret_column = new_text.length()
-	if holds_keyboard:
-		Web.set_keyboard_text(new_text)
+	Web.set_keyboard_text(new_text)
 
 
 # Shows the place you're in now.
@@ -304,6 +267,8 @@ func _open_place() -> void:
 	picture.add_child(scene)
 	stats_menu.close()
 	popup.open(scene.introduction())
+	if popup.visible:
+		_close_keyboard()   # there's nothing to type yet
 	before.clear()
 	has_talked = false
 
@@ -363,25 +328,9 @@ func _show_hint() -> void:
 	box.placeholder_text = "Type your response here" if scene.is_timed() and not has_talked else ""
 
 
-# The height of the picture on a phone while there's a timer. The pixels of the scene fit
-# into it exactly, so nothing is lost.
-func _timed_picture() -> float:
-	var density: float = get_window().content_scale_factor
-	var view: float = scene.view_tall.size.y
-	var zoom: float = maxf(roundf(whole.y * TIMED_PICTURE / view * density), 1) / density
-	var room: float = above_keyboard if above_keyboard > 0 else size.y
-	return minf(zoom * view, room - TIMED_TEXT_SMALLEST - 60)
-
-
 func layout(is_wide: bool) -> void:
 	wide = is_wide
 	var is_timed: bool = scene.is_timed()
-	if whole.x != size.x:   # a phone that was turned
-		whole = size
-		above_keyboard = 0
-	whole.y = maxf(whole.y, size.y)
-	if holds_keyboard and size.y < whole.y * 0.9:
-		above_keyboard = size.y
 	text.set_wide(wide)
 	side.visible = wide
 	var is_feedback: bool = scene.is_feedback()
@@ -409,19 +358,11 @@ func layout(is_wide: bool) -> void:
 		send_button.position = Vector2(size.x - 124, size.y - 68)
 		send_button.size = Vector2(104, 50)
 	else:
-		var text_height: float
-		var picture_height: float
 		var send_width: float = 74 if is_timed else 46
-		if is_timed:
-			picture_height = _timed_picture()
-			text_height = minf(TIMED_TEXT, size.y - picture_height - 60)
-			if above_keyboard > 0:
-				text_height = above_keyboard - picture_height - 60
-			text.fit_letters(Vector2(size.x - 32, text_height - 10))
-		else:
-			text.use_normal_letters()
-			text_height = clampf(text.full_height(), 52, size.y * 0.4)
-			picture_height = minf(size.x * 400 / 390, size.y - status_height - text_height - 60)
+		var room: float = size.y - status_height - 60
+		var picture_height: float = minf(size.x * 400 / 390, room - minf(TEXT_HEIGHT, room * 0.4))
+		var text_height: float = room - picture_height
+		text.fit_letters(Vector2(size.x - 32, text_height - 10))
 		picture.size = Vector2(size.x, picture_height)
 		status.position = Vector2(0, picture_height)
 		status.size = Vector2(size.x, status_height)
@@ -437,7 +378,7 @@ func layout(is_wide: bool) -> void:
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
 	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
 	scene.set_wide(wide)
-	phrase_menu.layout(wide, box.position.y if is_timed and not wide else picture.size.y)
+	phrase_menu.layout(wide, picture.size.y)
 	stats_menu.layout(wide, picture.size.y)
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
