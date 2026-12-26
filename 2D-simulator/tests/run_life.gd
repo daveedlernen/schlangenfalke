@@ -320,6 +320,7 @@ func _test_greeter() -> void:
 	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
 	_check("the screen holds still during the shift", place.is_timed(), true)
 	place._first_person()
+	_check("the LLM doesn't know what time it is", "\n".join(place.describe()).contains(run.clock()), false)
 	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
 	for i: int in 20:
 		_do("customer", "good_day" if run.life["person"]["kind"] == "arrives" else "goodbye")

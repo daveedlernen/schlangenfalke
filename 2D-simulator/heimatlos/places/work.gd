@@ -291,6 +291,10 @@ func what_is_next() -> String:
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
+	if _is_serving():
+		# The first line has the time, and then "Guten Morgen!" at 10:00 is a mistake for the
+		# LLM. The customers look at the clock themselves, see _fits().
+		lines.remove_at(0)
 	lines.append("The player is at work, at the door of the supermarket.")
 	if _is_serving() and Run.life["person"]["kind"] == "pays":
 		lines.append("The customer has put everything on the till and waits for the player to say a price.")
