@@ -41,7 +41,9 @@ func _pick_table() -> Array:
 	for i: int in SEATS.size():
 		var coats: Array = Person.COATS.filter(func(coat: String) -> bool:
 			return table.is_empty() or coat != table[-1]["look"])
-		table.append({ "look": coats.pick_random(), "wears": Person.pick_clothes() })
+		var person: Dictionary = Person.roll()
+		person["look"] = coats.pick_random()
+		table.append(person)
 	return table
 
 

@@ -11,23 +11,27 @@ extends "res://heimatlos/places/work.gd"
 # with the same customer going, and what they thought of your words. Then you go on to the
 # next customer. The time doesn't wait for that.
 
-# Where things are, on a phone and on a wide screen.
-const DOOR_AT: Array[Vector2] = [Vector2(0, 8), Vector2(-20, 8)]
-const IN_DOOR_AT: Array[int] = [4, -17]   # someone who has just come in
-const ARRIVES_AT: Array[int] = [4, -2]
-const LEAVES_AT: Array[int] = [54, 61]
-const FLOOR: int = 28   # where a person's picture starts, so that they stand on the floor
-const PERSON_WIDTH: int = 19
-const DOOR_WIDTH: int = 26
+# The parts of the store that are always on the screen. A wide screen shows all of it. A phone
+# shows the side that Heimatlos looks at: the door or the shelves.
+const ALL: Rect2 = Rect2(-2, 1, 100, 62)
+const DOOR_SIDE: Rect2 = Rect2(2, 0, 65, 64)
+const SHELF_SIDE: Rect2 = Rect2(31, 0, 65, 64)
+
+# Where people stand. A person's picture starts here, on the left and at the top.
+const FLOOR: int = 26   # so that their feet are on the floor
+const ALONE_AT: int = 38
+const HEIMATLOS_AT: int = 41
+const ARRIVES_AT: int = 5
+const LEAVES_AT: int = 70
+# Where Heimatlos is in the picture. From the side it's without the hand that waves.
+const FROM_THE_FRONT: Rect2 = Rect2(2, 0, 21, 32)
+const FROM_THE_SIDE: Rect2 = Rect2(10, 0, 14, 32)
 
 # How many real seconds the 24 minutes of a sentence take.
 const STEP: float = Run.SHIFT_SECONDS / (Run.SENTENCES - Run.LUNCH_SENTENCES)
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
-# The room, on a phone and on a wide screen.
-@export var rooms: Array[Texture2D]
-@export var from_the_front: Texture2D
 @export var door_shut: Texture2D
 @export var door_open: Texture2D
 # What you hear when someone comes up to you, and after the right and the wrong words.
@@ -41,6 +45,11 @@ var _is_going: bool = false
 var _is_in_door: bool = false
 # How many seconds ago the clock went further.
 var _since_step: float = 0
+
+
+func _init() -> void:
+	super()
+	view_wide = ALL
 
 
 func introduction() -> Dictionary:
@@ -120,7 +129,10 @@ func finish_turn() -> void:
 
 
 func where_you_are() -> Rect2:
-	return Rect2($Heimatlos.position, from_the_front.get_size())
+	if Run.life["person"].is_empty():
+		return Rect2(Vector2(ALONE_AT, FLOOR) + FROM_THE_FRONT.position, FROM_THE_FRONT.size)
+	var x: float = Person.WIDTH - FROM_THE_SIDE.end.x if looks_right() else FROM_THE_SIDE.position.x
+	return Rect2(Vector2(HEIMATLOS_AT + x, FLOOR), FROM_THE_SIDE.size)
 
 
 # After whoever is in front of you, or after whoever is going.
@@ -176,15 +188,15 @@ func _play_one_of(sounds: Array[AudioStream], player: AudioStreamPlayer) -> void
 
 
 func draw() -> void:
-	$Room.texture = rooms[1 if wide else 0]
-	$Door.position = DOOR_AT[1 if wide else 0]
 	var person: Dictionary = Run.life["person"]
-	$Heimatlos.texture = from_the_front if person.is_empty() else greeter
-	$Heimatlos.flip_h = not looks_right()
-	$Customer.visible = not person.is_empty()
+	var is_alone: bool = person.is_empty()
+	view_tall = SHELF_SIDE if looks_right() and not is_alone else DOOR_SIDE
+	$Heimatlos.frame_coords = Vector2i(1 if Run.life["eyes"] == 100 else 0, 0 if is_alone else 1)
+	_place($Heimatlos, ALONE_AT if is_alone else HEIMATLOS_AT, looks_right() and not is_alone)
+	$Customer.visible = not is_alone
 	if $Customer.visible:
-		$Customer.dress("side", person["look"], person.get("wears", []))
-		_place_customer()
+		$Customer.show_person(person)
+		_place($Customer, _where_they_are(), _is_coming("arrives"))
 	$Door.texture = door_open if _is_in_door or (_is_going and _is_coming("leaves")) else door_shut
 
 
@@ -192,28 +204,15 @@ func _is_coming(kind: String) -> bool:
 	return Run.life["person"].get("kind") == kind
 
 
-func _place_customer() -> void:
-	var size_now: int = 1 if wide else 0
-	var x: float
-	if _is_going:
-		x = _where_they_go()
-	elif _is_coming("arrives"):
-		x = (IN_DOOR_AT if _is_in_door else ARRIVES_AT)[size_now]
-	else:
-		x = LEAVES_AT[size_now]
-	_place($Customer, x, _is_coming("arrives"))
-
-
-# Half out of the picture, or in the door if that's further in.
-func _where_they_go() -> float:
+# Whoever comes in goes on to the shelves, half out of the picture, and whoever leaves is in
+# the door after that.
+func _where_they_are() -> float:
 	if _is_coming("arrives"):
-		return edges.y - PERSON_WIDTH / 2.0
-	var door: float = DOOR_AT[1 if wide else 0].x
-	var outside: float = edges.x - PERSON_WIDTH / 2.0
-	return outside if outside > door - DOOR_WIDTH / 2.0 else door
+		return edges.y - Person.WIDTH / 2.0 if _is_going else float(ARRIVES_AT)
+	return ARRIVES_AT if _is_going else LEAVES_AT
 
 
-# In the pictures everyone looks to the left, so whoever goes to the right is turned around.
-func _place(someone: Node2D, x: float, goes_right: bool) -> void:
-	someone.scale.x = -1 if goes_right else 1
-	someone.position = Vector2(floorf(x) + (PERSON_WIDTH if goes_right else 0), FLOOR)
+# In the pictures everyone looks to the left, so whoever looks to the right is turned around.
+func _place(someone: Node2D, x: float, to_the_right: bool) -> void:
+	someone.scale.x = -1 if to_the_right else 1
+	someone.position = Vector2(floorf(x) + (Person.WIDTH if to_the_right else 0), FLOOR)

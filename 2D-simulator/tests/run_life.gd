@@ -39,6 +39,7 @@ func _start() -> void:
 	_test_store()
 	_test_night()
 	_test_pictures()
+	_test_people()
 	_test_better_job()
 	_test_price()
 	_test_phrases()
@@ -51,6 +52,11 @@ func _start() -> void:
 		place.free()
 	print("\n%d of %d right" % [total - wrong, total])
 	quit(1 if wrong > 0 else 0)
+
+
+# For what's rolled by chance.
+func _check_near(what: String, is_now: float, should_be: float) -> void:
+	_check(what, absf(is_now - should_be) < 4 * sqrt(should_be), true)
 
 
 func _check(what: String, is_now: Variant, should_be: Variant) -> void:
@@ -79,6 +85,10 @@ func _open_place() -> void:
 		root.add_child(place)
 		if not place.can_talk():
 			place._first_person()   # the greeter is alone until Start and a moment after
+
+
+func _customer(kind: String) -> Dictionary:
+	return { "kind": kind, "wears": ["beanie"], "eyes": 100, "bone": [-5, 0], "look": "plum", "scene": "", "price": 3 }
 
 
 # A sentence without a mistake. Returns why it wasn't possible, or "".
@@ -296,15 +306,15 @@ func _test_work() -> void:
 	_do("player", "goes_work")
 	_make_mistake()
 	_check("a customer who gets a mistake doesn't pay", run.life["money"], 1)
-	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+	run.life["person"] = _customer("arrives")
 	place.apply([{ "node": "customer", "to": "good_day" }, { "node": "customer", "to": "hello" }])
 	_check("two greetings in one sentence pay once", run.life["money"], 2)
 	run.life["money"] = 1
-	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
+	run.life["person"] = _customer("leaves")
 	_do("customer", "good_day")
 	_check("a customer who gets the wrong words doesn't pay", run.life["money"], 1)
 	run.life["used"] = 6
-	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+	run.life["person"] = _customer("arrives")
 	_do("customer", "good_morning")
 	_check("it isn't morning after 12:00", run.life["money"], 1)
 	_check("lunch comes after that", place._is_serving(), true)
@@ -356,21 +366,33 @@ func _test_greeter() -> void:
 	_check("the door opens with a sound for someone who comes in, and shuts when you talk", as_expected, true)
 
 	var customer: Node2D = place.get_node("Customer")
-	run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+	run.life["person"] = _customer("arrives")
 	place.start_turn()
 	_check("you look at someone who comes in", [place.is_feedback(), place.looks_right()], [false, false])
+	_check("and a phone shows the door", place.view_tall, place.DOOR_SIDE)
 	sound.stop()
 	place.apply([{ "node": "customer", "to": "good_day" }])
-	_check("then you see them go in, and look after them", [place.is_feedback(), place.looks_right(), customer.visible, customer.position.x > 60, door.texture == place.door_shut], [true, true, true, true, true])
+	_check("then you see them go in, and look after them", [place.is_feedback(), place.looks_right(), customer.visible, customer.position.x > place.edges.y, door.texture == place.door_shut], [true, true, true, true, true])
+	_check("and a phone shows the shelves", place.view_tall, place.SHELF_SIDE)
 	place.finish_turn()
 	_check("before the next one comes", place.is_feedback(), false)
-	run.life["person"] = { "kind": "leaves", "look": "plum", "scene": "", "price": 3 }
+	run.life["person"] = _customer("leaves")
 	place.start_turn()
 	sound.stop()
 	place.apply_mistake()
-	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x < 0, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
+	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x == place.ARRIVES_AT, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
+	_check("they have a body, arms and a hat", customer.get_child_count(), 3)
+	var hat: Sprite2D = customer.get_child(2)
+	_check("in their own colors", [hat.frame, hat.material.get_shader_parameter("bone").to_html(false), hat.material.get_shader_parameter("thing").to_html(false)], [1, "edd9a6", "960018"])
 	place.pass_time(120)
 	_check("the time doesn't wait for you to go on", [place.is_feedback(), place.seconds_left(), run.life["person"]], [false, 0.0, {}])
+	var eyes: Array = []
+	for gender: String in ["male", "female"]:
+		run.new_life(gender, "greeter", true)
+		run.life["place"] = "work"
+		place.draw()
+		eyes.append([run.life["eyes"], place.get_node("Heimatlos").frame_coords.x])
+	_check("Heimatlos has the eyes that go with their gender", eyes, [[100, 1], [50, 0]])
 
 
 func _test_debug() -> void:
@@ -403,7 +425,7 @@ func _test_sounds() -> void:
 	var last: AudioStream = null
 	var repeated: bool = false
 	for i: int in 200:
-		run.life["person"] = { "kind": "arrives", "look": "plum", "scene": "", "price": 3 }
+		run.life["person"] = _customer("arrives")
 		var said: String = ["good_day", "goodbye", ""].pick_random()
 		if said.is_empty():
 			place.apply_mistake()
@@ -516,13 +538,10 @@ func _test_pictures() -> void:
 			missing.append(item)
 	# These need the autoloads too, so they can't be named here.
 	var person: GDScript = load("res://heimatlos/person.gd")
-	var things: Array = person.RARE_HATS.duplicate()
-	for row: String in person.WEAR:
-		things.append_array(person.WEAR[row])
-	for thing: String in things:
-		for view: String in person.SKELETON:
-			if not ResourceLoader.exists("res://heimatlos/images/wear/%s/%s.png" % [view, thing]):
-				missing.append(thing)
+	var things: Array = person.THINGS.keys()
+	for thing: String in things + [person.EMPTY_HANDS]:
+		if not ResourceLoader.exists("res://heimatlos/images/people/%s.png" % thing):
+			missing.append(thing)
 	_check("everything has a picture", missing, [])
 
 	_new_life()
@@ -535,13 +554,6 @@ func _test_pictures() -> void:
 					unknown.append(thing)
 	_check("the texts only mention clothes that exist", unknown, [])
 
-	var by_chance: Dictionary = {}
-	for i: int in 2000:
-		for thing: String in person.pick_clothes():
-			by_chance[thing] = true
-	_check("everything is worn sometimes, but a full bag only when leaving", by_chance.size(), things.size() - 1)
-	_check("nobody carries a full bag by chance", by_chance.has("shopping_bag"), false)
-
 	var sold: Dictionary = {}
 	var sizes: Dictionary = {}
 	for i: int in 500:
@@ -551,6 +563,94 @@ func _test_pictures() -> void:
 			sold[item] = true
 	_check("the store sells everything at some point", sold.size(), Food.ALL.size())
 	_check("and always eight things a day", sizes.keys(), [8])
+
+
+# Rolls so many people that chance hardly matters, always the same ones.
+func _test_people() -> void:
+	seed(1)
+	var person: GDScript = load("res://heimatlos/person.gd")
+	var many: int = 20000
+	var genders: Dictionary = { "male": 0, "female": 0, "nonbinary": 0 }
+	var tall: Dictionary = genders.duplicate()
+	var worn: Dictionary = { "male": {}, "female": {}, "nonbinary": {} }
+	var rows: Dictionary = {}
+	var rare: int = 0
+	var steps: Dictionary = {}
+	var is_doubled: bool = false
+	var free_mouths: int = 0
+	var full_mouths: int = 0
+	for i: int in many:
+		var someone: Dictionary = person.roll()
+		var gender: String = someone["gender"]
+		genders[gender] += 1
+		if someone["eyes"] == 100:
+			tall[gender] += 1
+		for step: int in someone["bone"]:
+			steps[step] = steps.get(step, 0) + 1
+		var taken: Array = []
+		for thing: String in someone["wears"]:
+			var row: String = person.THINGS[thing]["row"]
+			is_doubled = is_doubled or row in taken
+			taken.append(row)
+			rows[row] = rows.get(row, 0) + 1
+			rare += 1 if person.THINGS[thing].has("rare") else 0
+			worn[gender][thing] = true
+		if someone["wears"].any(func(thing: String) -> bool: return person.THINGS[thing].has("at_mouth")):
+			full_mouths += 1 if "mouth" in taken else 0
+		else:
+			free_mouths += 1
+	_check_near("2% are non-binary", genders["nonbinary"], many * 0.02)
+	_check_near("the rest are men and women, half and half", genders["male"], many * 0.49)
+	_check_near("5 in 6 men have the 100 eyes", tall["male"], genders["male"] * 0.825)
+	_check_near("5 in 6 women have the 50 eyes", genders["female"] - tall["female"], genders["female"] * 0.845)
+	_check_near("non-binary people have either", tall["nonbinary"], genders["nonbinary"] * 0.49)
+	_check_near("the head has something as often as it should", rows["head"], many * person.CHANCES["head"])
+	_check_near("and the eyes", rows["eyes"], many * person.CHANCES["eyes"])
+	_check_near("and the neck", rows["neck"], many * person.CHANCES["neck"])
+	_check_near("and the hand", rows["hand"], many * person.CHANCES["hand"])
+	_check_near("and the mouth, if nothing is held up to it", rows["mouth"], free_mouths * person.CHANCES["mouth"])
+	_check("and never if something is", full_mouths, 0)
+	_check_near("few hats are rare ones", rare, rows["head"] * person.RARE)
+	_check("nobody has two things in the same place", is_doubled, false)
+
+	var by_chance: Array = person.THINGS.keys().filter(func(thing: String) -> bool: return thing != "shopping_bag")
+	for gender: String in worn:
+		var can_have: Array = by_chance.filter(func(thing: String) -> bool:
+			return gender == "nonbinary" or person.THINGS[thing].get("who", gender) == gender)
+		var has: Array = worn[gender].keys()
+		can_have.sort()
+		has.sort()
+		_check("%s: everything they can wear, and nothing else" % gender, has, can_have)
+
+	_check("there are 11 steps of bone color", steps.size(), 11)
+	_check_near("Heimatlos's step comes up the most", steps[0], many * 2 * 0.225)
+	_check("a far end hardly ever does", steps[-5] + steps[5] < many * 2 * 0.015, true)
+	var bone: Callable = func(warm: int, light: int, health: String) -> Array:
+		return person.bone_colors([warm, light], health).map(func(color: Color) -> String: return color.to_html(false))
+	_check("the middle is Heimatlos", bone.call(0, 0, "healthy"), ["ecedf0", "bec1ca"])
+	_check("the warmest", bone.call(-5, 0, "healthy"), ["edd9a6", "bda87a"])
+	_check("both steps are added", bone.call(-2, -1, "healthy"), ["ece3cd", "bfb194"])
+	_check("sick", bone.call(0, 0, "sick"), ["b2c4aa", "8ca184"])
+	_check("dying", bone.call(0, 0, "dying"), ["5e5f60", "4c4d51"])
+	_check("everyone is the same when they're dead", bone.call(5, 5, "dead"), ["000000", "000000"])
+	_check("die Melone is red", person.colors_of("bowler")[0].to_html(false), "960018")
+
+	var work: GDScript = load("res://heimatlos/places/work.gd")
+	for text: Array in [["An old man comes in out of the rain.", "male"], ["A woman with a handbag comes in.", "female"],
+			["A boy runs through the door.", "male"], ["A customer comes in.", ""]]:
+		_check("who it is: " + text[0], work.who_is(text[0]), text[1])
+	var wrong_people: Array = []
+	for kind: String in work.PEOPLE:
+		for scene: String in work.PEOPLE[kind]["scene"]:
+			for i: int in 50:
+				var wears: Array = work.PEOPLE[kind]["scene"][scene]
+				var someone: Dictionary = person.roll(wears, work.who_is(scene))
+				if not wears.all(func(thing: String) -> bool: return thing in someone["wears"]) \
+						or not work.who_is(scene) in ["", someone["gender"]] \
+						or "pipe" in someone["wears"] and not (wears.is_empty() and work.who_is(scene).is_empty()):
+					wrong_people.append(scene)
+	_check("and the people fit the texts", wrong_people, [])
+	randomize()
 
 
 func _test_better_job() -> void:

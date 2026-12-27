@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxn7w1pl3cgho"
-path="res://.godot/imported/entrance_tall.png-1c8d55e196fdf96b90eb579ef8cd98f9.ctex"
+uid="uid://dsmpw0a1h860s"
+path="res://.godot/imported/hair_bow.png-f5d026c403e2c429c207a997896d9203.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://heimatlos/images/entrance_tall.png"
-dest_files=["res://.godot/imported/entrance_tall.png-1c8d55e196fdf96b90eb579ef8cd98f9.ctex"]
+source_file="res://heimatlos/images/people/hair_bow.png"
+dest_files=["res://.godot/imported/hair_bow.png-f5d026c403e2c429c207a997896d9203.ctex"]
 
 [params]
 

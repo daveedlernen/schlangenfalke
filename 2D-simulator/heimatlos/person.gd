@@ -1,62 +1,276 @@
 class_name Person
 extends Node2D
-# A skeleton with a coat and things to wear. Everyone at the door and in the cafeteria is
-# one of these. The pictures of the things are images/wear/<view>/<name>.png. They're
-# all the same size and fit over the same skeleton, so any of them go together.
+# A skeleton with things to wear. Everyone at the door and in the cafeteria is one of these.
+#
+# The greeter's customers have the new look, see show_person(). The guard, the cashier and
+# the cafeteria still have the old one, see dress(). There, everyone has a coat, and the
+# pictures of the things are images/wear/<view>/<name>.png. They're all the same size and
+# fit over the same skeleton, so any of them go together.
 
 const COATS: Array[String] = ["plum", "teal", "rust", "forest"]
 
-# What there is to wear. Nobody has two things from the same row.
-const WEAR: Dictionary = {
-	"head": [
-		"beanie", "flat_cap", "baseball_cap", "bowler", "straw_hat", "sun_hat", "beret", "fur_hat", "headscarf",
-		"bike_helmet", "hair_bow", "flower", "headphones",
-	],
-	"eyes": ["round_glasses", "sunglasses", "monocle", "eye_patch"],
-	"mouth": ["moustache", "beard", "pipe"],
-	"neck": ["scarf", "tie", "bow_tie", "necklace", "apron"],
-	"hand": ["backpack", "handbag", "briefcase", "umbrella", "cane", "balloon", "shopping_bag"],
-}
-# These are only on someone's head once in a while.
-const RARE_HATS: Array[String] = [
-	"top_hat", "tirol_hat", "cowboy_hat", "chef_hat", "hard_hat", "crown", "party_hat", "santa_hat",
+# Everyone you meet is rolled by chance, see roll(). Whether someone is a man, a woman or
+# non-binary is only about how they look, and nobody asks. 2 in 100 are non-binary, and the
+# rest are men and women, half and half.
+const NONBINARY: float = 0.02
+# How tall people are on average, and how far apart they usually are, in centimeters.
+const HEIGHTS: Dictionary = { "male": [175.3, 7.48], "female": [161.3, 6.9] }
+# From this height up someone has the eyes called 100 and the taller head, and below it the
+# eyes called 50. That's 100 for about 5 in 6 men, and 50 for about 5 in 6 women.
+const TALL: float = 168.3
+
+# The color of someone's bone is two steps, from -5 to 5: from warm to cool, and from dark
+# to light. 0 is Heimatlos. Each step has the color of the bone and of its shadow.
+const LAST_STEP: int = 5
+# How far from Heimatlos people usually are. The last steps come up about 1 in 200 times.
+const SPREAD: float = 1.75
+const WARM_TO_COOL: Array[Array] = [
+	["edd9a6", "bda87a"], ["efdfb5", "c0ae87"], ["f0e3c3", "c2b394"], ["f0e7d0", "c3b8a0"], ["efeadc", "c3bcab"],
+	["ecedf0", "bec1ca"],
+	["eaeefb", "bbc3dd"], ["e0e8fd", "b2bddb"], ["d5e1fe", "a7b4d8"], ["c9d9ff", "9babd5"], ["bcd0ff", "8ea1d0"],
 ]
+const DARK_TO_LIGHT: Array[Array] = [
+	["d9dbe1", "aeafb4"], ["dddfe4", "b1b2b6"], ["e1e2e7", "b4b5b9"], ["e4e6ea", "b6b8bb"], ["e8e9ed", "bababe"],
+	["ecedf0", "bec1ca"],
+	["f0f1f3", "c2c5ce"], ["f4f4f6", "c6c9d1"], ["f7f8f9", "cacdd4"], ["fbfbfc", "ced1d7"], ["ffffff", "d3d5da"],
+]
+# What's left of someone's own color, and what is added to the red, green and blue of the
+# bone and of its shadow. In the end everyone is the same black.
+const HEALTH: Dictionary = {
+	"healthy": { "own": 1.0, "adds": [[0, 0, 0], [0, 0, 0]] },
+	"sick": { "own": 0.8, "adds": [[-11, 6, -22], [-12, 7, -30]] },
+	"dying": { "own": 0.4, "adds": [[0, 0, 0], [0, 0, 0]] },
+	"dead": { "own": 0.0, "adds": [[0, 0, 0], [0, 0, 0]] },
+}
+
+# The color of a thing is the gender of its German word, and the second one is its other
+# shade. Only things have these colors, never people. What's plural, like die Handschuhe,
+# and what has more than one correct gender, like der/das Joghurt, have their own.
+const COLORS: Dictionary = {
+	"der": ["003153", "2c5f88"],
+	"die": ["960018", "5f0a1c"],
+	"das": ["00663a", "003d23"],
+	"plural": ["d6910d", "95610b"],
+	"more than one": ["620654", "3a0333"],
+}
+
+# What there is to wear, with its German noun. Nobody has two things from the same row.
+# "who" is there if only men or only women have it. Non-binary people can have anything.
+# The "rare" hats are only on someone's head once in a while, and what's "at_mouth" is held
+# up so high that there's no room for something in the mouth.
+const THINGS: Dictionary = {
+	"beanie": { "row": "head", "article": "die", "noun": "Mütze" },
+	"baseball_cap": { "row": "head", "article": "die", "noun": "Baseballkappe" },
+	"beret": { "row": "head", "article": "die", "noun": "Baskenmütze" },
+	"fur_hat": { "row": "head", "article": "die", "noun": "Pelzmütze" },
+	"straw_hat": { "row": "head", "article": "der", "noun": "Strohhut" },
+	"bike_helmet": { "row": "head", "article": "der", "noun": "Fahrradhelm" },
+	"headphones": { "row": "head", "article": "der", "noun": "Kopfhörer" },
+	"bowler": { "row": "head", "article": "die", "noun": "Melone", "who": "male" },
+	"flat_cap": { "row": "head", "article": "die", "noun": "Schiebermütze", "who": "male" },
+	"headscarf": { "row": "head", "article": "das", "noun": "Kopftuch", "who": "female" },
+	"sun_hat": { "row": "head", "article": "der", "noun": "Sonnenhut", "who": "female" },
+	"hair_bow": { "row": "head", "article": "die", "noun": "Haarschleife", "who": "female" },
+	"flower": { "row": "head", "article": "die", "noun": "Blume", "who": "female" },
+	"headband": { "row": "head", "article": "das", "noun": "Stirnband" },
+	"earmuffs": { "row": "head", "article": "plural", "noun": "Ohrenschützer" },
+	"earrings": { "row": "head", "article": "plural", "noun": "Ohrringe" },
+	"tiara": { "row": "head", "article": "das", "noun": "Diadem", "who": "female" },
+	"cowboy_hat": { "row": "head", "article": "der", "noun": "Cowboyhut", "rare": true },
+	"hard_hat": { "row": "head", "article": "der", "noun": "Schutzhelm", "rare": true },
+	"party_hat": { "row": "head", "article": "der", "noun": "Partyhut", "rare": true },
+	"chef_hat": { "row": "head", "article": "die", "noun": "Kochmütze", "rare": true },
+	"crown": { "row": "head", "article": "die", "noun": "Krone", "rare": true },
+	"top_hat": { "row": "head", "article": "der", "noun": "Zylinder", "who": "male", "rare": true },
+	"tirol_hat": { "row": "head", "article": "der", "noun": "Tirolerhut", "who": "male", "rare": true },
+
+	"round_glasses": { "row": "eyes", "article": "die", "noun": "Brille" },
+	"sunglasses": { "row": "eyes", "article": "die", "noun": "Sonnenbrille" },
+	"eye_patch": { "row": "eyes", "article": "die", "noun": "Augenklappe" },
+	"monocle": { "row": "eyes", "article": "das", "noun": "Monokel", "who": "male" },
+
+	"pipe": { "row": "mouth", "article": "die", "noun": "Pfeife", "who": "male", "smokes": true },
+	"cigarillo": { "row": "mouth", "article": "more than one", "noun": "Zigarillo", "smokes": true },
+	"gum": { "row": "mouth", "article": "more than one", "noun": "Kaugummi" },
+
+	"scarf": { "row": "neck", "article": "der", "noun": "Schal" },
+	"neckerchief": { "row": "neck", "article": "das", "noun": "Halstuch" },
+	"apron": { "row": "neck", "article": "die", "noun": "Schürze" },
+	"tie": { "row": "neck", "article": "die", "noun": "Krawatte", "who": "male" },
+	"bow_tie": { "row": "neck", "article": "die", "noun": "Fliege", "who": "male" },
+	"necklace": { "row": "neck", "article": "die", "noun": "Halskette", "who": "female" },
+
+	"backpack": { "row": "hand", "article": "der", "noun": "Rucksack" },
+	"umbrella": { "row": "hand", "article": "der", "noun": "Regenschirm" },
+	"cane": { "row": "hand", "article": "der", "noun": "Stock" },
+	"balloon": { "row": "hand", "article": "der", "noun": "Luftballon" },
+	"briefcase": { "row": "hand", "article": "die", "noun": "Aktentasche", "who": "male" },
+	"handbag": { "row": "hand", "article": "die", "noun": "Handtasche", "who": "female" },
+	"skateboard": { "row": "hand", "article": "das", "noun": "Skateboard" },
+	"bracelet": { "row": "hand", "article": "das", "noun": "Armband" },
+	"crutches": { "row": "hand", "article": "plural", "noun": "Krücken" },
+	"balloons": { "row": "hand", "article": "plural", "noun": "Luftballons" },
+	"book": { "row": "hand", "article": "das", "noun": "Buch", "at_mouth": true },
+	"phone": { "row": "hand", "article": "das", "noun": "Handy", "at_mouth": true },
+	"present": { "row": "hand", "article": "das", "noun": "Geschenk", "at_mouth": true },
+	"gloves": { "row": "hand", "article": "plural", "noun": "Handschuhe", "at_mouth": true },
+	"flowers": { "row": "hand", "article": "plural", "noun": "Blumen", "at_mouth": true },
+	"yogurt": { "row": "hand", "article": "more than one", "noun": "Joghurt", "at_mouth": true },
+	"scepter": { "row": "hand", "article": "more than one", "noun": "Zepter", "at_mouth": true },
+	"lasso": { "row": "hand", "article": "more than one", "noun": "Lasso", "at_mouth": true },
+	"cola": { "row": "hand", "article": "more than one", "noun": "Cola", "at_mouth": true },
+	"cookie": { "row": "hand", "article": "more than one", "noun": "Keks", "at_mouth": true },
+	"shopping_bag": { "row": "hand", "article": "die", "noun": "Einkaufstasche", "at_mouth": true },
+}
+# How many people wear something from each row, and how many of the hats are rare ones.
+# The mouth is last because of what's "at_mouth".
+const CHANCES: Dictionary = { "head": 0.65, "eyes": 0.35, "neck": 0.35, "hand": 0.4, "mouth": 0.3 }
 const RARE: float = 0.15
-# How many people wear something from each row.
-const CHANCES: Dictionary = { "head": 0.65, "eyes": 0.35, "mouth": 0.3, "neck": 0.35, "hand": 0.4 }
 # A full shopping bag always means that someone is leaving, so nobody has one by chance.
 const NEVER_BY_CHANCE: Array[String] = ["shopping_bag"]
 
-# Where the skeleton is in the pictures of the things. On the side they look to the right,
+# The pictures of the new look are images/people/<name>.png. A person is 24 pixels wide and 32
+# tall and looks to the left, and there's more room around them for things that stick out.
+# The left half is for the eyes called 50 and the right half for the ones called 100.
+# What someone holds comes with the whole body, because that's different with a bag in both
+# arms and with a hand in the air. The upper half is behind what's around the neck, and the
+# lower half, with the arm, is in front of it.
+const WIDTH: int = 24
+const ROOM: Vector2 = Vector2(12, 16)   # how much there is on the left and above
+const EMPTY_HANDS: String = "empty"
+# Someone with a full bag leans over it, so what's around the neck is this much further back.
+const LEANS: Dictionary = { "shopping_bag": 3 }
+const SHADER: Shader = preload("res://heimatlos/person.gdshader")
+
+# Where the skeleton is in the old pictures of the things. On the side they look to the right,
 # and a customer looks to the left, so those are turned around.
 const SKELETON: Dictionary = { "front": Vector2(18, 20), "side": Vector2(19, 20) }
 
 
-# Someone with these things, and by chance some others that go with them. A text that
-# already says who it is, like an old woman, doesn't get a beard by chance.
-static func pick_clothes(wears: Array = []) -> Array:
-	var result: Array = wears.duplicate()
-	for row: String in WEAR:
-		var options: Array = WEAR[row]
-		if row == "head" and randf() < RARE:
-			options = RARE_HATS
-		if row == "mouth" and not wears.is_empty() or _row_is_taken(row, wears) or randf() >= CHANCES[row]:
-			continue
-		result.append(options.filter(func(thing: String) -> bool: return not thing in NEVER_BY_CHANCE).pick_random())
+# Someone new. If a text already says who it is or what they have on, that stays, and only
+# the rest is by chance. "eyes" is 50 or 100, and "bone" is the two steps for bone_colors().
+static func roll(wears: Array = [], gender: String = "") -> Dictionary:
+	var who: String = _pick_gender() if gender.is_empty() else gender
+	return {
+		"gender": who,
+		"eyes": 100 if _pick_height(who) >= TALL else 50,
+		"bone": [_pick_step(), _pick_step()],
+		"wears": _pick_clothes(wears, who, not gender.is_empty()),
+	}
+
+
+# Heimatlos has the eyes that go with their gender, and either ones if they're non-binary.
+static func eyes_of_heimatlos(gender: String) -> int:
+	return { "male": 100, "female": 50 }.get(gender, [50, 100].pick_random())
+
+
+# The color of the bone and of its shadow, for the two steps from roll().
+static func bone_colors(steps: Array, health: String = "healthy") -> Array[Color]:
+	var result: Array[Color] = []
+	for part: int in 2:
+		var warm: Color = Color(WARM_TO_COOL[steps[0] + LAST_STEP][part])
+		var light: Color = Color(DARK_TO_LIGHT[steps[1] + LAST_STEP][part])
+		var middle: Color = Color(WARM_TO_COOL[LAST_STEP][part])
+		var color: Color = Color.BLACK
+		for i: int in 3:
+			var own: float = clampf(warm[i] + light[i] - middle[i], 0, 1) * 255
+			color[i] = clampi(roundi(own * HEALTH[health]["own"]) + HEALTH[health]["adds"][part][i], 0, 255) / 255.0
+		result.append(color)
 	return result
 
 
-static func _row_is_taken(row: String, wears: Array) -> bool:
-	return wears.any(func(thing: String) -> bool:
-		return thing in WEAR[row] or (row == "head" and thing in RARE_HATS))
+# The two colors of something to wear.
+static func colors_of(thing: String) -> Array[Color]:
+	var colors: Array = COLORS[THINGS[thing]["article"]]
+	return [Color(colors[0]), Color(colors[1])]
 
 
+static func _pick_gender() -> String:
+	return "nonbinary" if randf() < NONBINARY else HEIGHTS.keys().pick_random()
+
+
+# Non-binary people can be as tall as anyone.
+static func _pick_height(gender: String) -> float:
+	var height: Array = HEIGHTS[gender if HEIGHTS.has(gender) else HEIGHTS.keys().pick_random()]
+	return randfn(height[0], height[1])
+
+
+static func _pick_step() -> int:
+	var step: int = roundi(randfn(0, SPREAD))
+	return step if absi(step) <= LAST_STEP else _pick_step()
+
+
+# If a text says who it is, like a boy or an old woman, they don't smoke by chance.
+static func _pick_clothes(wears: Array, gender: String, is_told: bool) -> Array:
+	var result: Array = wears.duplicate()
+	for row: String in CHANCES:
+		var is_taken: bool = result.any(func(thing: String) -> bool:
+			return THINGS[thing]["row"] == row or row == "mouth" and THINGS[thing].has("at_mouth"))
+		if is_taken or randf() >= CHANCES[row]:
+			continue
+		var is_rare: bool = row == "head" and randf() < RARE
+		var options: Array = THINGS.keys().filter(func(thing: String) -> bool:
+			return THINGS[thing]["row"] == row and THINGS[thing].has("rare") == is_rare \
+					and not thing in NEVER_BY_CHANCE and _can_wear(thing, gender) \
+					and not (THINGS[thing].has("smokes") and (is_told or not wears.is_empty())))
+		if not options.is_empty():
+			result.append(options.pick_random())
+	return result
+
+
+static func _can_wear(thing: String, gender: String) -> bool:
+	return gender == "nonbinary" or THINGS[thing].get("who", gender) == gender
+
+
+# The new look, from the side, for someone from roll().
+func show_person(person: Dictionary) -> void:
+	for old: Node in get_children():
+		old.free()
+	var wears: Array = person["wears"]
+	var in_hand: Array = wears.filter(func(thing: String) -> bool: return THINGS[thing]["row"] == "hand")
+	var body: String = EMPTY_HANDS if in_hand.is_empty() else in_hand[0]
+	_put(body, person, 2, 0)
+	for thing: String in wears:
+		if THINGS[thing]["row"] == "neck":
+			_put(thing, person).position.x += LEANS.get(body, 0)
+	_put(body, person, 2, 1)
+	for row: String in ["eyes", "mouth", "head"]:
+		for thing: String in wears:
+			if THINGS[thing]["row"] == row:
+				_put(thing, person)
+
+
+func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0) -> Sprite2D:
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.texture = load("res://heimatlos/images/people/%s.png" % thing)
+	sprite.hframes = 2
+	sprite.vframes = halves
+	sprite.frame_coords = Vector2i(1 if person["eyes"] == 100 else 0, half)
+	sprite.centered = false
+	sprite.position = -ROOM
+	var paint: ShaderMaterial = ShaderMaterial.new()
+	paint.shader = SHADER
+	var bone: Array[Color] = bone_colors(person["bone"])
+	paint.set_shader_parameter("bone", bone[0])
+	paint.set_shader_parameter("bone_shadow", bone[1])
+	if thing != EMPTY_HANDS:
+		var colors: Array[Color] = colors_of(thing)
+		paint.set_shader_parameter("thing", colors[0])
+		paint.set_shader_parameter("thing_shade", colors[1])
+	sprite.material = paint
+	add_child(sprite)
+	return sprite
+
+
+# The old look. The newer things don't have a picture there.
 func dress(view: String, coat: String, wears: Array) -> void:
 	for old: Node in get_children():
 		old.free()
 	_add("res://heimatlos/images/person_%s%s.png" % ["front_" if view == "front" else "", coat], Vector2.ZERO, false)
 	for thing: String in wears:
-		_add("res://heimatlos/images/wear/%s/%s.png" % [view, thing], -SKELETON[view], view == "side")
+		var file: String = "res://heimatlos/images/wear/%s/%s.png" % [view, thing]
+		if ResourceLoader.exists(file):
+			_add(file, -SKELETON[view], view == "side")
 
 
 func _add(file: String, at: Vector2, turned: bool) -> void:

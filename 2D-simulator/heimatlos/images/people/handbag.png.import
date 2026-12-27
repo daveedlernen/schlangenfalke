@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg8xeebo8g5k0"
-path="res://.godot/imported/greeter_front.png-5c93ae39adc34dfe9f031904dac3f2e3.ctex"
+uid="uid://d37edj2jfwcsu"
+path="res://.godot/imported/handbag.png-825c31119e08194d061c408bc6b371ac.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://heimatlos/images/greeter_front.png"
-dest_files=["res://.godot/imported/greeter_front.png-5c93ae39adc34dfe9f031904dac3f2e3.ctex"]
+source_file="res://heimatlos/images/people/handbag.png"
+dest_files=["res://.godot/imported/handbag.png-825c31119e08194d061c408bc6b371ac.ctex"]
 
 [params]
 

@@ -70,6 +70,7 @@ func exists() -> bool:
 func new_life(gender: String, job: String, stipend: bool) -> void:
 	life = {
 		"gender": gender,
+		"eyes": Person.eyes_of_heimatlos(gender),
 		"job": job,
 		"stipend": stipend,
 		"day": 0,
@@ -423,10 +424,13 @@ func _load() -> void:
 		_update_old_life()
 
 
-# A life that was saved when there were only apples, tuna and sausages.
+# A life that was saved when there were only apples, tuna and sausages, or before Heimatlos had
+# their own eyes.
 func _update_old_life() -> void:
 	if not life.has("stock"):
 		life["stock"] = Food.pick_stock()
+	if not life.has("eyes"):
+		life["eyes"] = Person.eyes_of_heimatlos(life["gender"])
 	if life["pan"] is int:
 		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
 	if life["person"].has("scene"):
@@ -440,4 +444,7 @@ func _whole_numbers(value: Variant) -> Variant:
 	if value is Dictionary:
 		for key: Variant in value:
 			value[key] = _whole_numbers(value[key])
+	if value is Array:
+		for i: int in value.size():
+			value[i] = _whole_numbers(value[i])
 	return value

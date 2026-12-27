@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cj8tqgthvsp8t"
-path="res://.godot/imported/entrance_wide.png-93ca1e2eb4c6d8fa7ac900a88c553709.ctex"
+uid="uid://dn80dduiqvycw"
+path="res://.godot/imported/cookie.png-8b8bf4dfe915d0b829f4bcbe26f88f23.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://heimatlos/images/entrance_wide.png"
-dest_files=["res://.godot/imported/entrance_wide.png-93ca1e2eb4c6d8fa7ac900a88c553709.ctex"]
+source_file="res://heimatlos/images/people/cookie.png"
+dest_files=["res://.godot/imported/cookie.png-8b8bf4dfe915d0b829f4bcbe26f88f23.ctex"]
 
 [params]
 

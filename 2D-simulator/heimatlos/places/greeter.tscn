@@ -2,10 +2,8 @@
 
 [ext_resource type="Script" path="res://heimatlos/places/greeter.gd" id="script"]
 [ext_resource type="Script" path="res://heimatlos/person.gd" id="person"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/greeter.png" id="greeter"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/greeter_front.png" id="from_the_front"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/entrance_tall.png" id="tall"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/entrance_wide.png" id="wide"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/greeter_heimatlos.png" id="heimatlos"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/entrance.png" id="entrance"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/door_shut.png" id="door_shut"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/door_open.png" id="door_open"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/door.wav" id="door"]
@@ -28,32 +26,32 @@
 [node name="Greeter" type="Node2D"]
 texture_filter = 1
 script = ExtResource("script")
-rooms = Array[Texture2D]([ExtResource("tall"), ExtResource("wide")])
-from_the_front = ExtResource("from_the_front")
 door_shut = ExtResource("door_shut")
 door_open = ExtResource("door_open")
 footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
 right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("soft_bell"), ExtResource("coin_in_the_till")])
 wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
-greeter = ExtResource("greeter")
 
 [node name="Room" type="Sprite2D" parent="."]
-position = Vector2(-88, -60)
-texture = ExtResource("tall")
+position = Vector2(-112, -68)
+texture = ExtResource("entrance")
 centered = false
 
 [node name="Door" type="Sprite2D" parent="."]
-position = Vector2(0, 8)
+position = Vector2(5, 5)
 texture = ExtResource("door_shut")
 centered = false
 
 [node name="Heimatlos" type="Sprite2D" parent="."]
-position = Vector2(29, 28)
-texture = ExtResource("from_the_front")
+position = Vector2(38, 26)
+texture = ExtResource("heimatlos")
 centered = false
+offset = Vector2(-12, -16)
+hframes = 2
+vframes = 2
 
 [node name="Customer" type="Node2D" parent="."]
-position = Vector2(54, 28)
+position = Vector2(70, 26)
 script = ExtResource("person")
 
 [node name="Sound" type="AudioStreamPlayer" parent="."]

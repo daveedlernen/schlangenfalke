@@ -13,7 +13,7 @@ const PEOPLE: Dictionary = {
 		"expects": ["hello", "good_morning", "good_day"],
 		"scene": {
 			"A customer comes in.": [],
-			"An old man comes in out of the rain.": ["flat_cap", "beard", "umbrella"],
+			"An old man comes in out of the rain.": ["flat_cap", "umbrella"],
 			"A woman with a handbag comes in.": ["handbag"],
 			"A customer comes in and looks at you.": [],
 			"A student comes in with headphones on.": ["headphones", "backpack"],
@@ -44,7 +44,7 @@ const PEOPLE: Dictionary = {
 	},
 	"smokes": {
 		"expects": ["no_smoking"],
-		"scene": { "Someone lights a cigarette in the doorway.": ["beanie"], "A man walks in with a cigarette.": ["moustache"] },
+		"scene": { "Someone lights a cigarette in the doorway.": ["beanie"], "A man walks in with a cigarette.": [] },
 		"thanks": ["The cigarette goes out."],
 	},
 	"runs": {
@@ -72,6 +72,8 @@ const PEOPLE: Dictionary = {
 		"thanks": ["The person stops and turns around."],
 	},
 }
+# What a text can call someone, and who that is. Everyone else can be anybody.
+const WHO: Dictionary = { "man": "male", "boy": "male", "woman": "female" }
 const COMING: Dictionary = {
 	"greeter": ["arrives", "leaves"],
 	"guard": ["smokes", "runs", "takes photos", "touches", "sneaks off"],
@@ -161,10 +163,18 @@ func _next_person() -> void:
 	var scenes: Array = PEOPLE[kind]["scene"].keys().filter(func(text: String) -> bool:
 		return text != before.get("scene") or PEOPLE[kind]["scene"].size() == 1)
 	var scene: String = scenes.pick_random()
-	Run.life["person"] = {
-		"kind": kind, "look": looks.pick_random(), "wears": Person.pick_clothes(PEOPLE[kind]["scene"][scene]),
-		"scene": scene, "price": randi_range(3, 20),
-	}
+	Run.life["person"] = Person.roll(PEOPLE[kind]["scene"][scene], who_is(scene))
+	Run.life["person"].merge({
+		"kind": kind, "look": looks.pick_random(), "scene": scene, "price": randi_range(3, 20),
+	})
+
+
+# "male" for "An old man comes in out of the rain.", or "" if the text doesn't say.
+static func who_is(scene: String) -> String:
+	for word: String in scene.split(" "):
+		if WHO.has(word):
+			return WHO[word]
+	return ""
 
 
 func deeds() -> Array[Dictionary]:
