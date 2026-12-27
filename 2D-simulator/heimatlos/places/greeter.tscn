@@ -22,6 +22,7 @@
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_dull_thud.wav" id="dull_thud"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_short_buzzer.wav" id="short_buzzer"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_confused_hum.wav" id="confused_hum"]
+[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="Greeter" type="Node2D"]
 texture_filter = 1
@@ -43,6 +44,7 @@ texture = ExtResource("door_shut")
 centered = false
 
 [node name="Heimatlos" type="Sprite2D" parent="."]
+material = ExtResource("palette")
 position = Vector2(38, 26)
 texture = ExtResource("heimatlos")
 centered = false

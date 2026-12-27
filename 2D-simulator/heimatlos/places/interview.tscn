@@ -2,12 +2,23 @@
 
 [ext_resource type="Script" path="res://heimatlos/places/interview.gd" id="script"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/interview.png" id="interview"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_interview.png" id="heimatlos_interview"]
+[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="Interview" type="Node2D"]
 texture_filter = 1
 script = ExtResource("script")
 
-[node name="Office" type="Sprite2D" parent="."]
-position = Vector2(-88, -60)
+[node name="Room" type="Sprite2D" parent="."]
+material = ExtResource("palette")
+position = Vector2(-112, -68)
 texture = ExtResource("interview")
 centered = false
+
+[node name="Heimatlos" type="Sprite2D" parent="."]
+material = ExtResource("palette")
+position = Vector2(4, 23)
+texture = ExtResource("heimatlos_interview")
+centered = false
+hframes = 2
+vframes = 2

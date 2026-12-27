@@ -1,0 +1,322 @@
+# Makes the game's pictures of home, the store, the cafeteria, the interview, the prison and the release office.
+# Rooms are 320x200 and go on to all sides, with 0,0 of the scene at 112,68. Sheets of Heimatlos have a column for the eyes 50 and one for 100.
+from paths import *
+import io,contextlib,os,sys
+with contextlib.redirect_stdout(io.StringIO()):
+    import scenes
+    from env import *
+    import export
+IMG=GAME+'images/'
+X0,Y0,WW,HH=-112,-68,320,200;X1,Y1=X0+WW-1,Y0+HH-1
+GREEN,OG,PURPLE=(ramp(WALLS[k]) for k in('greener','OG','purpler'))
+def big():return S(x0=X0,y0=Y0,w=WW,h=HH)
+def walls(floor=41):
+    g=big();g.box(X0,Y0,X1,2,'B').box(X0,3,X1,36,'C').box(X0,37,X1,39,'B').box(X0,40,X1,40,'A').box(X0,41,X1,Y1,'B')
+    for x in range(X0+1,X1+1,2):g.box(x,2,x,2,'C')
+    return g
+def rgba(h):return tuple(int(h[i:i+2],16) for i in(0,2,4))+(255,)
+def picture(g,ramp_,x0,y0,x1,y1):
+    c={**CO,**ramp_};im=Image.new('RGBA',(x1-x0+1,y1-y0+1))
+    for y in range(y0,y1+1):
+        for x in range(x0,x1+1):
+            k=g.g[y-g.y0][x-g.x0]
+            if k and k!='.':im.putpixel((x-x0,y-y0),rgba(c.get(k,k)))
+    return im
+def save(im,name):
+    p=IMG+name+'.png';os.makedirs(os.path.dirname(p),exist_ok=True);im.save(p)
+def room_(g,ramp_,name):save(picture(g,ramp_,X0,Y0,X1,Y1).convert('RGB'),name)
+def sheet(frames,ramp_,box,name):   # frames[row](tall) gives a blank scene with Heimatlos in it
+    x0,y0,x1,y1=box;w,h=x1-x0+1,y1-y0+1;im=Image.new('RGBA',(2*w,h*len(frames)))
+    for r,f in enumerate(frames):
+        for t in(0,1):
+            g=f(t);out=[(x,y) for y,l in enumerate(g.g) for x,c in enumerate(l) if c and c!='.' and not(x0<=x+g.x0<=x1 and y0<=y+g.y0<=y1)];assert not out,(name,r,t,out[:4])
+            im.paste(picture(g,ramp_,*box),(t*w,r*h))
+    save(im,name)
+def draw(g,d,X,Y,upto=99):
+    for (x,y),c in d.items():
+        if y<=upto:g.box(X+x,Y+y,X+x,Y+y,c)
+def shadow(g,d,X,Y):
+    f=[x for (x,y),c in d.items() if y==31]
+    for y,a,b in((31,min(f)-1,max(f)+1),(32,min(f)-2,max(f)+2),(33,min(f),max(f))):g.box(X+a,Y+y,X+b,Y+y,'A')
+# --- Heimatlos -------------------------------------------------------------------------------------------
+def side__(t,vest=False,stripes=False,arm=17):
+    p=base(E1 if t else E5,bool(t))
+    if vest:
+        for (x,y),c in cells(M()).items():
+            if y>=14 and x>=11 and c in 'RrW#':p.box(x-2,y,x-2,y,c)
+        p.box(8,14,8,18,'#')
+    if arm is not None:p.put(ARM,11,arm)
+    if stripes:stripe(p)
+    return cells(p)
+def head_(t):return {k:c for k,c in cells(fr(PLAIN,'tall') if t else front(E5[1],E5[1],E5[0])).items() if k[1]<=12 and k[0]<=15}
+def head_s(t):return {k:c for k,c in cells(base(E1 if t else E5,bool(t))).items() if k[1]<=13}
+def front__(t,vest=False,stripes=False,arms=True):
+    p=fbase(bool(t),arms=arms)
+    if vest:
+        for (x,y),c in cells(fr(PLAIN,'tall')).items():
+            if 14<=y<=23 and 4<=x<=13 and c in 'RrW':p.box(x,y,x,y,c)
+    if stripes:stripe(p)
+    return p
+# --- the kitchen -----------------------------------------------------------------------------------------
+def kitchen_(day):
+    g=walls()
+    g.box(41,32,X1,34,'D').box(41,35,X1,35,'A').box(41,36,X1,48,'C').box(41,49,X1,50,'A')
+    for x in(56,107,122,137,152,167,182,197):g.box(x,36,x,48,'A')
+    for x in(53,59,104,110,134,140,164,170,194,200):g.box(x,39,x,42,'A')
+    g.box(50,7,69,27,'D')
+    for a,b in((52,59),(61,67)):g.box(a,9,b,25,'L' if day else 'A')
+    g.box(48,28,71,29,'D').box(48,30,71,30,'A')
+    if day:
+        g.put('.XX..\nXXXXX',53,12);g.box(52,20,55,25,'C').box(56,17,59,25,'C').box(61,19,64,25,'C').box(65,16,67,25,'C')
+        for x,y in((57,19),(57,22),(53,22),(62,21),(66,18),(66,21)):g.box(x,y,x,y,'D')
+    else:g.put('.CC\nCC.\nCC.\n.CC',62,11);g.box(54,12,54,12,'C').box(57,18,57,18,'C').box(65,21,65,21,'C')
+    # the stove
+    g.box(72,31,92,31,'A').box(72,32,92,48,'D').box(72,35,92,35,'B').box(75,38,89,45,'A').box(77,40,79,40,'B').box(77,41,78,41,'B').box(92,32,92,48,'B')
+    for x in(75,79,85,89):g.box(x,33,x,33,'A')
+    g.box(8,49,38,50,'A')
+    return g
+FRIDGE=(2,5,39,49)
+def fridge(open_):   # two shelves of 16 pixels, with the food's feet on the rows 29 and 46
+    g=G();g.box(8,5,37,48,'D').box(38,5,39,48,'B').box(8,11,39,11,'A').box(8,49,39,49,'A').box(33,7,34,9,'A')
+    if open_:
+        g.box(10,13,36,47,'C').box(11,14,35,46,'L').box(11,30,35,30,'C')
+        g.box(2,12,6,49,'D').box(7,12,7,48,'B')
+        for y in(18,31,44):g.box(3,y,5,y,'C')
+    else:g.box(33,15,34,25,'A').box(8,48,39,48,'B')
+    return g
+def standing(t):
+    g=G();d=side__(t);shadow(g,d,36,26);draw(g,d,36,26);return g
+def cooking_(t):
+    g=G()
+    for y,a,b in((57,52,67),(58,52,67),(59,54,65)):g.box(a,y,b,y,'A')
+    for y in range(31,58):
+        for x in range(48,74):
+            c=ZK[y][x]
+            if c in '#k' and (y>=39 and x<=66 or 33<=y<=44 and 59<=x<=70):g.box(x+4,y,x+4,y,c)
+    g.put('.WWW\nWWWW\nWWWs\n.WW.',72,28);draw(g,turn(head_s(t)),47,25);return g
+def pan():
+    g=G();g.box(80,28,92,30,'#').box(79,28,93,28,'#').box(81,29,84,29,'k').box(74,29,79,29,'#');return g
+def steam():
+    g=G()
+    for x,y in((1,6),(2,5),(2,4),(1,3),(1,2),(2,1),(7,6),(6,5),(6,4),(7,3),(7,2),(6,1),(6,0)):g.box(x,y,x,y,'L')
+    return g
+# --- the living room -------------------------------------------------------------------------------------
+def living_(day):
+    old=scenes.stand;scenes.stand=lambda *a:None
+    try:m=living(day=day,book=False,apple=False)
+    finally:scenes.stand=old
+    for y in range(8,22):
+        for x in range(71,86):m.box(x,y,x,y,'C')   # the vest is its own picture
+    m.box(79,24,95,36,'C')
+    g=walls();g.put([['B' if False else c for c in r] for r in m.g],0,0);return g
+def vest():
+    g=G()
+    for y in range(8,22):
+        for x in range(71,86):
+            c=ZP[y][x]
+            if c!='C':g.box(x,y,x,y,c)
+    return g
+def sit_(g,t):
+    for y in range(32,58):
+        for x in range(40,60):
+            c=ZS[y][x]
+            if c in '#kWs':g.box(x,y,x,y,c)
+    draw(g,head_(t),40,19)
+def sitting(t):g=G();sit_(g,t);return g
+def reading_(t):
+    m=G();real=scenes.living,scenes.sit
+    scenes.living=lambda **k:m;scenes.sit=lambda g,hands=True:sit_(g,t)
+    try:return reading()
+    finally:scenes.living,scenes.sit=real
+def petting_(t):
+    m=G();real=scenes.living,scenes.sit
+    scenes.living=lambda **k:m;scenes.sit=lambda g,hands=True:sit_(g,t)
+    try:g=petting()
+    finally:scenes.living,scenes.sit=real
+    for r in g.g:
+        for i,c in enumerate(r):
+            if c=='D':r[i]='.'
+    return g
+def sill_cat():
+    g=G()
+    for y in range(18,41):
+        for x in range(12,28):
+            c=ZS[y][x]
+            if c in '#KYm':g.box(x,y,x,y,c)
+    return g.box(14,22,14,23,'Y').box(18,22,18,23,'Y')
+# --- the store -------------------------------------------------------------------------------------------
+SHELVES=(15,33,52)   # the rows with the food's feet
+def store_():
+    g=walls();a=27
+    g.box(a,2,X1,57,'B').box(a,2,X1,3,'D').box(a,2,a+1,57,'D').box(a+2,4,X1,55,'A').box(a,57,X1,57,'A')
+    for f in SHELVES:
+        g.box(a+2,f+1,X1,f+1,'D').box(a+2,f+2,X1,f+4,'C')
+        if f<50:g.box(a+2,f+5,X1,f+5,'B')
+    return g
+def shopper(vest):
+    def f(t):
+        g=G();d=turn(side__(t,vest=vest,arm=None));shadow(g,d,1,26);draw(g,d,1,26);return g
+    return f
+def carrying_arm():
+    g=G()
+    for (x,y),c in turn({(5+i,17+j):c for j,r in enumerate(FORWARD.strip('\n').split('\n')) for i,c in enumerate(r) if c!='.'}).items():g.box(x+1,y+26,x+1,y+26,c)
+    return g.put('.WWW\nWWWW\nWWWs',19,45)
+def big_basket(part):   # on a phone it stands in front of the shelves
+    g=G()
+    if part=='handle':
+        g.box(4,0,19,1,'1').box(2,2,3,3,'1').box(20,2,21,3,'1').box(1,4,2,8,'1').box(21,4,22,8,'1')
+    else:
+        g.box(0,0,23,1,'1').box(1,2,22,7,'1')
+        for y in range(3,7):
+            for x in range(2,22):
+                if (x+(y-3)//2*2)%4<2:g.box(x,y,x,y,'2')
+    return g
+def basket_(part):
+    g=G()
+    if part=='handle':g.put(tone('...oooooooo...\n..o........o..\n.o..........o.\n.o..........o.\n.o..........o.\n.o..........o.',DER),0,0)
+    else:g.put(tone('oooooooooooooo\nqooqooqooqooqo\noqooqooqooqooq\noooooooooooooo\n.qooqooqooqoo.\n.oooooooooooo.',DER),0,0)
+    return g
+# --- the cafeteria ---------------------------------------------------------------------------------------
+def cafeteria_():
+    g=walls();g.box(33,5,62,15,'D').box(34,6,61,14,'A');text(g,'SUPPE',38,8,'L')
+    for x in(-115+65,15,80,145,-115):
+        if x-4>=X0:g.box(x,3,x,7,'A').box(x-2,8,x+2,8,'A').box(x-4,9,x+4,10,'A').box(x-3,11,x+3,11,'L')
+    g.box(X0,44,X1,49,'D').box(X0,50,X1,51,'C').box(X0,52,X1,52,'A').box(X0,53,X1,Y1,'B').box(X0,59,X1,59,'A')
+    for x in range(-94,X1,26):g.box(x,53,x+2,58,'C').box(x+3,53,x+3,58,'A')
+    return g
+def at_table(vest):
+    def f(t):
+        g=G();d=cells(front__(t,vest=vest));draw(g,d,38,21,upto=22);g.box(39,42,41,45,'W').box(39,45,39,45,'s').box(53,42,55,45,'W').box(55,45,55,45,'s');return g
+    return f
+def soup():g=G();bowl(g,0,0);return g
+def people_front():   # the same colors as the people from the side, see export.py
+    def out(name,f):
+        im=Image.new('RGBA',(80,50))
+        for u in(0,1):
+            for (x,y),c in f(u).items():
+                X,Y=x+12+u*40,y+16;assert u*40<=X<u*40+40 and 0<=Y<50,(name,x,y);im.putpixel((X,Y),rgba(export.STENCIL[c]))
+        save(im,'people/front/'+name)
+    def body(u):
+        d={k:c for k,c in cells(fbase(bool(u))).items() if k[1]<=22}
+        for x in(1,2,3,15,16,17):
+            for y in range(21,25):d[x,y]='s' if y==24 and x in(1,17) else 'W'
+        return {k:{'W':'w','s':'t'}.get(c,c) for k,c in d.items()}
+    out('empty',body)
+    n=0
+    for row in('head','eyes','neck'):
+        for k in export.ROW[row]:
+            def thing(u,k=k):
+                p=S(x0=-16,y0=-20,w=52,h=58);(NEW[k][6] if k in NEW else FR[k])(p,u)
+                b=cells(fbase(bool(u)))
+                return {a:c for a,c in cells(p).items() if a[1]<=22 and not(c in 'WswtD' and b.get(a) in('W','s')) and c is not None}
+            out(k,thing);n+=1
+    print(n,'things from the front')
+# --- the interview, the prison, the release office and the end ------------------------------------------
+def interview_():
+    g=walls();certificate(g,33,8);clock(g,52,8)
+    p=base(E1,True);CASES['tie'][6](p,1);d={k:{'W':'w','s':'t'}.get(c,c) for k,c in cells(p).items() if k[1]<=24}
+    g.box(80,35,83,49,'D').box(83,35,83,49,'B').box(66,49,83,51,'D').box(66,51,83,51,'B').box(75,52,76,56,'A').box(68,57,83,57,'A').box(66,58,85,59,'A')
+    draw(g,d,64,25);desk(g,35,74,43);paper(g,50,43);g.put(STAMP,40,37)
+    for x,y in((62,38),(62,39),(61,40),(61,41),(60,42),(60,43)):g.box(x,y,x,y,'2' if y<42 else '1')
+    for x,y in((72,41),(71,41),(70,42),(69,42),(68,42),(67,42),(66,42),(65,42)):g.box(x,y-1,x,y+1,'#')
+    g.put('www\nwww\nwwt',62,40);return g
+def seated_(vest):
+    def f(t):
+        real=scenes.side_;scenes.side_=lambda vest=False,arm=None,**k:_sheet(side__(t,vest=vest,arm=arm))
+        try:d=seated(vest)
+        finally:scenes.side_=real
+        g=G();g.box(7,38,8,50,'D').box(7,50,20,51,'D').box(8,52,8,57,'D').box(18,52,18,57,'D').box(7,52,19,52,'A').box(5,58,27,59,'A');draw(g,d,3,26);return g
+    return f
+def _sheet(d):
+    p=S()
+    for (x,y),c in d.items():p.box(x,y,x,y,c)
+    return p
+def cell_(t):
+    g=big();g.box(X0,Y0,X1,Y1,'C')
+    for y in range(-66,48,6):
+        g.box(X0,y+5,X1,y+5,'B')
+        for x in range(-112+(y//6%2)*7,X1+1,14):g.box(x,y,x,y+4,'B')
+    for x,y in((15,13),(16,13),(17,13),(71,31),(72,31),(73,31),(29,37),(30,37),(-20,19),(-19,19),(-18,19),(120,25),(121,25)):g.box(x,y,x,y,'D')
+    g.box(X0,46,X1,47,'A').box(X0,48,X1,Y1,'B')
+    g.box(11,8,28,20,'A').box(12,9,27,19,'L').put('.XX.\nXXXX',14,11)
+    for x in(15,19,23):g.box(x,9,x+1,19,'A')
+    g.box(66,39,112,41,'D').box(66,42,112,42,'A').box(84,37,110,38,'L').box(68,43,69,50,'A').box(109,43,110,50,'A')
+    for i in range(4):g.box(78+3*i,17,78+3*i,23,'L')
+    for i in range(13):g.box(76+i,23-i//2,76+i,23-i//2,'L')
+    p=fbase(bool(t),arms=False);stripe(p);d=cells(p);shadow(g,d,39,24);draw(g,d,39,24)
+    for x0,x1 in((38,41),(54,57)):
+        for y in range(39,45):
+            for x in range(x0,x1+1):
+                if y>=39+(x0==38)*(41-x)//2+(x0==54)*(x-54)//2:g.box(x,y,x,y,'X' if (y-24)//2%2==1 else '#')
+    for x in(42,53):
+        for y in range(41,49):g.box(x,y,x,y,'x' if (y-24)//2%2==1 else 'k')
+    for x in range(-106,X1,18):g.box(x,Y0,x+1,Y1,'#').box(x,Y0,x,Y1,'k')
+    for y in(3,59):g.box(X0,y,X1,y+2,'#').box(X0,y,X1,y,'k')
+    for x in(37,55):g.put('.WW.\nWWWW\nWWWW\nWWWW\nsWWs',x,41)
+    return g
+def office_(t):
+    g=walls();clock(g,33,8);g.box(72,6,118,29,'D').box(74,8,116,28,'A')
+    for y in(17,28):g.box(74,y,116,y,'D')
+    for i,x in enumerate(range(75,115,4)):
+        for y,h in((16,8-(i%3==1)),(27,8-(i%2))):
+            c='CB'[(i+y)%2];g.box(x,y-h,x+2,y,c).box(x+1,y-h+2,x+1,y-h+3,'L')
+    d=turn(side__(t,stripes=True));shadow(g,d,7,26);draw(g,d,7,26)
+    draw(g,{k:{'W':'w','s':'t'}.get(c,c) for k,c in cells(fbase(True)).items()},53,17)
+    g.put(tone('''
+.....oooooooo.....
+...oooooooooooo...
+..ooooooXXoooooo..
+..ooooooXXoooooo..
+..qqqqqqqqqqqqqq..
+.################.
+...############...
+''',DIE),53,11)
+    desk(g,34,88,42);paper(g,43,42);g.put(STAMP,70,36);return g
+def end_():
+    g=kitchen_(False);f=fridge(True)
+    for (x,y),c in cells(f).items():g.box(x,y,x,y,c)
+    for y in range(50,63):
+        a=12+(y-50)//3;b=36+(y-50)*2
+        for x in range(a,b):
+            if (x+y)%2 or y<53 and x<34:g.box(x,y,x,y,'l')
+    c=load('sprite - cat sitting.png')
+    for y,r in enumerate(c):
+        for x,k in enumerate(r):
+            if k!='.' and y<13:g.box(46+x,44+y,46+x,44+y,k)
+            if k=='Y':g.box(46+x,43+y,46+x,43+y,k)
+    g.put('.........##\n........##.\n#########..\n########...',56,53);return g
+NIGHT={**GREEN,**{k:dark(GREEN[k]) for k in 'ABCD'},'l':dark(GREEN['C'],.25)}
+HOME_BOX,LIVING_BOX,SHOP_BOX,TABLE_BOX,SEAT_BOX=(36,22,83,61),(36,16,67,61),(0,23,25,61),(37,18,56,45),(4,23,28,61)
+def everything():
+    room_(kitchen_(True),GREEN,'kitchen_day');room_(kitchen_(False),GREEN,'kitchen_night')
+    for n,o in(('fridge_open',True),('fridge_closed',False)):save(picture(fridge(o),GREEN,*FRIDGE),n)
+    sheet([standing,cooking_],GREEN,HOME_BOX,'heimatlos_kitchen')
+    save(picture(pan(),GREEN,74,28,93,30),'pan');save(picture(steam(),GREEN,1,0,7,6),'steam')
+    room_(living_(True),GREEN,'living_day');room_(living_(False),GREEN,'living_night')
+    sheet([sitting,reading_,petting_],GREEN,LIVING_BOX,'heimatlos_living')
+    save(picture(vest(),GREEN,73,9,82,20),'vest');save(picture(sill_cat(),GREEN,13,19,24,38),'cat')
+    b=G();b.put('5555555555\n6XXXXXXXXX\n5555555555',0,0);save(picture(b,GREEN,0,0,9,2),'book')
+    room_(store_(),OG,'store');sheet([shopper(True),shopper(False)],OG,SHOP_BOX,'heimatlos_store')
+    save(picture(carrying_arm(),OG,11,42,24,49),'basket_arm')
+    save(picture(basket_('handle'),OG,0,0,13,5),'basket_handle');save(picture(basket_('front'),OG,0,0,13,5),'basket')
+    save(picture(big_basket('handle'),OG,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),OG,0,0,23,7),'big_basket')
+    room_(cafeteria_(),PURPLE,'cafeteria');sheet([at_table(True),at_table(False)],PURPLE,TABLE_BOX,'heimatlos_cafeteria')
+    save(picture(soup(),PURPLE,0,0,10,5),'soup');people_front()
+    room_(interview_(),PURPLE,'interview');sheet([seated_(True),seated_(False)],PURPLE,SEAT_BOX,'heimatlos_interview')
+    for n,f in(('cell',cell_),('office',office_)):
+        im=Image.new('RGB',(2*WW,HH))
+        for t in(0,1):im.paste(picture(f(t),PURPLE,X0,Y0,X1,Y1).convert('RGB'),(t*WW,0))
+        save(im,n)
+    room_(end_(),NIGHT,'end')
+    for n in('apple','banana','croissant','mushroom','bread','eggs','pizza','egg','sausage','milk'):
+        t=scenes.FOOD[n];t=t.split('\n') if isinstance(t,str) else t;w,h=max(map(len,t)),len(t);g=G();g.put(t,0,0);save(picture(g,OG,0,0,w-1,h-1),'food/'+n)
+def menus():   # the pictures on the buttons of the menu
+    def cut(im,x,y,w,h):return im.crop((x-X0,y-Y0,x-X0+w,y-Y0+h))
+    cell=picture(cell_(1),PURPLE,X0,Y0,X1,Y1).convert('RGB')
+    cut(cell,9,-9,78,78).save(IMG+'small.png');cut(cell,-36,0,168,66).save(IMG+'wide.png')
+    g=kitchen_(True)
+    for d in(fridge(True),standing(1)):
+        for (x,y),c in cells(d).items():g.box(x,y,x,y,c)
+    for n,x,f in(('apple',19,29),('egg',14,46),('milk',24,46)):stand(g,n,x,f)
+    cut(picture(g,GREEN,X0,Y0,X1,Y1).convert('RGB'),0,-9,78,78).save(IMG+'small_home.png')
+if __name__=='__main__':everything();menus()

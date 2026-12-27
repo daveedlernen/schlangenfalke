@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://heimatlos/life_page.gd" id="1"]
+[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="LifePage" type="Control"]
 layout_mode = 3
@@ -15,9 +16,10 @@ layout_mode = 3
 anchors_preset = 0
 
 [node name="Drawing" type="Sprite2D" parent="Picture"]
+material = ExtResource("palette")
 texture_filter = 1
 centered = false
-offset = Vector2(-88, -60)
+offset = Vector2(-112, -68)
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 layout_mode = 0

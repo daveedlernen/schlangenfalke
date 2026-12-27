@@ -16,9 +16,10 @@ extends BaseScene
 # Something happened without a sentence from you, and what_is_next() is what you read.
 signal went_on
 
-# The parts of a room that are always on the screen. The same for every place.
-const WIDE: Rect2 = Rect2(-15, 2, 108, 78)
-const TALL: Rect2 = Rect2(0, 0, 78, 80)
+# The part of a room that's always on a wide screen, the same for every place. A phone is
+# narrower, so there every place has its own part, with what matters. That starts above the
+# ceiling, because the buttons cover the top.
+const WIDE: Rect2 = Rect2(-2, 1, 100, 62)
 
 const SCENES: Dictionary = {
 	"home": "res://heimatlos/places/home.tscn",
@@ -82,7 +83,6 @@ static func file_now() -> String:
 
 func _init() -> void:
 	view_wide = WIDE
-	view_tall = TALL
 	prompts = "res://heimatlos/prompts"
 	tells_questions = false   # "Kann ich eine Suppe haben?" gets you a soup
 
@@ -173,7 +173,8 @@ func what_is_next() -> String:
 	return ""
 
 
-# The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }].
+# The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }]. One can
+# also have the "gender" of its noun, for its color, and a "width" that it has to fit in.
 func tags() -> Array[Dictionary]:
 	return []
 
@@ -262,6 +263,8 @@ func _costs(what: String) -> String:
 func _going_to(places: Array[String]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in places:
+		if place == "interview" and not Run.has_cashier:
+			continue
 		result.append(_deed("player", "goes_" + place, "the player " + GOING[place]["means"], _go.bind(place)))
 	return result
 
@@ -329,13 +332,26 @@ func _in_both(item: String) -> String:
 	return "%s (%s %s)" % [Food.english(item), Food.ALL[item]["article"], Food.ALL[item]["noun"]]
 
 
+# In the pictures of Heimatlos, the eyes called 50 are on the left and the ones called 100
+# on the right.
+func _eyes_column() -> int:
+	return 1 if Run.life["eyes"] == 100 else 0
+
+
+# The guard doesn't have the red vest.
+func _has_vest() -> bool:
+	return Run.life["job"] != "guard"
+
+
 # Puts a picture of the food into the parent, standing on this point.
-func _stand(parent: Node2D, picture: Texture2D, at: Vector2) -> void:
+func _stand(parent: Node2D, picture: Texture2D, at: Vector2) -> Sprite2D:
 	var sprite: Sprite2D = Sprite2D.new()
 	sprite.texture = picture
+	sprite.material = Palette.MATERIAL
 	sprite.centered = false
 	sprite.position = (at - Vector2(picture.get_width() / 2.0, picture.get_height())).floor()
 	parent.add_child(sprite)
+	return sprite
 
 
 func _clear(parent: Node2D) -> void:

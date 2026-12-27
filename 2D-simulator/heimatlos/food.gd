@@ -105,6 +105,11 @@ static func gender(item: String) -> String:
 	return "plural" if ALL[item].has("plural") else GENDERS[ALL[item]["article"]]
 
 
+# The color of its gender, for its label.
+static func color(item: String) -> Color:
+	return Palette.of("plural" if ALL[item].has("plural") else ALL[item]["article"])[0]
+
+
 static func size(item: String) -> String:
 	if ALL[item]["fills"] == 1:
 		return "small"

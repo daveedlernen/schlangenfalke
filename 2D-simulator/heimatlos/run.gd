@@ -55,6 +55,9 @@ const TOO_TIRED: String = "You're too tired for that today."
 var life: Dictionary = {}
 # Off in the tests, so they don't touch your own life.
 var saves: bool = true
+# The job as a cashier is a placeholder, together with what leads to it: the job ads, the
+# application and the interview. All of it still works, but while this is off nobody gets there.
+var has_cashier: bool = false
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
 
@@ -67,10 +70,11 @@ func exists() -> bool:
 	return not life.is_empty()
 
 
-func new_life(gender: String, job: String, stipend: bool) -> void:
+# "eyes" is 50 or 100. Without it, it's one that goes with the gender.
+func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void:
 	life = {
 		"gender": gender,
-		"eyes": Person.eyes_of_heimatlos(gender),
+		"eyes": eyes if eyes > 0 else Person.eyes_of_heimatlos(gender),
 		"job": job,
 		"stipend": stipend,
 		"day": 0,
@@ -192,7 +196,7 @@ func why_not_go(place: String) -> String:
 			if block == EVENING:
 				return "The store is closed. It's open until 18:00."
 		"interview":
-			if not life["applied"]:
+			if not has_cashier or not life["applied"]:
 				return "Nobody has invited you to an interview."
 			if block > AFTERNOON or (block == AFTERNOON and sentences_left() < QUESTIONS):
 				return "It's too late. The interview was at 14:00."
@@ -425,8 +429,15 @@ func _load() -> void:
 
 
 # A life that was saved when there were only apples, tuna and sausages, or before Heimatlos had
-# their own eyes.
+# their own eyes. Whoever was the cashier, or on the way there, is a greeter while that's off.
 func _update_old_life() -> void:
+	if not has_cashier:
+		life["applied"] = false
+		if life["job"] == "cashier":
+			life["job"] = "greeter"
+			life["person"] = {}
+		if life["place"] == "interview":
+			life["place"] = "home"
 	if not life.has("stock"):
 		life["stock"] = Food.pick_stock()
 	if not life.has("eyes"):

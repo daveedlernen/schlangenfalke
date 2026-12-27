@@ -120,6 +120,10 @@ const PHRASES: Dictionary = {
 	"Tell them not to touch that": ["Nicht anfassen!", "Finger weg!"],
 }
 
+# The parts of the door that are always on the screen.
+const DOOR_ON_WIDE: Rect2 = Rect2(-15, 2, 108, 78)
+const DOOR_ON_PHONE: Rect2 = Rect2(0, 0, 78, 80)
+
 @export var greeter: Texture2D
 @export var guard: Texture2D
 
@@ -128,6 +132,12 @@ var _reaction: String = ""
 var _was_right: bool = false
 # The price you just said.
 var _said_price: int = 0
+
+
+func _init() -> void:
+	super()
+	view_wide = DOOR_ON_WIDE
+	view_tall = DOOR_ON_PHONE
 
 
 func _ready() -> void:
@@ -319,4 +329,4 @@ func draw() -> void:
 	$Till.visible = Run.life["job"] == "cashier"
 	$Customer.visible = _is_serving() and not Run.life["person"].is_empty()
 	if $Customer.visible:
-		$Customer.dress("side", Run.life["person"]["look"], Run.life["person"].get("wears", []))
+		$Customer.dress(Run.life["person"]["look"], Run.life["person"].get("wears", []))

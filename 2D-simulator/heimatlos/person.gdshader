@@ -7,6 +7,10 @@ uniform vec4 bone = vec4(1.0);
 uniform vec4 bone_shadow = vec4(1.0);
 uniform vec4 thing = vec4(1.0);
 uniform vec4 thing_shade = vec4(1.0);
+// Something with more than one gender can have two other colors to the right of its middle.
+uniform vec4 other_half = vec4(1.0);
+uniform vec4 other_half_shade = vec4(1.0);
+uniform float middle = 1000000.0;
 
 const vec3 BONE = vec3(1.0);
 const vec3 BONE_SHADOW = vec3(0.753);
@@ -16,13 +20,14 @@ const float NEAR = 0.02;
 
 void fragment() {
 	vec3 drawn = COLOR.rgb;
+	bool is_other_half = UV.x / TEXTURE_PIXEL_SIZE.x > middle;
 	if (distance(drawn, BONE) < NEAR) {
 		COLOR.rgb = bone.rgb;
 	} else if (distance(drawn, BONE_SHADOW) < NEAR) {
 		COLOR.rgb = bone_shadow.rgb;
 	} else if (distance(drawn, THING) < NEAR) {
-		COLOR.rgb = thing.rgb;
+		COLOR.rgb = is_other_half ? other_half.rgb : thing.rgb;
 	} else if (distance(drawn, THING_SHADE) < NEAR) {
-		COLOR.rgb = thing_shade.rgb;
+		COLOR.rgb = is_other_half ? other_half_shade.rgb : thing_shade.rgb;
 	}
 }

@@ -1,5 +1,10 @@
 extends LifeScene
-# Your house: the fridge, the stove, the window with the cat, the book and your phone.
+# Your house: the kitchen with the fridge and the stove, the living room with the armchair,
+# the book and the window with the cat, and your phone. The phone is only for the job ads, so
+# it's off together with the cashier, see has_cashier in run.gd.
+#
+# You only see the room you're in. You stay where you did the last thing, and in the evening
+# you sit down in the living room.
 
 # The ads on your phone, one after the other, and what you think of each.
 const ADS: Array[Array] = [
@@ -18,20 +23,28 @@ const ADS: Array[Array] = [
 ]
 # What you boil. Everything else that's raw goes in the pan.
 const BOILED: Array[String] = ["noodles", "rice"]
-# Where you stand. In the evening the cat is at the window.
-const BY_DAY: Vector2 = Vector2(30, 28)
-const BY_NIGHT: Vector2 = Vector2(46, 29)
-# Where things stand in the fridge and in the pan: the middle of each one, at its bottom.
-const IN_FRIDGE: Array[Vector2] = [Vector2(14.5, 64), Vector2(14.5, 48), Vector2(14.5, 32)]
-const IN_PAN: Vector2 = Vector2(69.5, 41)
+# What a phone shows of the kitchen, for where you are, and of the living room. By day that's
+# the side with the book, and in the evening the one with the cat.
+const KITCHEN_ON_PHONE: Dictionary = { "fridge": Rect2(0, -5, 65, 69), "stove": Rect2(31, -5, 65, 69) }
+const BOOK_SIDE: Rect2 = Rect2(31, -5, 65, 69)
+const CAT_SIDE: Rect2 = Rect2(8, -5, 65, 69)
+# Where the vest hangs. The second one is for the side with the cat.
+const VEST_AT: Array[int] = [73, 60]
+# The two shelves in the fridge: the left end of each one, where the food has its feet.
+const SHELVES: Array[Vector2] = [Vector2(11, 30), Vector2(11, 47)]
+const SHELF_WIDTH: int = 25
+# Where the food in the pan is: its middle, at the bottom.
+const IN_PAN: Vector2 = Vector2(86.5, 28)
 
-@export var room_by_day: Texture2D
-@export var room_by_night: Texture2D
+@export var kitchen_by_day: Texture2D
+@export var kitchen_by_night: Texture2D
+@export var living_room_by_day: Texture2D
+@export var living_room_by_night: Texture2D
 @export var fridge_open: Texture2D
 @export var fridge_closed: Texture2D
-@export var front: Texture2D
-@export var back: Texture2D
 
+# Where you are: at the "fridge" or the "stove" in the kitchen, or in the "armchair".
+var _at: String = "fridge"
 # What you're doing in the picture: "", "cooking", "reading" or "with the cat".
 var _doing: String = ""
 # The text about your phone. It has German in it that has to stay the way it is.
@@ -42,6 +55,14 @@ var _time_moved_on: bool = false
 func _init() -> void:
 	super()
 	hints = "Numbers count: for \"I cook two eggs\", list the same choice, \"cooked\", twice. Cooking something doesn't mean eating it."
+
+
+func _ready() -> void:
+	if _cat_is_here():
+		_at = "armchair"
+	elif not Run.life["pan"].is_empty() and not Run.life["fridge_open"]:
+		_at = "stove"
+	super()
 
 
 func deeds() -> Array[Dictionary]:
@@ -59,10 +80,13 @@ func deeds() -> Array[Dictionary]:
 	result.append_array([
 		_deed("cat", "has_company", "the player pets the cat, plays with it, lets it in or talks to it", _be_with_cat),
 		_deed("book", "read", "the player reads the book", _read_book),
-		_deed("job_ad", "read", "the player reads a job ad or looks for a new job on the phone", _read_ad),
-		_deed("application", "sent", "the player applies for the job or writes the application", _apply_for_job),
 		_deed("player", "waits", "the player lets time pass, like \"Ich warte\" or \"Ich mache eine Pause\"", _wait),
 	])
+	if Run.has_cashier:
+		result.append_array([
+			_deed("job_ad", "read", "the player reads a job ad or looks for a new job on the phone", _read_ad),
+			_deed("application", "sent", "the player applies for the job or writes the application", _apply_for_job),
+		])
 	result.append_array(_going_to(["work", "cafeteria", "store", "interview", "bed"]))
 	return result
 
@@ -89,7 +113,7 @@ func phrases() -> Array[Dictionary]:
 	if _why_not_read_book().is_empty():
 		result.append(_phrase("Read the book", ["Ich lese das Buch.", "Ich möchte das Buch lesen."], _costs("book")))
 	# The phone waits until work is over.
-	if Run.life["block"] >= Run.AFTERNOON:
+	if Run.has_cashier and Run.life["block"] >= Run.AFTERNOON:
 		if _why_not_read_ad().is_empty():
 			result.append(_phrase("Read a job ad", ["Ich lese die Anzeige.", "Ich suche eine neue Arbeit."], _costs("ad")))
 		if _why_not_apply().is_empty():
@@ -104,6 +128,7 @@ func _set_fridge(open: bool) -> String:
 	if Run.life["fridge_open"] == open:
 		return "The fridge is already %s." % ("open" if open else "closed")
 	Run.life["fridge_open"] = open
+	_at = "fridge"
 	_tell("The player %s the fridge." % ("opens" if open else "closes"))
 	return ""
 
@@ -140,6 +165,7 @@ func _eat(item: String) -> String:
 	var why_not: String = _why_not_eat(item)
 	if why_not.is_empty():
 		Run.eat(item)
+		_at = "stove" if Food.is_raw(item) else "fridge"
 		_tell("The player has the %s and is %s now." % [Food.english(item), _how_hungry()])
 	return why_not
 
@@ -155,6 +181,7 @@ func _cook(item: String) -> String:
 	var why_not: String = _why_not_cook(item)
 	if why_not.is_empty():
 		Run.cook(item)
+		_at = "stove"
 		_doing = "cooking"
 		_tell("The player cooks the %s. The food is in the pan now, ready to eat." % Food.english(item))
 	return why_not
@@ -172,8 +199,9 @@ func _be_with_cat() -> String:
 	var why_not: String = _why_not_cat()
 	if why_not.is_empty():
 		Run.be_with_cat()
+		_at = "armchair"
 		_doing = "with the cat"
-		_tell("The player spends time with the cat at the window. The cat likes it, and the player feels better.")
+		_tell("The player spends time with the cat in the armchair. The cat likes it, and the player feels better.")
 	return why_not
 
 
@@ -184,6 +212,7 @@ func _feed_cat(item: String) -> String:
 	if not item in Food.CAT_LIKES:
 		return "The cat sniffs at the %s and turns away." % Food.english(item)
 	Run.feed_cat(item)
+	_at = "armchair"
 	_doing = "with the cat"
 	_tell("The cat gets the player's %s and purrs. The player feels better." % Food.english(item))
 	return ""
@@ -197,6 +226,7 @@ func _read_book() -> String:
 	var why_not: String = _why_not_read_book()
 	if why_not.is_empty():
 		Run.read_book()
+		_at = "armchair"
 		_doing = "reading"
 		_tell("The player reads the book for a while and feels better.")
 	return why_not
@@ -245,7 +275,7 @@ func _wait() -> String:
 	if Run.life["block"] == Run.EVENING:
 		return "It's already evening. There's nothing left to wait for, only the bed."
 	Run.next_block()
-	_time_moved_on = true
+	_time_moves_on()
 	_is_free = true
 	_tell("The player waits. It's %s now." % Run.clock())
 	return ""
@@ -255,7 +285,14 @@ func finish_turn() -> void:
 	var block: int = Run.life["block"]
 	super()
 	if Run.life["block"] != block:
-		_time_moved_on = true
+		_time_moves_on()
+		_draw_now()
+
+
+func _time_moves_on() -> void:
+	_time_moved_on = true
+	if _cat_is_here():
+		_at = "armchair"
 
 
 func line(_result: Dictionary, _had_mistake: bool) -> String:
@@ -314,7 +351,9 @@ func describe() -> PackedStringArray:
 	if not Run.life["pan"].is_empty():
 		lines.append("Cooked and ready to eat in the pan on the stove: %s." % _list(Run.life["pan"]))
 	lines.append("The cat is sitting at the window." if _cat_is_here() else "The cat isn't here. It only comes in the evening.")
-	lines.append("There's a book on top of the fridge, and nothing else in the house. The player has a phone.")
+	lines.append("The house has a kitchen with a fridge and a stove, and a living room with an armchair and a book on the table. There's nothing else in it.")
+	if Run.has_cashier:
+		lines.append("The player has a phone.")
 	return lines
 
 
@@ -322,48 +361,86 @@ func _cat_is_here() -> bool:
 	return Run.life["block"] == Run.EVENING
 
 
+# Where the food stands in the fridge: the middle of each thing, at its bottom. The fridge
+# only shows as much as there's room for on its shelves.
+func _in_fridge() -> Dictionary:
+	var shelves: Array[Array] = []
+	for shelf: Vector2 in SHELVES:
+		shelves.append([])
+	for item: String in Run.life["fridge"]:
+		for shelf: Array in shelves:
+			if _width_of(shelf + [item]) <= SHELF_WIDTH:
+				shelf.append(item)
+				break
+	var result: Dictionary = {}
+	for i: int in shelves.size():
+		var gap: float = float(SHELF_WIDTH - _width_of(shelves[i])) / (shelves[i].size() + 1)
+		var x: float = SHELVES[i].x
+		for item: String in shelves[i]:
+			var width: int = Food.picture(item).get_width()
+			result[item] = Vector2(x + gap + width / 2.0, SHELVES[i].y)
+			x += gap + width
+	return result
+
+
+func _width_of(items: Array) -> int:
+	return items.reduce(func(width: int, item: String) -> int: return width + Food.picture(item).get_width(), 0)
+
+
 func tags() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not Run.life["fridge_open"]:
+	if not Run.life["fridge_open"] or _at == "armchair":
 		return result
-	var items: Array = Run.life["fridge"].keys()
-	for i: int in mini(items.size(), IN_FRIDGE.size()):
-		if Run.life["fridge"][items[i]] > 1:
-			result.append({ "text": "×%d" % Run.life["fridge"][items[i]], "at": IN_FRIDGE[i] + Vector2(6, -2) })
-	# The fridge only shows three kinds of food.
-	if items.size() > IN_FRIDGE.size():
-		result.append({ "text": "+%d more" % (items.size() - IN_FRIDGE.size()), "at": Vector2(14.5, 67) })
+	var places: Dictionary = _in_fridge()
+	for item: String in places:
+		if Run.life["fridge"][item] > 1:
+			result.append({ "text": "×%d" % Run.life["fridge"][item], "at": places[item] + Vector2(0, 2) })
+	var left_out: int = Run.life["fridge"].size() - places.size()
+	if left_out > 0:
+		result.append({ "text": "+%d more" % left_out, "at": Vector2(23.5, 55) })
 	return result
 
 
 func draw() -> void:
 	var evening: bool = _cat_is_here()
+	$Kitchen.visible = _at != "armchair"
+	$LivingRoom.visible = not $Kitchen.visible
+	if $Kitchen.visible:
+		view_tall = KITCHEN_ON_PHONE[_at]
+		$Room.texture = kitchen_by_night if evening else kitchen_by_day
+		_draw_fridge()
+		_draw_pan()
+		$Kitchen/Heimatlos.frame_coords = Vector2i(_eyes_column(), 1 if _doing == "cooking" else 0)
+	else:
+		view_tall = CAT_SIDE if evening else BOOK_SIDE
+		$Room.texture = living_room_by_night if evening else living_room_by_day
+		$LivingRoom/Vest.visible = _has_vest()
+		$LivingRoom/Vest.position.x = VEST_AT[1 if evening and not wide else 0]
+		$LivingRoom/Cat.visible = evening and _doing != "with the cat"
+		$LivingRoom/Book.visible = _doing != "reading"
+		$LivingRoom/Heimatlos.frame_coords = Vector2i(_eyes_column(), maxi(["", "reading", "with the cat"].find(_doing), 0))
+
+
+func _draw_fridge() -> void:
 	var is_open: bool = Run.life["fridge_open"]
-	$Room.texture = room_by_night if evening else room_by_day
-	$Fridge.texture = fridge_open if is_open else fridge_closed
-	$Fridge.position.x = 0 if is_open else 2
-	_clear($InFridge)
-	var items: Array = Run.life["fridge"].keys() if is_open else []
-	for i: int in mini(items.size(), IN_FRIDGE.size()):
-		_stand($InFridge, Food.picture(items[i]), IN_FRIDGE[i])
-	_draw_pan()
-	$Cat.visible = evening
-	$Heimatlos.position = BY_NIGHT if evening else BY_DAY
-	$Heimatlos.texture = back if _doing in ["cooking", "with the cat"] else front
-	$OpenBook.visible = _doing == "reading"
-	$OpenBook.position = $Heimatlos.position + Vector2(1, 22)
-	$Book.visible = not $OpenBook.visible
+	$Kitchen/Fridge.texture = fridge_open if is_open else fridge_closed
+	_clear($Kitchen/InFridge)
+	if is_open:
+		var places: Dictionary = _in_fridge()
+		for item: String in places:
+			_stand($Kitchen/InFridge, Food.picture(item), places[item])
 
 
 # The last thing you cooked is on top.
 func _draw_pan() -> void:
-	$Pan.visible = not Run.life["pan"].is_empty()
-	_clear($Pan/Food)
-	if $Pan.visible:
+	var pan: Node2D = $Kitchen/Pan
+	pan.visible = not Run.life["pan"].is_empty()
+	_clear(pan.get_node("Food"))
+	if pan.visible:
 		var item: String = Run.life["pan"].keys()[-1]
 		var picture: Texture2D = Food.picture(Food.COOKED.get(item, item))
-		_stand($Pan/Food, picture, IN_PAN - $Pan.position)
-		$Pan/Steam.position.y = IN_PAN.y - $Pan.position.y - picture.get_height() - 8
+		_stand(pan.get_node("Food"), picture, IN_PAN - pan.position)
+		pan.get_node("Steam").position.y = IN_PAN.y - pan.position.y - picture.get_height() - 8
 
 
 func apply(changes: Array) -> Dictionary:

@@ -29,18 +29,19 @@ const SCENE_SCREEN: PackedScene = preload("res://2d_simulator/scene_screen.tscn"
 @onready var input_row: Button = $Area/MenuPanel/Rows/Input
 @onready var output_row: Button = $Area/MenuPanel/Rows/Output
 @onready var send_speech_row: Button = $Area/MenuPanel/Rows/SendSpeech
+@onready var colors_row: Button = $Area/MenuPanel/Rows/Colors
 @onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
 @onready var debug_row: Button = $Area/MenuPanel/Rows/Debug
 @onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
 @onready var picker: PanelContainer = $Area/Picker
-@onready var languages: VBoxContainer = $Area/Picker/Languages
+@onready var options: VBoxContainer = $Area/Picker/Options
 @onready var typewriter_page: Control = $Area/TypewriterPage
 
 # The screen that's showing.
 var current: Control
 # Whether it has the bar with the title on top.
 var has_bar: bool = false
-# The row whose list of languages is open, or null.
+# The row whose list is open, or null.
 var picking_for: Button = null
 
 
@@ -50,25 +51,18 @@ func _ready() -> void:
 	input_row.pressed.connect(_toggle_picker.bind(input_row))
 	output_row.pressed.connect(_toggle_picker.bind(output_row))
 	send_speech_row.pressed.connect(_toggle_send_speech)
+	colors_row.pressed.connect(_toggle_picker.bind(colors_row))
 	typewriter_row.pressed.connect(_open_typewriters)
 	typewriter_page.closed.connect(_show_picked)
 	debug_row.pressed.connect(_let_skar_attack)
 	main_menu_row.pressed.connect(show_main_menu)
-	for language: String in Settings.LANGUAGES:
-		var button: Button = Button.new()
-		button.theme_type_variation = &"RowButton"
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.toggle_mode = true
-		button.text = Settings.LANGUAGES[language]["own"]
-		button.pressed.connect(_pick.bind(language))
-		languages.add_child(button)
-
-	for row: Button in [input_row, output_row]:
+	for row: Button in [input_row, output_row, colors_row]:
 		row.get_node("Arrow").draw.connect(_draw_arrow.bind(row.get_node("Arrow")))
 	typewriter_row.get_node("Arrow").draw.connect(_draw_side_arrow.bind(typewriter_row.get_node("Arrow")))
 
 	get_window().size_changed.connect(_layout)
 	Web.visible_area_changed.connect(_layout)
+	Palette.use(Settings.colors)
 	_show_picked()
 	show_main_menu()
 
@@ -164,7 +158,7 @@ func show_debug_list() -> void:
 	page.add_big_card(DEBUG.FEATURED, DEBUG.picture(DEBUG.FEATURED), show_debug_scene.bind(DEBUG.FEATURED))
 	for scene_name: String in DEBUG.SCENES:
 		if scene_name != DEBUG.FEATURED:
-			page.add_name(scene_name, "", show_debug_scene.bind(scene_name))
+			page.add_name(scene_name, "", show_debug_scene.bind(scene_name), DEBUG.is_on(scene_name))
 	_show(page, HEIMATLOS_THEME, true)
 
 
@@ -223,6 +217,7 @@ func _show(new_screen: Control, look: Theme, bar: bool) -> void:
 	input_row.visible = look == null
 	output_row.visible = look == null
 	send_speech_row.visible = look == null
+	colors_row.visible = look == HEIMATLOS_THEME
 	typewriter_row.visible = look == HEIMATLOS_THEME
 	debug_row.visible = current is Schlangenfalke
 	main_menu_row.show()
@@ -283,15 +278,30 @@ func _let_skar_attack() -> void:
 	(current as Schlangenfalke).let_skar_attack()
 
 
-# The box stays where it is, and the list of languages drops down from it.
+# The box stays where it is, and the list of languages or colors drops down from it.
 func _toggle_picker(row: Button) -> void:
 	if picking_for == row:
 		_close_picker()
 		return
 	picking_for = row
-	var picked: String = Settings.input_language if row == input_row else Settings.output_language
-	for i: int in languages.get_child_count():
-		(languages.get_child(i) as Button).set_pressed_no_signal(Settings.LANGUAGES.keys()[i] == picked)
+	for old: Node in options.get_children():
+		old.free()
+	var names: Dictionary = {}
+	if row == colors_row:
+		for version: String in Palette.ALL:
+			names[version] = Palette.ALL[version]["name"]
+	else:
+		for language: String in Settings.LANGUAGES:
+			names[language] = Settings.LANGUAGES[language]["own"]
+	for option: String in names:
+		var button: Button = Button.new()
+		button.theme_type_variation = &"RowButton"
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.toggle_mode = true
+		button.text = names[option]
+		button.set_pressed_no_signal(option == _picked_for(row))
+		button.pressed.connect(_pick.bind(option))
+		options.add_child(button)
 	picker.show()
 	_place_picker()
 
@@ -309,14 +319,24 @@ func _close_picker() -> void:
 	picker.hide()
 
 
-func _pick(language: String) -> void:
-	if picking_for == input_row:
-		Settings.input_language = language
+func _picked_for(row: Button) -> String:
+	if row == colors_row:
+		return Settings.colors
+	return Settings.input_language if row == input_row else Settings.output_language
+
+
+func _pick(option: String) -> void:
+	if picking_for == colors_row:
+		Settings.colors = option
+		Palette.use(option)
+	elif picking_for == input_row:
+		Settings.input_language = option
 	else:
-		Settings.output_language = language
+		Settings.output_language = option
 	Settings.save()
 	_show_picked()
 	_close_picker()
+	_layout()   # people and price tags get their colors when the screen is drawn
 
 
 func _toggle_send_speech() -> void:
@@ -330,6 +350,7 @@ func _show_picked() -> void:
 	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
 	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
 	send_speech_row.get_node("Picked").text = "On" if Settings.send_speech else "Off"
+	colors_row.get_node("Picked").text = Palette.ALL[Settings.colors]["name"]
 	typewriter_row.get_node("Picked").text = Typewriter.NAMES[Settings.typewriter]
 
 

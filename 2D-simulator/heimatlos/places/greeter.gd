@@ -11,9 +11,7 @@ extends "res://heimatlos/places/work.gd"
 # with the same customer going, and what they thought of your words. Then you go on to the
 # next customer. The time doesn't wait for that.
 
-# The parts of the store that are always on the screen. A wide screen shows all of it. A phone
-# shows the side that Heimatlos looks at: the door or the shelves.
-const ALL: Rect2 = Rect2(-2, 1, 100, 62)
+# A phone shows the side that Heimatlos looks at: the door or the shelves.
 const DOOR_SIDE: Rect2 = Rect2(2, 0, 65, 64)
 const SHELF_SIDE: Rect2 = Rect2(31, 0, 65, 64)
 
@@ -49,7 +47,7 @@ var _since_step: float = 0
 
 func _init() -> void:
 	super()
-	view_wide = ALL
+	view_wide = WIDE
 
 
 func introduction() -> Dictionary:

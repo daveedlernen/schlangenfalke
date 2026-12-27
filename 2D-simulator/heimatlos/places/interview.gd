@@ -14,11 +14,16 @@ const QUESTIONS: Dictionary = {
 	"Was machen Sie in Ihrer Freizeit?": ["Ich lese gern.", "Ich spiele mit der Katze."],
 }
 
+# What a phone shows. There Heimatlos sits closer to the desk.
+const BOTH_OF_YOU: Rect2 = Rect2(13, -5, 73, 69)
+const SEAT_AT: Dictionary = { true: 4, false: 12 }
+
 var _text: String = ""
 
 
 func _init() -> void:
 	super()
+	view_tall = BOTH_OF_YOU
 	hints = "The player is in a job interview. Any answer that makes sense for the manager's question counts, whether it's true or not, and a short one like „Ja, gern.“ is enough for a yes or no question."
 
 
@@ -95,3 +100,8 @@ func describe() -> PackedStringArray:
 	lines.append("The player is in the office of the supermarket's manager, for an interview.")
 	lines.append("The interview is over." if _is_over() else "The manager asks: „%s“" % _question())
 	return lines
+
+
+func draw() -> void:
+	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
+	$Heimatlos.position.x = SEAT_AT[wide]

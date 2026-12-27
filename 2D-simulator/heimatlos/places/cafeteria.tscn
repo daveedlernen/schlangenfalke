@@ -2,42 +2,32 @@
 
 [ext_resource type="Script" path="res://heimatlos/places/cafeteria.gd" id="script"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/cafeteria.png" id="cafeteria"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos.png" id="heimatlos"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/table.png" id="table"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_cafeteria.png" id="heimatlos_cafeteria"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/soup.png" id="soup"]
+[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="Cafeteria" type="Node2D"]
 texture_filter = 1
 script = ExtResource("script")
+bowl = ExtResource("soup")
 
 [node name="Room" type="Sprite2D" parent="."]
-position = Vector2(-88, -60)
+position = Vector2(-112, -68)
 texture = ExtResource("cafeteria")
 centered = false
 
 [node name="Others" type="Node2D" parent="."]
 
 [node name="Heimatlos" type="Sprite2D" parent="."]
-position = Vector2(29, 23)
-texture = ExtResource("heimatlos")
+material = ExtResource("palette")
+position = Vector2(37, 18)
+texture = ExtResource("heimatlos_cafeteria")
 centered = false
-
-[node name="Table" type="Sprite2D" parent="."]
-position = Vector2(-88, 54)
-texture = ExtResource("table")
-centered = false
-
-[node name="NeighbourSoup1" type="Sprite2D" parent="."]
-position = Vector2(9, 50)
-texture = ExtResource("soup")
-centered = false
+hframes = 2
+vframes = 2
 
 [node name="Soup" type="Sprite2D" parent="."]
-position = Vector2(32, 50)
-texture = ExtResource("soup")
-centered = false
-
-[node name="NeighbourSoup2" type="Sprite2D" parent="."]
-position = Vector2(55, 50)
+material = ExtResource("palette")
+position = Vector2(42, 43)
 texture = ExtResource("soup")
 centered = false

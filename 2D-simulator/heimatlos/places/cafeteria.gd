@@ -12,10 +12,16 @@ const QUESTIONS: Dictionary = {
 	"Was machst du heute Abend?": ["Heute Abend lese ich ein Buch.", "Ich bleibe zu Hause."],
 }
 
-# Where the others sit, left and right of you.
+# Where the others sit, left and right of you, and where the bowl of each one is from there.
 const SEATS: Array[Vector2] = [
-	Vector2(-40, 23), Vector2(-17, 23), Vector2(6, 23), Vector2(52, 23), Vector2(75, 23), Vector2(98, 23),
+	Vector2(-42, 21), Vector2(-22, 21), Vector2(-2, 21), Vector2(18, 21),
+	Vector2(58, 21), Vector2(78, 21), Vector2(98, 21), Vector2(118, 21),
 ]
+const BOWL_AT: Vector2 = Vector2(4, 22)
+# What a phone shows: you and the ones next to you.
+const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
+
+@export var bowl: Texture2D
 
 # The neighbour's question comes with your soup.
 var _neighbour_asks: bool = false
@@ -23,6 +29,7 @@ var _neighbour_asks: bool = false
 
 func _init() -> void:
 	super()
+	view_tall = YOUR_SIDE
 	hints = "The cafeteria has only one dish, a soup. It's free, and any polite or simple way of asking for it counts as ordering it. Anything else that's said to someone here is said to the neighbour."
 	text_hints = "When the player talks to the neighbour, the neighbour answers in one short, simple German sentence in „…“ and says du. Write only that answer and who says it, like: „Ich auch!“ says the person next to you."
 
@@ -30,21 +37,9 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 	var today: Dictionary = Run.life["today"]
-	if not today.has("table"):
-		today["table"] = _pick_table()
+	if today.get("table", []).size() != SEATS.size():
+		today["table"] = SEATS.map(func(_seat: Vector2) -> Dictionary: return Person.roll())   # different people every day
 	_draw_now()
-
-
-# Different people every day, and never the same coat side by side.
-func _pick_table() -> Array:
-	var table: Array = []
-	for i: int in SEATS.size():
-		var coats: Array = Person.COATS.filter(func(coat: String) -> bool:
-			return table.is_empty() or coat != table[-1]["look"])
-		var person: Dictionary = Person.roll()
-		person["look"] = coats.pick_random()
-		table.append(person)
-	return table
 
 
 func deeds() -> Array[Dictionary]:
@@ -131,6 +126,7 @@ func _question() -> String:
 
 
 func draw() -> void:
+	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
 	$Soup.visible = Run.life["today"]["soup"]
 	_clear($Others)
 	var table: Array = Run.life["today"].get("table", [])
@@ -138,4 +134,10 @@ func draw() -> void:
 		var person: Person = Person.new()
 		person.position = SEATS[i]
 		$Others.add_child(person)
-		person.dress("front", table[i]["look"], table[i]["wears"])
+		person.show_at_table(table[i])
+		var soup: Sprite2D = Sprite2D.new()
+		soup.texture = bowl
+		soup.material = Palette.MATERIAL
+		soup.centered = false
+		soup.position = SEATS[i] + BOWL_AT
+		$Others.add_child(soup)

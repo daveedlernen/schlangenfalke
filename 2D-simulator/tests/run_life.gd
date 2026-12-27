@@ -37,9 +37,12 @@ func _start() -> void:
 	_test_sounds()
 	_test_typewriters()
 	_test_store()
+	_test_rooms()
 	_test_night()
 	_test_pictures()
 	_test_people()
+	_test_colors()
+	_test_placeholder()
 	_test_better_job()
 	_test_price()
 	_test_phrases()
@@ -383,7 +386,7 @@ func _test_greeter() -> void:
 	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x == place.ARRIVES_AT, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
 	_check("they have a body, arms and a hat", customer.get_child_count(), 3)
 	var hat: Sprite2D = customer.get_child(2)
-	_check("in their own colors", [hat.frame, hat.material.get_shader_parameter("bone").to_html(false), hat.material.get_shader_parameter("thing").to_html(false)], [1, "edd9a6", "960018"])
+	_check("in their own colors", [hat.frame, hat.material.get_shader_parameter("bone").to_html(false), hat.material.get_shader_parameter("thing").to_html(false)], [1, "edd9a6", "90272d"])
 	place.pass_time(120)
 	_check("the time doesn't wait for you to go on", [place.is_feedback(), place.seconds_left(), run.life["person"]], [false, 0.0, {}])
 	var eyes: Array = []
@@ -510,6 +513,73 @@ func _test_store() -> void:
 	_check("and the basket is paid for", run.life["fridge"]["apple"], 2)
 
 
+# What the pictures of home, the store, the cafeteria and the interview show.
+func _test_rooms() -> void:
+	_new_life()
+	run.life["money"] = 20
+	run.life["fridge"] = { "apple": 2, "egg": 1, "sausage": 1 }
+	place.draw()
+	var kitchen: Node2D = place.get_node("Kitchen")
+	var living_room: Node2D = place.get_node("LivingRoom")
+	_check("the morning starts at the open fridge", [kitchen.visible, living_room.visible, kitchen.get_node("InFridge").get_child_count()], [true, false, 3])
+	_check("with a label for what you have two of", place.tags().map(func(tag: Dictionary) -> String: return tag["text"]), ["×2"])
+	_do("sausage", "cooked")
+	_check("you cook at the stove", [kitchen.get_node("Heimatlos").frame_coords.y, kitchen.get_node("Pan").visible, place.view_tall == place.KITCHEN_ON_PHONE["stove"]], [1, true, true])
+	_do("fridge", "closed")
+	_check("a closed fridge shows nothing", [kitchen.get_node("InFridge").get_child_count(), place.tags()], [0, []])
+	_do("book", "read")
+	_check("you read in the living room", [living_room.visible, living_room.get_node("Heimatlos").frame_coords.y, living_room.get_node("Book").visible, living_room.get_node("Cat").visible], [true, 1, false, false])
+	run.life["block"] = run.AFTERNOON
+	_do("fridge", "open")
+	_do("player", "waits")
+	_check("in the evening you sit there with the cat at the window", [living_room.visible, living_room.get_node("Heimatlos").frame_coords.y, living_room.get_node("Cat").visible], [true, 0, true])
+	_do("cat", "has_company")
+	_check("and then the cat is on your lap", [living_room.get_node("Heimatlos").frame_coords.y, living_room.get_node("Cat").visible], [2, false])
+	_do("apple", "eaten")
+	_check("eating takes you back to the kitchen", kitchen.visible, true)
+
+	run.life["fridge"] = {}
+	for item: String in Food.ALL:
+		run.life["fridge"][item] = 1
+	var places: Dictionary = place._in_fridge()
+	_check("a full fridge says how much more there is", place.tags().map(func(tag: Dictionary) -> String: return tag["text"]), ["+%d more" % (Food.ALL.size() - places.size())])
+	_check("and nothing sticks out of it", places.keys().all(func(item: String) -> bool:
+		var half: float = Food.picture(item).get_width() / 2.0
+		return places[item].x - half >= place.SHELVES[0].x and places[item].x + half <= place.SHELVES[0].x + place.SHELF_WIDTH), true)
+
+	run.life["block"] = run.AFTERNOON
+	run.life["stock"] = ["apple", "milk", "egg", "eggs"]
+	_do("player", "goes_store")
+	var colors: Dictionary = {}
+	for tag: Dictionary in place.tags():
+		colors[tag["text"]] = tag["color"].to_html(false)
+	_check("the labels have the color of the gender", colors, { "Apfel  $2": "123656", "Milch  $3": "90272d", "Ei  $2": "31693f", "Eier  $5": "d8a443" })
+	_do("apple", "in_basket")
+	_do("milk", "in_basket")
+	for is_wide: bool in [true, false]:
+		place.set_wide(is_wide)
+		var basket: Node2D = place.get_node("InHand" if is_wide else "OnFloor")
+		_check("the basket %s" % ("is in your hand" if is_wide else "is on the floor on a phone"), [basket.visible, basket.get_node("Food").get_child_count(), place.tags()[-1]["at"] == place.TOTAL_AT[is_wide]], [true, 2, true])
+
+	var vests: Array = []
+	for job: String in ["greeter", "guard"]:
+		for where: String in ["store", "cafeteria", "interview"]:
+			_new_life(true, job)
+			run.life["place"] = where
+			_open_place()
+			vests.append(place.get_node("InHand/Heimatlos" if where == "store" else "Heimatlos").frame_coords.y)
+	_check("everyone but the guard has the vest", vests, [0, 0, 0, 1, 1, 1])
+	_new_life()
+	run.life["block"] = run.MIDDAY
+	run.life["place"] = "cafeteria"
+	_open_place()
+	_check("everyone in the cafeteria has a bowl, and you don't yet", [place.get_node("Others").get_child_count(), place.get_node("Soup").visible], [place.SEATS.size() * 2, false])
+	_do("soup", "ordered")
+	_check("until you ask for one", place.get_node("Soup").visible, true)
+	run.new_life("nonbinary", "greeter", true, 100)
+	_check("the eyes you saw in the prison stay", run.life["eyes"], 100)
+
+
 func _test_night() -> void:
 	_new_life()
 	run.life["block"] = run.EVENING
@@ -542,6 +612,9 @@ func _test_pictures() -> void:
 	for thing: String in things + [person.EMPTY_HANDS]:
 		if not ResourceLoader.exists("res://heimatlos/images/people/%s.png" % thing):
 			missing.append(thing)
+		if (thing == person.EMPTY_HANDS or person.THINGS[thing]["row"] in ["head", "eyes", "neck"]) \
+				and not ResourceLoader.exists("res://heimatlos/images/people/front/%s.png" % thing):
+			missing.append(thing + " from the front")
 	_check("everything has a picture", missing, [])
 
 	_new_life()
@@ -633,7 +706,6 @@ func _test_people() -> void:
 	_check("sick", bone.call(0, 0, "sick"), ["b2c4aa", "8ca184"])
 	_check("dying", bone.call(0, 0, "dying"), ["5e5f60", "4c4d51"])
 	_check("everyone is the same when they're dead", bone.call(5, 5, "dead"), ["000000", "000000"])
-	_check("die Melone is red", person.colors_of("bowler")[0].to_html(false), "960018")
 
 	var work: GDScript = load("res://heimatlos/places/work.gd")
 	for text: Array in [["An old man comes in out of the rain.", "male"], ["A woman with a handbag comes in.", "female"],
@@ -653,7 +725,56 @@ func _test_people() -> void:
 	randomize()
 
 
+# The cashier is off, with everything that leads there. The tests after this one switch it on,
+# so that it still works when it's needed.
+func _test_colors() -> void:
+	var person: GDScript = load("res://heimatlos/person.gd")
+	var food: GDScript = load("res://heimatlos/food.gd")
+	var palette: GDScript = load("res://heimatlos/palette.gd")
+	var in_words: Callable = func(colors: Array) -> Array: return colors.map(func(color: Color) -> String: return color.to_html(false))
+	var painted: Callable = func(from: String) -> Array: return in_words.call(Array(palette.MATERIAL.get_shader_parameter(from)))
+	for test: Array in [
+			["muted", ["90272d", "592028"], ["66275c", "3f173c", "66275c", "3f173c"], "31693f", "db5142"],
+			["original", ["960018", "5f0a1c"], ["620654", "3a0333", "620654", "3a0333"], "00663a", "e82630"],
+			["color_blind", ["ff3333", "b02430"], ["4d33ff", "8f80ff", "33ffeb", "1faa9e"], "33ffeb", "db5142"]]:
+		palette.use(test[0])
+		_check("%s: die Melone" % test[0], in_words.call(person.colors_of("bowler")), test[1])
+		_check("%s: der/das Joghurt" % test[0], in_words.call(person.colors_of("yogurt")), test[2])
+		_check("%s: the price tag of das Wasser" % test[0], food.color("water").to_html(false), test[3])
+		_check("%s: the pictures are drawn in the original colors" % test[0], [painted.call("drawn")[0], painted.call("drawn")[10]], ["003153", "e82630"])
+		_check("%s: and the vest is shown in this one" % test[0], painted.call("shown")[10], test[4])
+	palette.use("muted")
+
+	var without_middle: Array = []
+	for thing: String in person.THINGS:
+		if "/" in person.THINGS[thing]["article"]:
+			for column: int in 2:
+				var picture: Texture2D = load("res://heimatlos/images/people/%s.png" % thing)
+				var middle: float = person._middle_of(picture, column) - column * picture.get_width() / 2.0
+				if middle <= 0 or middle >= picture.get_width() / 2.0:
+					without_middle.append(thing)
+	_check("every thing with more than one gender has two halves", without_middle, [])
+
+
+func _test_placeholder() -> void:
+	_new_life()
+	run.life["block"] = run.EVENING
+	run.life["applied"] = true
+	run.life["ads"] = run.ADS
+	var nodes: Array = place.deeds().map(func(deed: Dictionary) -> String: return "%s %s" % [deed["node"], deed["to"]])
+	_check("there's no job ad, application or interview", ["job_ad read", "application sent", "player goes_interview"].filter(func(deed: String) -> bool: return deed in nodes), [])
+	_check("and not in the list", _list(), ["Eat the apple", "Spend time with the cat (1 energy)", "Read the book (1 energy)", "Go to bed"])
+	_check("nobody invites you", run.why_not_go("interview"), "Nobody has invited you to an interview.")
+	var debug: GDScript = load("res://heimatlos/debug.gd")
+	_check("they're grey in the debug list", debug.SCENES.keys().filter(func(scene_name: String) -> bool: return not debug.is_on(scene_name)), ["Cashier", "Interview"])
+	run.life["job"] = "cashier"
+	run.life["place"] = "interview"
+	run._update_old_life()
+	_check("a saved cashier goes on as a greeter at home", [run.life["job"], run.life["place"], run.life["applied"]], ["greeter", "home", false])
+
+
 func _test_better_job() -> void:
+	run.has_cashier = true
 	_new_life()
 	run.life["block"] = run.EVENING
 	_check("you can't apply without an ad", _do("application", "sent").is_empty(), false)
@@ -683,6 +804,7 @@ func _test_better_job() -> void:
 		_do("question", "answered")
 	_check("5 of 8 isn't", run.life["job"], "greeter")
 	_check("you have to apply again", run.life["applied"], false)
+	run.has_cashier = false
 
 
 func _test_price() -> void:
@@ -736,8 +858,10 @@ func _test_phrases() -> void:
 	_check("the evening", _list(), [
 		"Eat the tuna", "Cook the sausage (1 energy)", "Drink the milk", "Spend time with the cat (1 energy)",
 		"Give the cat the tuna (1 energy)", "Give the cat the milk (1 energy)", "Read the book (1 energy)",
-		"Read a job ad (1 energy)", "Go to bed",
+		"Go to bed",
 	])
+	run.has_cashier = true
+	_check("with the job ads", _list()[-2], "Read a job ad (1 energy)")
 	run.life["energy"] = 0
 	_check("without energy", _list(), ["Eat the tuna", "Drink the milk", "Go to bed"])
 	run.life["energy"] = 5
@@ -746,6 +870,7 @@ func _test_phrases() -> void:
 	_new_life()
 	run.life["applied"] = true
 	_check("the day of the interview", _list()[-2], "Go to the interview (Starts at 14:00, 2 energy)")
+	run.has_cashier = false
 
 
 func _list() -> Array:

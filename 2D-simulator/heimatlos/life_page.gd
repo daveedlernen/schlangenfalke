@@ -12,6 +12,14 @@ const JOBS: Dictionary = { "greeter": "Greeter", "guard": "Security guard" }
 const CELL: Texture2D = preload("res://heimatlos/images/cell.png")
 const OFFICE: Texture2D = preload("res://heimatlos/images/office.png")
 const HOME: Texture2D = preload("res://heimatlos/images/end.png")
+# What a phone shows of each picture.
+const ON_PHONE: Dictionary = {
+	CELL: Rect2(15, 0, 65, 64),
+	OFFICE: Rect2(6, 0, 71, 64),
+	HOME: Rect2(2, 0, 69, 64),
+}
+# The pictures with Heimatlos have one half for the eyes called 50 and one for the 100 ones.
+const WITH_HEIMATLOS: Array[Texture2D] = [CELL, OFFICE]
 
 @onready var picture: Control = $Picture
 @onready var drawing: Sprite2D = $Picture/Drawing
@@ -22,6 +30,7 @@ var wide: bool = true
 
 # What the next life starts with. All of it is rolled, and you can change it.
 var gender: String = GENDERS.keys().pick_random()
+var eyes: int = Person.eyes_of_heimatlos(gender)
 var job: String = JOBS.keys().pick_random()
 var stipend: bool = [true, false].pick_random()
 
@@ -41,9 +50,19 @@ func show_new_life() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 46
 		button.add_theme_font_size_override("font_size", 15)
-		button.pressed.connect(func() -> void: gender = which)
+		button.pressed.connect(_pick_gender.bind(which))
 		choices.add_child(button)
 	_add_button("Start this life", show_release)
+
+
+func _pick_gender(which: String) -> void:
+	gender = which
+	eyes = Person.eyes_of_heimatlos(gender)
+	_show_eyes()
+
+
+func _show_eyes() -> void:
+	drawing.frame = 1 if eyes == 100 and drawing.hframes == 2 else 0
 
 
 func show_release() -> void:
@@ -60,7 +79,7 @@ func show_release() -> void:
 	_add_row(card, "Gesundheit", "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
 	_add_row(card, "Bonus", "None")
 	_add_button("Sign and leave", func() -> void:
-		Run.new_life(gender, job, stipend)
+		Run.new_life(gender, job, stipend, eyes)
 		life_goes_on.emit())
 
 
@@ -102,7 +121,7 @@ func show_day_over() -> void:
 func show_life_over(days: int = Run.life["day"]) -> void:
 	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"], &"StoryTitle")
 	_add_button("New life", func() -> void:
-		gender = GENDERS.keys().pick_random()
+		_pick_gender(GENDERS.keys().pick_random())
 		job = JOBS.keys().pick_random()
 		stipend = [true, false].pick_random()
 		show_new_life())
@@ -116,6 +135,9 @@ func _start_page(image: Texture2D, title: String, type: StringName) -> void:
 		column.remove_child(old)
 		old.queue_free()
 	drawing.texture = image
+	drawing.frame = 0
+	drawing.hframes = 2 if image in WITH_HEIMATLOS else 1
+	_show_eyes()
 	picture.visible = image != null
 	var label: Label = Label.new()
 	label.theme_type_variation = type
@@ -195,4 +217,6 @@ func layout(is_wide: bool) -> void:
 		var top: float = maxf(picture_height, 0.0 if has_picture else 60.0)
 		scroll.size = Vector2(size.x - 32, minf(height, size.y - top - 16))
 		scroll.position = Vector2(16, top + maxf(8, (size.y - top - scroll.size.y) / 2))
-	BaseScene.fit(drawing, LifeScene.WIDE if wide else LifeScene.TALL, picture.size, get_window().content_scale_factor)
+	if has_picture:
+		var view: Rect2 = LifeScene.WIDE if wide else ON_PHONE[drawing.texture]
+		BaseScene.fit(drawing, view, picture.size, get_window().content_scale_factor)

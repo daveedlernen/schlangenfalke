@@ -1,70 +1,89 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://heimatlos/places/home.gd" id="script"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/home_day.png" id="home_day"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/home_night.png" id="home_night"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/kitchen_day.png" id="kitchen_day"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/kitchen_night.png" id="kitchen_night"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/living_day.png" id="living_day"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/living_night.png" id="living_night"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/fridge_open.png" id="fridge_open"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/fridge_closed.png" id="fridge_closed"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos.png" id="heimatlos"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_back.png" id="heimatlos_back"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/book.png" id="book"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/cat.png" id="cat"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/pan.png" id="pan"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/steam.png" id="steam"]
-[ext_resource type="Texture2D" path="res://heimatlos/images/open_book.png" id="open_book"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/vest.png" id="vest"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/cat.png" id="cat"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/book.png" id="book"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_kitchen.png" id="heimatlos_kitchen"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_living.png" id="heimatlos_living"]
+[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="Home" type="Node2D"]
 texture_filter = 1
 script = ExtResource("script")
-room_by_day = ExtResource("home_day")
-room_by_night = ExtResource("home_night")
+kitchen_by_day = ExtResource("kitchen_day")
+kitchen_by_night = ExtResource("kitchen_night")
+living_room_by_day = ExtResource("living_day")
+living_room_by_night = ExtResource("living_night")
 fridge_open = ExtResource("fridge_open")
 fridge_closed = ExtResource("fridge_closed")
-front = ExtResource("heimatlos")
-back = ExtResource("heimatlos_back")
 
 [node name="Room" type="Sprite2D" parent="."]
-position = Vector2(-88, -60)
-texture = ExtResource("home_day")
+position = Vector2(-112, -68)
+texture = ExtResource("kitchen_day")
 centered = false
 
-[node name="Fridge" type="Sprite2D" parent="."]
-position = Vector2(0, 16)
+[node name="Kitchen" type="Node2D" parent="."]
+
+[node name="Fridge" type="Sprite2D" parent="Kitchen"]
+position = Vector2(2, 5)
 texture = ExtResource("fridge_open")
 centered = false
 
-[node name="InFridge" type="Node2D" parent="."]
+[node name="InFridge" type="Node2D" parent="Kitchen"]
 
-[node name="Book" type="Sprite2D" parent="."]
-position = Vector2(9, 12)
-texture = ExtResource("book")
-centered = false
+[node name="Pan" type="Node2D" parent="Kitchen"]
+position = Vector2(74, 28)
 
-[node name="Cat" type="Sprite2D" parent="."]
-position = Vector2(28, 21)
-texture = ExtResource("cat")
-centered = false
+[node name="Food" type="Node2D" parent="Kitchen/Pan"]
 
-[node name="Pan" type="Node2D" parent="."]
-position = Vector2(57, 39)
-
-[node name="Food" type="Node2D" parent="Pan"]
-
-[node name="Front" type="Sprite2D" parent="Pan"]
+[node name="Front" type="Sprite2D" parent="Kitchen/Pan"]
 texture = ExtResource("pan")
 centered = false
 
-[node name="Steam" type="Sprite2D" parent="Pan"]
+[node name="Steam" type="Sprite2D" parent="Kitchen/Pan"]
 position = Vector2(9, -14)
 texture = ExtResource("steam")
 centered = false
 
-[node name="Heimatlos" type="Sprite2D" parent="."]
-position = Vector2(30, 28)
-texture = ExtResource("heimatlos")
+[node name="Heimatlos" type="Sprite2D" parent="Kitchen"]
+position = Vector2(36, 22)
+texture = ExtResource("heimatlos_kitchen")
+centered = false
+hframes = 2
+vframes = 2
+
+[node name="LivingRoom" type="Node2D" parent="."]
+
+[node name="Vest" type="Sprite2D" parent="LivingRoom"]
+material = ExtResource("palette")
+position = Vector2(73, 9)
+texture = ExtResource("vest")
 centered = false
 
-[node name="OpenBook" type="Sprite2D" parent="."]
-position = Vector2(31, 50)
-texture = ExtResource("open_book")
+[node name="Cat" type="Sprite2D" parent="LivingRoom"]
+position = Vector2(13, 19)
+texture = ExtResource("cat")
 centered = false
+
+[node name="Book" type="Sprite2D" parent="LivingRoom"]
+material = ExtResource("palette")
+position = Vector2(70, 37)
+texture = ExtResource("book")
+centered = false
+
+[node name="Heimatlos" type="Sprite2D" parent="LivingRoom"]
+material = ExtResource("palette")
+position = Vector2(36, 16)
+texture = ExtResource("heimatlos_living")
+centered = false
+hframes = 2
+vframes = 3

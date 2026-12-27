@@ -2,21 +2,27 @@ extends LifeScene
 # The shelves and your basket. There's different food every day. The labels leave out the
 # article, and something only goes into the basket when you name it with the right one.
 
-# Where things stand on the three shelves: the middle of each one, at its bottom. On a
-# phone the menu button covers the top right.
+# Where things stand on the three shelves: the middle of each one, at its bottom.
 const PLACES: Array[Vector2] = [
-	Vector2(13, 16), Vector2(39, 16),
-	Vector2(13, 37), Vector2(39, 37), Vector2(65, 37),
-	Vector2(13, 58), Vector2(39, 58), Vector2(65, 58),
+	Vector2(40, 16), Vector2(62, 16), Vector2(84, 16),
+	Vector2(40, 34), Vector2(62, 34), Vector2(84, 34),
+	Vector2(40, 53), Vector2(62, 53),
 ]
-const SHELF_WIDTH: int = 25
-# The things in the basket stick out of it by this much.
-const BASKET: Rect2 = Rect2(26, 70, 28, 12)
-const STICKS_OUT: int = 8
+# On a wide screen the lowest shelf has more room, because the basket isn't in front of it.
+const LOWEST_ON_WIDE: Array[Vector2] = [Vector2(45, 53), Vector2(79, 53)]
+const COLUMN_WIDTH: int = 22
+# A phone only shows the shelves, with the basket in front of them on the floor.
+const SHELVES_SIDE: Rect2 = Rect2(28, -8, 69, 75)
+# The part of the food that sticks out of the basket, for the one that Heimatlos carries and
+# the one on the floor. The label with what it costs is on the front of the basket.
+const IN_HAND: Rect2 = Rect2(17, 47, 12, 5)
+const ON_FLOOR: Rect2 = Rect2(75, 52, 20, 6)
+const TOTAL_AT: Dictionary = { true: Vector2(23, 55), false: Vector2(85, 62) }
 
 
 func _init() -> void:
 	super()
+	view_tall = SHELVES_SIDE
 	hints = "The store has only what's on the shelves today. Wanting, taking or buying something puts it in the basket. If the player wants two of something, list it twice. Just naming something with its article is enough, like \"der Apfel\" or \"den Apfel, bitte\", and both are correct. The labels leave out the article, so just the noun, like \"Apfel\", is a mistake, and the correction is \"der Apfel\". Paying means leaving the store, so that's going home."
 	text_hints = "The player is shopping. Prices are only in whole dollars."
 
@@ -100,13 +106,21 @@ func _on_shelves() -> Array:
 	return result
 
 
+func _place_of(i: int) -> Vector2:
+	var on_lowest: int = i - (PLACES.size() - LOWEST_ON_WIDE.size())
+	return LOWEST_ON_WIDE[on_lowest] if wide and on_lowest >= 0 else PLACES[i]
+
+
 func tags() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var items: Array = _on_shelves()
 	for i: int in items.size():
-		result.append({ "text": "%s  $%d" % [Food.ALL[items[i]]["noun"], Run.price(items[i])], "at": PLACES[i] + Vector2(0, 2.5) })
+		result.append({
+			"text": "%s  $%d" % [Food.ALL[items[i]]["noun"], Run.price(items[i])], "at": _place_of(i) + Vector2(0, 2.5),
+			"color": Food.color(items[i]), "width": COLUMN_WIDTH,
+		})
 	if Run.basket_total() > 0:
-		result.append({ "text": "$%d" % Run.basket_total(), "at": Vector2(BASKET.get_center().x, 76) })
+		result.append({ "text": "$%d" % Run.basket_total(), "at": TOTAL_AT[wide] })
 	return result
 
 
@@ -115,15 +129,29 @@ func draw() -> void:
 	var items: Array = _on_shelves()
 	for i: int in items.size():
 		var picture: Texture2D = Food.picture(items[i])
-		if picture.get_width() * 2 + 1 <= SHELF_WIDTH:
+		if picture.get_width() * 2 + 1 < COLUMN_WIDTH:
 			var step: Vector2 = Vector2((picture.get_width() + 1) / 2.0, 0)
-			_stand($OnShelves, picture, PLACES[i] - step)
-			_stand($OnShelves, picture, PLACES[i] + step)
+			_stand($OnShelves, picture, _place_of(i) - step)
+			_stand($OnShelves, picture, _place_of(i) + step)
 		else:
-			_stand($OnShelves, picture, PLACES[i])
-	_clear($InBasket)
+			_stand($OnShelves, picture, _place_of(i))
+	$InHand.visible = wide
+	$OnFloor.visible = not wide
+	$InHand/Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
+	_fill($InHand/Food, IN_HAND)
+	_fill($OnFloor/Food, ON_FLOOR)
+
+
+# Puts what's in the basket next to each other, or over each other when it's a lot. Only the
+# top of everything sticks out.
+func _fill(food: Node2D, room: Rect2) -> void:
+	_clear(food)
 	var basket: Array = Run.life["basket"].keys()
 	for i: int in basket.size():
 		var picture: Texture2D = Food.picture(basket[i])
-		var x: float = BASKET.position.x + BASKET.size.x * (i + 0.5) / basket.size()
-		_stand($InBasket, picture, Vector2(x, BASKET.position.y - STICKS_OUT + picture.get_height()))
+		var width: float = minf(picture.get_width(), room.size.x)
+		var x: float = room.position.x + room.size.x * (i + 0.5) / basket.size() - width / 2
+		var sprite: Sprite2D = _stand(food, picture, Vector2.ZERO)
+		sprite.region_enabled = true
+		sprite.region_rect = Rect2(floorf((picture.get_width() - width) / 2), 0, width, room.size.y)
+		sprite.position = Vector2(clampf(x, room.position.x, room.end.x - width), room.position.y).floor()

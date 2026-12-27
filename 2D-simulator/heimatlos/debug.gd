@@ -14,16 +14,17 @@ const FEATURED: String = "Greeter"
 #   goes     where you go after that, see go() in run.gd
 #   page     one of the pages in life_page.gd
 #   picture  every one can have it, but only the big card shows it
+#   is_placeholder   it's grey in the list while the cashier is off, see has_cashier in run.gd
 const SCENES: Dictionary = {
 	"Prison": { "page": "show_new_life", "picture": "small" },
 	"Release form": { "page": "show_release" },
 	"Home, morning": { "picture": "small_home" },
 	"Greeter": { "goes": "work", "picture": "small_greeter" },
 	"Security guard": { "job": "guard", "goes": "work" },
-	"Cashier": { "job": "cashier", "goes": "work" },
+	"Cashier": { "job": "cashier", "goes": "work", "is_placeholder": true },
 	"Cafeteria": { "life": { "block": 1, "used": 8, "hunger": 7 }, "goes": "cafeteria" },
 	"Store": { "life": { "block": 2, "money": 15 }, "goes": "store" },
-	"Interview": { "life": { "applied": true }, "goes": "interview" },
+	"Interview": { "life": { "applied": true }, "goes": "interview", "is_placeholder": true },
 	"Home, evening": { "life": { "block": 3, "hunger": 7, "fridge": { "apple": 1, "bread": 1, "sausage": 1 } } },
 	"End of the day": {
 		"life": { "day": 4, "block": 3, "money": 12, "hunger": 3, "place": "bed" },
@@ -43,6 +44,10 @@ static func start(scene_name: String) -> String:
 	if scene.has("goes"):
 		Run.go(scene["goes"])
 	return scene.get("page", "")
+
+
+static func is_on(scene_name: String) -> bool:
+	return Run.has_cashier or not SCENES[scene_name].has("is_placeholder")
 
 
 static func picture(scene_name: String) -> Texture2D:

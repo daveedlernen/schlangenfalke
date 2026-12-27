@@ -2,10 +2,10 @@ class_name Person
 extends Node2D
 # A skeleton with things to wear. Everyone at the door and in the cafeteria is one of these.
 #
-# The greeter's customers have the new look, see show_person(). The guard, the cashier and
-# the cafeteria still have the old one, see dress(). There, everyone has a coat, and the
-# pictures of the things are images/wear/<view>/<name>.png. They're all the same size and
-# fit over the same skeleton, so any of them go together.
+# The greeter's customers and the people in the cafeteria have the new look, see show_person()
+# and show_at_table(). The guard and the cashier still have the old one, see dress(). There,
+# everyone has a coat, and the pictures of the things are images/wear/side/<name>.png. They're
+# all the same size and fit over the same skeleton, so any of them go together.
 
 const COATS: Array[String] = ["plum", "teal", "rust", "forest"]
 
@@ -43,19 +43,8 @@ const HEALTH: Dictionary = {
 	"dead": { "own": 0.0, "adds": [[0, 0, 0], [0, 0, 0]] },
 }
 
-# The color of a thing is the gender of its German word, and the second one is its other
-# shade. Only things have these colors, never people. What's plural, like die Handschuhe,
-# and what has more than one correct gender, like der/das Joghurt, have their own.
-const COLORS: Dictionary = {
-	"der": ["003153", "2c5f88"],
-	"die": ["960018", "5f0a1c"],
-	"das": ["00663a", "003d23"],
-	"plural": ["d6910d", "95610b"],
-	"more than one": ["620654", "3a0333"],
-}
-
 # What there is to wear, with its German noun. Nobody has two things from the same row.
-# "who" is there if only men or only women have it. Non-binary people can have anything.
+# "article" is the color, see palette.gd. "who" is there if only men or only women have it. Non-binary people can have anything.
 # The "rare" hats are only on someone's head once in a while, and what's "at_mouth" is held
 # up so high that there's no room for something in the mouth.
 const THINGS: Dictionary = {
@@ -90,8 +79,8 @@ const THINGS: Dictionary = {
 	"monocle": { "row": "eyes", "article": "das", "noun": "Monokel", "who": "male" },
 
 	"pipe": { "row": "mouth", "article": "die", "noun": "Pfeife", "who": "male", "smokes": true },
-	"cigarillo": { "row": "mouth", "article": "more than one", "noun": "Zigarillo", "smokes": true },
-	"gum": { "row": "mouth", "article": "more than one", "noun": "Kaugummi" },
+	"cigarillo": { "row": "mouth", "article": "der/das", "noun": "Zigarillo", "smokes": true },
+	"gum": { "row": "mouth", "article": "der/das", "noun": "Kaugummi" },
 
 	"scarf": { "row": "neck", "article": "der", "noun": "Schal" },
 	"neckerchief": { "row": "neck", "article": "das", "noun": "Halstuch" },
@@ -115,11 +104,11 @@ const THINGS: Dictionary = {
 	"present": { "row": "hand", "article": "das", "noun": "Geschenk", "at_mouth": true },
 	"gloves": { "row": "hand", "article": "plural", "noun": "Handschuhe", "at_mouth": true },
 	"flowers": { "row": "hand", "article": "plural", "noun": "Blumen", "at_mouth": true },
-	"yogurt": { "row": "hand", "article": "more than one", "noun": "Joghurt", "at_mouth": true },
-	"scepter": { "row": "hand", "article": "more than one", "noun": "Zepter", "at_mouth": true },
-	"lasso": { "row": "hand", "article": "more than one", "noun": "Lasso", "at_mouth": true },
-	"cola": { "row": "hand", "article": "more than one", "noun": "Cola", "at_mouth": true },
-	"cookie": { "row": "hand", "article": "more than one", "noun": "Keks", "at_mouth": true },
+	"yogurt": { "row": "hand", "article": "der/das", "noun": "Joghurt", "at_mouth": true },
+	"scepter": { "row": "hand", "article": "der/das", "noun": "Zepter", "at_mouth": true },
+	"lasso": { "row": "hand", "article": "der/das", "noun": "Lasso", "at_mouth": true },
+	"cola": { "row": "hand", "article": "die/das", "noun": "Cola", "at_mouth": true },
+	"cookie": { "row": "hand", "article": "der/das", "noun": "Keks", "at_mouth": true },
 	"shopping_bag": { "row": "hand", "article": "die", "noun": "Einkaufstasche", "at_mouth": true },
 }
 # How many people wear something from each row, and how many of the hats are rare ones.
@@ -135,6 +124,8 @@ const NEVER_BY_CHANCE: Array[String] = ["shopping_bag"]
 # What someone holds comes with the whole body, because that's different with a bag in both
 # arms and with a hand in the air. The upper half is behind what's around the neck, and the
 # lower half, with the arm, is in front of it.
+# images/people/front/<name>.png is the same from the front, for someone at a table. They have
+# their hands on it, so there's only what's on the head, over the eyes and around the neck.
 const WIDTH: int = 24
 const ROOM: Vector2 = Vector2(12, 16)   # how much there is on the left and above
 const EMPTY_HANDS: String = "empty"
@@ -142,9 +133,9 @@ const EMPTY_HANDS: String = "empty"
 const LEANS: Dictionary = { "shopping_bag": 3 }
 const SHADER: Shader = preload("res://heimatlos/person.gdshader")
 
-# Where the skeleton is in the old pictures of the things. On the side they look to the right,
-# and a customer looks to the left, so those are turned around.
-const SKELETON: Dictionary = { "front": Vector2(18, 20), "side": Vector2(19, 20) }
+# Where the skeleton is in the old pictures of the things. They look to the right, and a
+# customer looks to the left, so they're turned around.
+const SKELETON: Vector2 = Vector2(19, 20)
 
 
 # Someone new. If a text already says who it is or what they have on, that stays, and only
@@ -179,10 +170,21 @@ static func bone_colors(steps: Array, health: String = "healthy") -> Array[Color
 	return result
 
 
-# The two colors of something to wear.
+# The colors of something to wear, see Palette.of().
 static func colors_of(thing: String) -> Array[Color]:
-	var colors: Array = COLORS[THINGS[thing]["article"]]
-	return [Color(colors[0]), Color(colors[1])]
+	return Palette.of(THINGS[thing]["article"])
+
+
+# Where the middle of a thing is in its picture, in pixels from the left. Its own two colors
+# are the red and the dark red ones.
+static func _middle_of(picture: Texture2D, column: int) -> float:
+	var image: Image = picture.get_image()
+	var width: int = image.get_width() / 2
+	var columns: Array = range(column * width, (column + 1) * width).filter(func(x: int) -> bool:
+		return range(image.get_height()).any(func(y: int) -> bool:
+			var color: Color = image.get_pixel(x, y)
+			return color.a > 0 and color.r > 0.4 and color.g + color.b == 0))
+	return (columns[0] + columns[-1] + 1) / 2.0
 
 
 static func _pick_gender() -> String:
@@ -240,9 +242,21 @@ func show_person(person: Dictionary) -> void:
 				_put(thing, person)
 
 
-func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0) -> Sprite2D:
+# The new look, from the front, for someone from roll() who sits at a table. The table hides
+# everything below the hands.
+func show_at_table(person: Dictionary) -> void:
+	for old: Node in get_children():
+		old.free()
+	_put(EMPTY_HANDS, person, 1, 0, "front/")
+	for row: String in ["neck", "eyes", "head"]:
+		for thing: String in person["wears"]:
+			if THINGS[thing]["row"] == row:
+				_put(thing, person, 1, 0, "front/")
+
+
+func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0, folder: String = "") -> Sprite2D:
 	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = load("res://heimatlos/images/people/%s.png" % thing)
+	sprite.texture = load("res://heimatlos/images/people/%s%s.png" % [folder, thing])
 	sprite.hframes = 2
 	sprite.vframes = halves
 	sprite.frame_coords = Vector2i(1 if person["eyes"] == 100 else 0, half)
@@ -257,20 +271,24 @@ func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0) -> 
 		var colors: Array[Color] = colors_of(thing)
 		paint.set_shader_parameter("thing", colors[0])
 		paint.set_shader_parameter("thing_shade", colors[1])
+		if colors.size() == 4:
+			paint.set_shader_parameter("other_half", colors[2])
+			paint.set_shader_parameter("other_half_shade", colors[3])
+			paint.set_shader_parameter("middle", _middle_of(sprite.texture, sprite.frame_coords.x))
 	sprite.material = paint
 	add_child(sprite)
 	return sprite
 
 
 # The old look. The newer things don't have a picture there.
-func dress(view: String, coat: String, wears: Array) -> void:
+func dress(coat: String, wears: Array) -> void:
 	for old: Node in get_children():
 		old.free()
-	_add("res://heimatlos/images/person_%s%s.png" % ["front_" if view == "front" else "", coat], Vector2.ZERO, false)
+	_add("res://heimatlos/images/person_%s.png" % coat, Vector2.ZERO, false)
 	for thing: String in wears:
-		var file: String = "res://heimatlos/images/wear/%s/%s.png" % [view, thing]
+		var file: String = "res://heimatlos/images/wear/side/%s.png" % thing
 		if ResourceLoader.exists(file):
-			_add(file, -SKELETON[view], view == "side")
+			_add(file, -SKELETON, true)
 
 
 func _add(file: String, at: Vector2, turned: bool) -> void:

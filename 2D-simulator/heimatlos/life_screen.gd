@@ -15,6 +15,9 @@ const MENU_WIDTH: float = 120
 const TEXT_HEIGHT: float = 140
 # How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
 const LETTER_STEP: float = 0.1
+# The letters on a label in a dark color, and how small the ones on any label can get.
+const TAG_LETTERS: Color = Color("fbf0d2")
+const SMALLEST_TAG: int = 10
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
@@ -306,22 +309,35 @@ func _show_life() -> void:
 	_show_stats()
 	phrase_menu.visible = not is_bedtime
 	phrase_menu.show_phrases(scene.phrases())
+	_show_tags()
+
+
+# A label that has to fit in a width gets smaller letters until it does.
+func _show_tags() -> void:
 	for old: Node in tags.get_children():
 		old.free()
 	for tag: Dictionary in scene.tags():
 		var label: Label = Label.new()
 		label.theme_type_variation = &"Tag"
 		label.text = tag["text"]
-		label.set_meta("at", tag["at"])
 		tags.add_child(label)
-	_place_tags()
-
-
-func _place_tags() -> void:
-	for label: Label in tags.get_children():
-		label.add_theme_font_size_override("font_size", 19 if wide else 14)
+		if tag.has("color"):
+			_color_tag(label, tag["color"])
+		var letters: int = clampi(roundi(scene.scale.x * 2.2), 12, 19) if wide else 14   # on a wide phone the picture is small
+		label.add_theme_font_size_override("font_size", letters)
+		while tag.has("width") and label.get_minimum_size().x > tag["width"] * scene.scale.x and letters > SMALLEST_TAG:
+			letters -= 1
+			label.add_theme_font_size_override("font_size", letters)
 		label.size = Vector2.ZERO
-		label.position = (scene.position + label.get_meta("at") * scene.scale - label.size / 2).round()
+		label.position = (scene.position + tag["at"] * scene.scale - label.size / 2).round()
+
+
+func _color_tag(label: Label, color: Color) -> void:
+	var paper: StyleBoxFlat = label.get_theme_stylebox("normal").duplicate()
+	paper.bg_color = color
+	label.add_theme_stylebox_override("normal", paper)
+	if color.srgb_to_linear().get_luminance() < 0.18:   # darker than this, light letters are easier to read
+		label.add_theme_color_override("font_color", TAG_LETTERS)
 
 
 func _where_you_are() -> Rect2:
@@ -417,4 +433,4 @@ func layout(is_wide: bool) -> void:
 	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else below_picture)
 	_place_bubble()
 	tags.size = picture.size
-	_place_tags()
+	_show_tags()
