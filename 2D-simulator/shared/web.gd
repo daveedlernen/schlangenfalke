@@ -7,6 +7,7 @@ var in_browser: bool = OS.has_feature("web")
 
 # Have to stay in variables, or the browser loses the callbacks.
 var _paste_callback: JavaScriptObject
+var _clipboard_callback: JavaScriptObject
 var _resize_callback: JavaScriptObject
 
 signal visible_area_changed
@@ -37,6 +38,16 @@ func _set_up_paste() -> void:
 			}
 		}, true);
 	""", true)
+	JavaScriptBridge.eval("""
+		window.readClipboard = (question, use) => {
+			const ask = () => use(prompt(question) ?? "");
+			if (!navigator.clipboard?.readText) return ask();
+			navigator.clipboard.readText().then(use, async () => {
+				const allowed = await navigator.permissions.query({ name: "clipboard-read" }).catch(() => null);
+				if (allowed?.state === "denied") ask();
+			});
+		};
+	""", true)
 	_paste_callback = JavaScriptBridge.create_callback(_on_paste)
 	JavaScriptBridge.get_interface("window").addEventListener("paste", _paste_callback)
 
@@ -48,12 +59,29 @@ func _on_paste(args: Array) -> void:
 	var box: LineEdit = get_viewport().gui_get_focus_owner() as LineEdit
 	if box == null or not box.editable:
 		return
+	_insert(box, str(event.clipboardData.getData("text")))
 
+
+# For a button that pastes. This has to be called during a tap, or the browser doesn't
+# let the game read what you've copied. Some browsers ask you first. In one that never lets
+# the game read it, you get the browser's own dialog, where you can paste.
+func paste_into(box: LineEdit) -> void:
+	if not in_browser:
+		_insert(box, DisplayServer.clipboard_get())
+		return
+	_clipboard_callback = JavaScriptBridge.create_callback(func(args: Array) -> void:
+		if is_instance_valid(box):
+			_insert(box, str(args[0]))
+			set_keyboard_text(box.text))
+	JavaScriptBridge.get_interface("window").readClipboard("Paste it here", _clipboard_callback)
+
+
+func _insert(box: LineEdit, new_text: String) -> void:
 	if box.has_selection():
 		var from: int = box.get_selection_from_column()
 		box.delete_text(from, box.get_selection_to_column())
 		box.caret_column = from
-	box.insert_text_at_caret(str(event.clipboardData.getData("text")).strip_escapes())
+	box.insert_text_at_caret(new_text.strip_escapes())
 	box.text_changed.emit(box.text)   # inserting from code doesn't send this
 	pasted.emit()
 

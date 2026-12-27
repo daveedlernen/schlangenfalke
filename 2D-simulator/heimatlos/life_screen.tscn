@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://heimatlos/speech_bubble.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://heimatlos/timer.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://heimatlos/stats_menu.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://heimatlos/paste_button.tscn" id="9"]
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -60,6 +61,10 @@ layout_mode = 0
 
 [node name="PhraseMenu" parent="." instance=ExtResource("4")]
 layout_mode = 0
+
+[node name="PasteButton" parent="." node_paths=PackedStringArray("box") instance=ExtResource("9")]
+layout_mode = 0
+box = NodePath("../Sentence")
 
 [node name="Popup" parent="." instance=ExtResource("5")]
 layout_mode = 0

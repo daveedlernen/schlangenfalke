@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/paste_button.gd" id="1"]
+
+[node name="PasteButton" type="Button"]
+visible = false
+z_index = 7
+custom_minimum_size = Vector2(92, 46)
+focus_mode = 0
+theme_override_font_sizes/font_size = 16
+text = "Paste"
+script = ExtResource("1")

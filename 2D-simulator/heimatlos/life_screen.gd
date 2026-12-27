@@ -25,6 +25,7 @@ const LETTER_STEP: float = 0.1
 @onready var status: Control = $Status
 @onready var stats_menu: Control = $StatsMenu
 @onready var phrase_menu: Control = $PhraseMenu
+@onready var paste_button: Button = $PasteButton
 @onready var popup: Control = $Popup
 @onready var bubble: Control = $SpeechBubble
 @onready var timer: Control = $Timer
@@ -37,6 +38,8 @@ var is_bedtime: bool = false
 var before: PackedStringArray = []
 # Whether you've said something since you got here.
 var has_talked: bool = false
+# Whether the finger went down on something that leaves the keyboard open.
+var keeps_keyboard: bool = false
 
 
 func _ready() -> void:
@@ -63,7 +66,9 @@ func _exit_tree() -> void:
 	DisplayServer.virtual_keyboard_hide()
 
 
-# A phone's keyboard stays open when you hit the button. A tap anywhere else closes it.
+# A phone's keyboard stays open when you hit a button next to the box. A tap anywhere else
+# closes it. What counts is where the finger went down, because the box moves up when the
+# keyboard opens.
 # On a computer, Ctrl and the mouse wheel make the text bigger and smaller.
 func _input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
@@ -74,11 +79,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.pressed:
-		return
-	for part: Control in [box, send_button]:
-		if part.get_global_rect().has_point(event.position):
-			return
-	_close_keyboard()
+		keeps_keyboard = [box, send_button, paste_button].any(func(part: Control) -> bool:
+			return part.visible and part.get_global_rect().has_point(event.position))
+	elif not keeps_keyboard:
+		_close_keyboard()
 
 
 func _resize_text(event: InputEventMouseButton) -> void:
@@ -119,6 +123,7 @@ func _on_typed(_text: String) -> void:
 		_set_box("")
 		return
 	Typewriter.clack()
+	paste_button.hide()
 	phrase_menu.close()
 	stats_menu.close()
 
@@ -340,6 +345,7 @@ func _set_busy(now_busy: bool) -> void:
 
 func _show_whether_you_can_type() -> void:
 	box.theme_type_variation = &"" if _can_type() else &"InertBox"
+	paste_button.set_active(_can_type())
 
 
 # Before the first sentence against the clock, it says what the box is for.
@@ -391,6 +397,7 @@ func layout(is_wide: bool) -> void:
 		box.size = Vector2(size.x - 12 - 8 - send_width - 12, 48)
 		send_button.position = Vector2(size.x - 12 - send_width, box.position.y)
 		send_button.size = Vector2(send_width, 48)
+	paste_button.layout()
 	if is_bedtime:
 		send_button.position.x = box.position.x
 		send_button.size.x = size.x - box.position.x * 2

@@ -1,7 +1,7 @@
 extends Control
 # The list with what you can say right now, in the top left of a life. First you see it in
-# English, and when you pick something, how to say it in German. As soon as you type or
-# tap somewhere else it closes, so you type the German from memory.
+# English, and when you pick something, how to say it in German. A tap on the German copies
+# it. As soon as you type or tap somewhere else the list closes.
 #
 # It has a z_index of 8 in phrase_menu.tscn, above the things in a scene and below the Menu.
 
@@ -31,6 +31,8 @@ const ARTICLE: Color = Color("7e1830")
 var phrases: Array[Dictionary] = []
 # The name of the one you're looking at in German, or "" for the list.
 var picked: String = ""
+# The German you've copied since you picked it, or "". It has a check mark.
+var copied: String = ""
 var size_now: int = 0   # 0 on a phone, 1 on a wide screen
 var room: float = 0     # how tall the panel can get
 
@@ -83,6 +85,7 @@ func layout(wide: bool, height: float) -> void:
 
 func _on_toggled(open: bool) -> void:
 	picked = ""
+	copied = ""
 	panel.visible = open
 	bubble.queue_redraw()
 	if open:
@@ -91,7 +94,15 @@ func _on_toggled(open: bool) -> void:
 
 func _pick(phrase_name: String) -> void:
 	picked = phrase_name
+	copied = ""
 	_show_rows()
+
+
+func _copy(says: String) -> void:
+	DisplayServer.clipboard_set(says)
+	copied = says
+	for area: Button in rows.find_children("*", "Button", true, false):
+		area.queue_redraw()
 
 
 func _show_rows() -> void:
@@ -139,9 +150,7 @@ func _add_row(type: StringName, height: float, pressed: Callable) -> VBoxContain
 	area.theme_type_variation = type
 	area.focus_mode = Control.FOCUS_NONE
 	area.mouse_filter = Control.MOUSE_FILTER_PASS   # so that you can scroll on a phone
-	area.disabled = not pressed.is_valid()
-	if pressed.is_valid():
-		area.pressed.connect(pressed)
+	area.pressed.connect(pressed)
 	row.add_child(area)
 	var margin: MarginContainer = MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -196,7 +205,13 @@ func _add_header(phrase_name: String) -> void:
 
 
 func _add_german(says: String) -> void:
-	var lines: VBoxContainer = _add_row(&"PhraseRow", ROW_HEIGHT[size_now], Callable())
+	var lines: VBoxContainer = _add_row(&"GermanRow", ROW_HEIGHT[size_now], _copy.bind(says))
+	var margin: MarginContainer = lines.get_parent()
+	margin.add_theme_constant_override("margin_right", 42)
+	var area: Button = margin.get_parent().get_child(0)
+	if DisplayServer.is_touchscreen_available():
+		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"GermanRow"))
+	area.draw.connect(_draw_copy.bind(area, says))
 	var label: RichTextLabel = RichTextLabel.new()
 	label.theme_type_variation = &"PhraseText"
 	label.bbcode_enabled = true
@@ -218,6 +233,18 @@ func _draw_arrow(area: Button) -> void:
 	var middle: float = roundf(area.size.y / 2)
 	for column: int in 4:
 		area.draw_rect(Rect2(14 + column * 2, middle - 1 - column * 2, 2, 2 + column * 4), PALE)
+
+
+# Two sheets of paper, or a check mark once you've copied it.
+func _draw_copy(area: Button, says: String) -> void:
+	var at: Vector2 = Vector2(area.size.x - 30, roundf(area.size.y / 2) - 8)
+	if says == copied:
+		for column: int in 8:
+			area.draw_rect(Rect2(at + Vector2(column * 2, 8 + (column if column < 3 else 4 - column) * 2), Vector2(2, 4)), INK)
+		return
+	for part: Rect2 in [Rect2(0, 0, 10, 2), Rect2(0, 2, 2, 8), Rect2(0, 10, 4, 2), Rect2(8, 2, 2, 2),
+			Rect2(6, 4, 10, 2), Rect2(6, 6, 2, 8), Rect2(14, 6, 2, 8), Rect2(6, 14, 10, 2)]:
+		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
 
 
 func _draw_bubble() -> void:
