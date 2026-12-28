@@ -54,6 +54,7 @@ var _time_moved_on: bool = false
 
 func _init() -> void:
 	super()
+	walls = "home"
 	hints = "Numbers count: for \"I cook two eggs\", list the same choice, \"cooked\", twice. Cooking something doesn't mean eating it."
 
 

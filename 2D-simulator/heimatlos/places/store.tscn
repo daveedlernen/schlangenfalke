@@ -8,7 +8,6 @@
 [ext_resource type="Texture2D" path="res://heimatlos/images/basket_arm.png" id="basket_arm"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/big_basket_handle.png" id="big_basket_handle"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/big_basket.png" id="big_basket"]
-[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="Store" type="Node2D"]
 texture_filter = 1
@@ -24,7 +23,6 @@ centered = false
 [node name="InHand" type="Node2D" parent="."]
 
 [node name="Heimatlos" type="Sprite2D" parent="InHand"]
-material = ExtResource("palette")
 position = Vector2(0, 23)
 texture = ExtResource("heimatlos_store")
 centered = false
@@ -32,7 +30,6 @@ hframes = 2
 vframes = 2
 
 [node name="Handle" type="Sprite2D" parent="InHand"]
-material = ExtResource("palette")
 position = Vector2(16, 46)
 texture = ExtResource("basket_handle")
 centered = false
@@ -40,7 +37,6 @@ centered = false
 [node name="Food" type="Node2D" parent="InHand"]
 
 [node name="Basket" type="Sprite2D" parent="InHand"]
-material = ExtResource("palette")
 position = Vector2(16, 52)
 texture = ExtResource("basket")
 centered = false
@@ -53,7 +49,6 @@ centered = false
 [node name="OnFloor" type="Node2D" parent="."]
 
 [node name="Handle" type="Sprite2D" parent="OnFloor"]
-material = ExtResource("palette")
 position = Vector2(74, 50)
 texture = ExtResource("big_basket_handle")
 centered = false
@@ -61,7 +56,6 @@ centered = false
 [node name="Food" type="Node2D" parent="OnFloor"]
 
 [node name="Basket" type="Sprite2D" parent="OnFloor"]
-material = ExtResource("palette")
 position = Vector2(73, 58)
 texture = ExtResource("big_basket")
 centered = false

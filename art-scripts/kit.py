@@ -3,6 +3,9 @@ from PIL import Image
 D=START
 P={'#':'0c0f1a','k':'252a3d','K':'383d51','A':'414d79','B':'5c6998','C':'7987b7','D':'9eabd6','s':'bbc3dd','W':'eaeefb','R':'e82630','r':'a4142c','Y':'ffc414','y':'d68a08','m':'966a7c'}
 INV={v:k for k,v in P.items()}
+# The rooms in the game's pictures, from dark to light, with the wall as C, and l for the light from the fridge in the dark.
+# The game shows them in the shades of a place's wall color. These are the same as in palette.gd, and nothing else may have them.
+GRAYS={'A':'303030','B':'585858','C':'808080','D':'a8a8a8','L':'d0d0d0','l':'6c6c6c'}
 ACC={'yellow':('c99b4a','8f6a32'),'pink':('c98099','8f5470'),'purple':('8f5c8c','623d66'),'teal':('74b09f','4a8079'),'orange':('c0714a','874a36'),'green':('8ba35c','5d7440')}
 def load(f):
     im=Image.open(D+f).convert('RGBA');p=im.load()

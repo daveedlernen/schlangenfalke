@@ -23,6 +23,7 @@ var _text: String = ""
 
 func _init() -> void:
 	super()
+	walls = "interview"
 	view_tall = BOTH_OF_YOU
 	hints = "The player is in a job interview. Any answer that makes sense for the manager's question counts, whether it's true or not, and a short one like „Ja, gern.“ is enough for a yes or no question."
 

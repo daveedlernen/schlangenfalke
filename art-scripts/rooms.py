@@ -5,10 +5,11 @@ import io,contextlib,os,sys
 with contextlib.redirect_stdout(io.StringIO()):
     import scenes
     from env import *
+    from kit import GRAYS
     import export
 IMG=GAME+'images/'
 X0,Y0,WW,HH=-112,-68,320,200;X1,Y1=X0+WW-1,Y0+HH-1
-GREEN,OG,PURPLE=(ramp(WALLS[k]) for k in('greener','OG','purpler'))
+GREEN,OG,PURPLE=(ramp(WALLS[k]) for k in('greener','OG','purpler'))   # only for mockups, the game's pictures are in GRAYS
 def big():return S(x0=X0,y0=Y0,w=WW,h=HH)
 def walls(floor=41):
     g=big();g.box(X0,Y0,X1,2,'B').box(X0,3,X1,36,'C').box(X0,37,X1,39,'B').box(X0,40,X1,40,'A').box(X0,41,X1,Y1,'B')
@@ -285,38 +286,37 @@ def end_():
             if k!='.' and y<13:g.box(46+x,44+y,46+x,44+y,k)
             if k=='Y':g.box(46+x,43+y,46+x,43+y,k)
     g.put('.........##\n........##.\n#########..\n########...',56,53);return g
-NIGHT={**GREEN,**{k:dark(GREEN[k]) for k in 'ABCD'},'l':dark(GREEN['C'],.25)}
 HOME_BOX,LIVING_BOX,SHOP_BOX,TABLE_BOX,SEAT_BOX=(36,22,83,61),(36,16,67,61),(0,23,25,61),(37,18,56,45),(4,23,28,61)
 def everything():
-    room_(kitchen_(True),GREEN,'kitchen_day');room_(kitchen_(False),GREEN,'kitchen_night')
-    for n,o in(('fridge_open',True),('fridge_closed',False)):save(picture(fridge(o),GREEN,*FRIDGE),n)
-    sheet([standing,cooking_],GREEN,HOME_BOX,'heimatlos_kitchen')
-    save(picture(pan(),GREEN,74,28,93,30),'pan');save(picture(steam(),GREEN,1,0,7,6),'steam')
-    room_(living_(True),GREEN,'living_day');room_(living_(False),GREEN,'living_night')
-    sheet([sitting,reading_,petting_],GREEN,LIVING_BOX,'heimatlos_living')
-    save(picture(vest(),GREEN,73,9,82,20),'vest');save(picture(sill_cat(),GREEN,13,19,24,38),'cat')
-    b=G();b.put('5555555555\n6XXXXXXXXX\n5555555555',0,0);save(picture(b,GREEN,0,0,9,2),'book')
-    room_(store_(),OG,'store');sheet([shopper(True),shopper(False)],OG,SHOP_BOX,'heimatlos_store')
-    save(picture(carrying_arm(),OG,11,42,24,49),'basket_arm')
-    save(picture(basket_('handle'),OG,0,0,13,5),'basket_handle');save(picture(basket_('front'),OG,0,0,13,5),'basket')
-    save(picture(big_basket('handle'),OG,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),OG,0,0,23,7),'big_basket')
-    room_(cafeteria_(),PURPLE,'cafeteria');sheet([at_table(True),at_table(False)],PURPLE,TABLE_BOX,'heimatlos_cafeteria')
-    save(picture(soup(),PURPLE,0,0,10,5),'soup');people_front()
-    room_(interview_(),PURPLE,'interview');sheet([seated_(True),seated_(False)],PURPLE,SEAT_BOX,'heimatlos_interview')
+    room_(kitchen_(True),GRAYS,'kitchen_day');room_(kitchen_(False),GRAYS,'kitchen_night')
+    for n,o in(('fridge_open',True),('fridge_closed',False)):save(picture(fridge(o),GRAYS,*FRIDGE),n)
+    sheet([standing,cooking_],GRAYS,HOME_BOX,'heimatlos_kitchen')
+    save(picture(pan(),GRAYS,74,28,93,30),'pan');save(picture(steam(),GRAYS,1,0,7,6),'steam')
+    room_(living_(True),GRAYS,'living_day');room_(living_(False),GRAYS,'living_night')
+    sheet([sitting,reading_,petting_],GRAYS,LIVING_BOX,'heimatlos_living')
+    save(picture(vest(),GRAYS,73,9,82,20),'vest');save(picture(sill_cat(),GRAYS,13,19,24,38),'cat')
+    b=G();b.put('5555555555\n6XXXXXXXXX\n5555555555',0,0);save(picture(b,GRAYS,0,0,9,2),'book')
+    room_(store_(),GRAYS,'store');sheet([shopper(True),shopper(False)],GRAYS,SHOP_BOX,'heimatlos_store')
+    save(picture(carrying_arm(),GRAYS,11,42,24,49),'basket_arm')
+    save(picture(basket_('handle'),GRAYS,0,0,13,5),'basket_handle');save(picture(basket_('front'),GRAYS,0,0,13,5),'basket')
+    save(picture(big_basket('handle'),GRAYS,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),GRAYS,0,0,23,7),'big_basket')
+    room_(cafeteria_(),GRAYS,'cafeteria');sheet([at_table(True),at_table(False)],GRAYS,TABLE_BOX,'heimatlos_cafeteria')
+    save(picture(soup(),GRAYS,0,0,10,5),'soup');people_front()
+    room_(interview_(),GRAYS,'interview');sheet([seated_(True),seated_(False)],GRAYS,SEAT_BOX,'heimatlos_interview')
     for n,f in(('cell',cell_),('office',office_)):
         im=Image.new('RGB',(2*WW,HH))
-        for t in(0,1):im.paste(picture(f(t),PURPLE,X0,Y0,X1,Y1).convert('RGB'),(t*WW,0))
+        for t in(0,1):im.paste(picture(f(t),GRAYS,X0,Y0,X1,Y1).convert('RGB'),(t*WW,0))
         save(im,n)
-    room_(end_(),NIGHT,'end')
+    room_(end_(),GRAYS,'end')
     for n in('apple','banana','croissant','mushroom','bread','eggs','pizza','egg','sausage','milk'):
-        t=scenes.FOOD[n];t=t.split('\n') if isinstance(t,str) else t;w,h=max(map(len,t)),len(t);g=G();g.put(t,0,0);save(picture(g,OG,0,0,w-1,h-1),'food/'+n)
+        t=scenes.FOOD[n];t=t.split('\n') if isinstance(t,str) else t;w,h=max(map(len,t)),len(t);g=G();g.put(t,0,0);save(picture(g,GRAYS,0,0,w-1,h-1),'food/'+n)
 def menus():   # the pictures on the buttons of the menu
     def cut(im,x,y,w,h):return im.crop((x-X0,y-Y0,x-X0+w,y-Y0+h))
-    cell=picture(cell_(1),PURPLE,X0,Y0,X1,Y1).convert('RGB')
+    cell=picture(cell_(1),GRAYS,X0,Y0,X1,Y1).convert('RGB')
     cut(cell,9,-9,78,78).save(IMG+'small.png');cut(cell,-36,0,168,66).save(IMG+'wide.png')
     g=kitchen_(True)
     for d in(fridge(True),standing(1)):
         for (x,y),c in cells(d).items():g.box(x,y,x,y,c)
     for n,x,f in(('apple',19,29),('egg',14,46),('milk',24,46)):stand(g,n,x,f)
-    cut(picture(g,GREEN,X0,Y0,X1,Y1).convert('RGB'),0,-9,78,78).save(IMG+'small_home.png')
+    cut(picture(g,GRAYS,X0,Y0,X1,Y1).convert('RGB'),0,-9,78,78).save(IMG+'small_home.png')
 if __name__=='__main__':everything();menus()

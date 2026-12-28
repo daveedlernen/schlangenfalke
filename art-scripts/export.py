@@ -4,10 +4,10 @@ from paths import *
 import io,contextlib,os,sys
 with contextlib.redirect_stdout(io.StringIO()):
     from accn import *
-    from kit import empty_store
+    from kit import empty_store,GRAYS
 OUT=GAME+'images/'
 X0,Y0,WW,HH=-12,-16,40,50
-FIXED={'#':'0c0f1a','k':'252a3d','X':'ecedf0','x':'bec1ca','S':'a3abc5','e':'a8794f','f':'6a4c32','A':BGc['A']}
+FIXED={'#':'0c0f1a','k':'252a3d','X':'ecedf0','x':'bec1ca','S':'a3abc5','e':'a8794f','f':'6a4c32','A':GRAYS['A']}
 STENCIL={**FIXED,'w':'ffffff','t':'c0c0c0',**dict.fromkeys('135pv','ff0000'),**dict.fromkeys('246uV','800000')}
 GREETER={**FIXED,'W':'ecedf0','s':'bec1ca','R':'e82630','r':'a4142c'}
 def px(p):return {(i+p.x0,j+p.y0):c for j,r in enumerate(p.g) for i,c in enumerate(r) if c and c!='.'}
@@ -110,7 +110,7 @@ AAAAAAAAAAAAAAAAAAAAAAAAAA
     for y in range(30,36):o[8,y]=o[9,y]='B'
     for n,d in(('door_shut',door),('door_open',o)):
         im=Image.new('RGB',(26,48))
-        for (x,y),c in d.items():h=BGc[c];im.putpixel((x-5,y-5),tuple(int(h[i:i+2],16) for i in(0,2,4)))
+        for (x,y),c in d.items():h=GRAYS[c];im.putpixel((x-5,y-5),tuple(int(h[i:i+2],16) for i in(0,2,4)))
         im.save(OUT+n+'.png')
     # the store goes on to all sides, for screens of any shape
     RX,RY,RW,RH=-112,-68,320,200;im=Image.new('RGB',(RW,RH))
@@ -143,7 +143,7 @@ AAAAAAAAAAAAAAAAAAAAAAAAAA
             elif x<0:c=g[y][2] if y!=2 else 'BC'[x%2]
             elif x<96:c=g[y][x]
             else:c=shelf(x,y)
-            h=BGc[c];im.putpixel((X,Y),tuple(int(h[i:i+2],16) for i in(0,2,4)))
+            h=GRAYS[c];im.putpixel((X,Y),tuple(int(h[i:i+2],16) for i in(0,2,4)))
     im.save(OUT+'entrance.png');return im
 if __name__=='__main__':
     everything();im=rooms();n=sum(map(len,ROW.values()));print(n,'things',{k:len(v) for k,v in ROW.items()});assert n==58

@@ -14,7 +14,6 @@
 [ext_resource type="Texture2D" path="res://heimatlos/images/book.png" id="book"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_kitchen.png" id="heimatlos_kitchen"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_living.png" id="heimatlos_living"]
-[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="Home" type="Node2D"]
 texture_filter = 1
@@ -64,7 +63,6 @@ vframes = 2
 [node name="LivingRoom" type="Node2D" parent="."]
 
 [node name="Vest" type="Sprite2D" parent="LivingRoom"]
-material = ExtResource("palette")
 position = Vector2(73, 9)
 texture = ExtResource("vest")
 centered = false
@@ -75,13 +73,11 @@ texture = ExtResource("cat")
 centered = false
 
 [node name="Book" type="Sprite2D" parent="LivingRoom"]
-material = ExtResource("palette")
 position = Vector2(70, 37)
 texture = ExtResource("book")
 centered = false
 
 [node name="Heimatlos" type="Sprite2D" parent="LivingRoom"]
-material = ExtResource("palette")
 position = Vector2(36, 16)
 texture = ExtResource("heimatlos_living")
 centered = false

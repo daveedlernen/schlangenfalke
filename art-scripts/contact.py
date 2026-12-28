@@ -8,7 +8,7 @@ def cols(k):
     return {'1':ART['der'],'3':ART['die'],'5':ART['das'],'p':('d6910d','95610b'),'v':('620654','3a0333')}[o]
 def layer(k,row,u,bone=('f0e7d0','c3b8a0')):
     im=Image.open(OUT+'people/%s.png'%k).crop((u*WW,row*HH,u*WW+WW,row*HH+HH));a,b=cols(k) if k!='empty' else ('ff0000','800000')
-    m={(255,255,255):bone[0],(192,192,192):bone[1],(255,0,0):a,(128,0,0):b};p=im.load()
+    m={(255,255,255):bone[0],(192,192,192):bone[1],(255,0,0):a,(128,0,0):b,(48,48,48):BGc['A']};p=im.load()
     for y in range(HH):
         for x in range(WW):
             if p[x,y][3] and p[x,y][:3] in m:h=m[p[x,y][:3]];p[x,y]=tuple(int(h[i:i+2],16) for i in(0,2,4))+(255,)

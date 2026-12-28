@@ -733,7 +733,7 @@ func _test_colors() -> void:
 	var food: GDScript = load("res://heimatlos/food.gd")
 	var palette: GDScript = load("res://heimatlos/palette.gd")
 	var in_words: Callable = func(colors: Array) -> Array: return colors.map(func(color: Color) -> String: return color.to_html(false))
-	var painted: Callable = func(from: String) -> Array: return in_words.call(Array(palette.MATERIAL.get_shader_parameter(from)))
+	var painted: Callable = func(from: String) -> Array: return in_words.call(Array(palette.material_in("store").get_shader_parameter(from)))
 	for test: Array in [
 			["muted", ["90272d", "592028"], ["66275c", "3f173c", "66275c", "3f173c"], "31693f", "db5142"],
 			["original", ["960018", "5f0a1c"], ["620654", "3a0333", "620654", "3a0333"], "00663a", "e82630"],
@@ -745,6 +745,18 @@ func _test_colors() -> void:
 		_check("%s: the pictures are drawn in the original colors" % test[0], [painted.call("drawn")[0], painted.call("drawn")[10]], ["003153", "e82630"])
 		_check("%s: and the vest is shown in this one" % test[0], painted.call("shown")[10], test[4])
 	palette.use("muted")
+
+	# The rooms are drawn in grays, and all their shades come from the wall color.
+	for test: Array in [
+			["home", ["415267", "5e6f85", "7c8fa3", "a3b2c4", "c8d2dd"]],
+			["greeter", ["414968", "5e6686", "7c86a4", "a3abc5", "c9cede"]],
+			["prison", ["424168", "5f5e86", "7c7da4", "a3a3c5", "c9c9de"]],
+			["end", ["252f3f", "333d4d", "424c5c", "545d6c", "c8d2dd", "606f81"]]]:
+		_check("the shades of the walls: %s" % test[0], in_words.call(palette.shades(test[0])).slice(0, test[1].size()), test[1])
+	var without_file: Array = palette.PICTURES.keys().filter(func(picture: String) -> bool:
+		return palette.material_for(load("res://heimatlos/images/%s.png" % picture)) == null)
+	_check("the pictures on the cards and pages have the colors of their place", without_file, [])
+	_check("and a picture of another game doesn't", palette.material_for(null), null)
 
 	var without_middle: Array = []
 	for thing: String in person.THINGS:

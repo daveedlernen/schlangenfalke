@@ -29,6 +29,7 @@ var _neighbour_asks: bool = false
 
 func _init() -> void:
 	super()
+	walls = "cafeteria"
 	view_tall = YOUR_SIDE
 	hints = "The cafeteria has only one dish, a soup. It's free, and any polite or simple way of asking for it counts as ordering it. Anything else that's said to someone here is said to the neighbour."
 	text_hints = "When the player talks to the neighbour, the neighbour answers in one short, simple German sentence in „…“ and says du. Write only that answer and who says it, like: „Ich auch!“ says the person next to you."
@@ -137,7 +138,7 @@ func draw() -> void:
 		person.show_at_table(table[i])
 		var soup: Sprite2D = Sprite2D.new()
 		soup.texture = bowl
-		soup.material = Palette.MATERIAL
+		soup.material = Palette.material_in(walls)
 		soup.centered = false
 		soup.position = SEATS[i] + BOWL_AT
 		$Others.add_child(soup)

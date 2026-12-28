@@ -65,6 +65,8 @@ const GOING: Dictionary = {
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
 
+# Which one of the walls in palette.gd this place has. The guard's work doesn't have any yet.
+var walls: String = ""
 # Where the picture ends on the left and on the right. The screen fills this in.
 var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
 
@@ -85,6 +87,13 @@ func _init() -> void:
 	view_wide = WIDE
 	prompts = "res://heimatlos/prompts"
 	tells_questions = false   # "Kann ich eine Suppe haben?" gets you a soup
+
+
+func _ready() -> void:
+	if not walls.is_empty():
+		for sprite: Sprite2D in find_children("*", "Sprite2D"):
+			sprite.material = Palette.material_in(walls)
+	super()
 
 
 # A place replaces these.
@@ -347,7 +356,7 @@ func _has_vest() -> bool:
 func _stand(parent: Node2D, picture: Texture2D, at: Vector2) -> Sprite2D:
 	var sprite: Sprite2D = Sprite2D.new()
 	sprite.texture = picture
-	sprite.material = Palette.MATERIAL
+	sprite.material = Palette.material_in(walls)
 	sprite.centered = false
 	sprite.position = (at - Vector2(picture.get_width() / 2.0, picture.get_height())).floor()
 	parent.add_child(sprite)

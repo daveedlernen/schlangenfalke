@@ -31,6 +31,7 @@ func _ready() -> void:
 	line.color = (get_theme_stylebox("normal") as StyleBoxFlat).border_color
 	line.visible = has_picture()
 	picture.visible = small_picture != null
+	picture.material = Palette.material_for(small_picture)
 	words_box.visible = not words.is_empty()
 	words_box.color = get_theme_color("picture_color")
 	words_label.text = words

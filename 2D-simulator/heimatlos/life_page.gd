@@ -135,6 +135,7 @@ func _start_page(image: Texture2D, title: String, type: StringName) -> void:
 		column.remove_child(old)
 		old.queue_free()
 	drawing.texture = image
+	drawing.material = Palette.material_for(image)
 	drawing.frame = 0
 	drawing.hframes = 2 if image in WITH_HEIMATLOS else 1
 	_show_eyes()

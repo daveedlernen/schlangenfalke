@@ -224,14 +224,15 @@ static func _can_wear(thing: String, gender: String) -> bool:
 	return gender == "nonbinary" or THINGS[thing].get("who", gender) == gender
 
 
-# The new look, from the side, for someone from roll().
-func show_person(person: Dictionary) -> void:
+# The new look, from the side, for someone from roll(). The shadow on the floor has the color
+# of the place, see shadow_in() in palette.gd.
+func show_person(person: Dictionary, shadow: Color) -> void:
 	for old: Node in get_children():
 		old.free()
 	var wears: Array = person["wears"]
 	var in_hand: Array = wears.filter(func(thing: String) -> bool: return THINGS[thing]["row"] == "hand")
 	var body: String = EMPTY_HANDS if in_hand.is_empty() else in_hand[0]
-	_put(body, person, 2, 0)
+	_put(body, person, 2, 0).material.set_shader_parameter("floor_shadow", shadow)
 	for thing: String in wears:
 		if THINGS[thing]["row"] == "neck":
 			_put(thing, person).position.x += LEANS.get(body, 0)

@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://menu/menu_card.gd" id="1"]
-[ext_resource type="Material" path="res://heimatlos/palette.tres" id="palette"]
 
 [node name="MenuCard" type="Button"]
 size_flags_horizontal = 3
@@ -9,7 +8,6 @@ theme_type_variation = &"CardButton"
 script = ExtResource("1")
 
 [node name="Picture" type="TextureRect" parent="."]
-material = ExtResource("palette")
 texture_filter = 1
 layout_mode = 0
 mouse_filter = 2
