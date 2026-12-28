@@ -105,6 +105,16 @@ func _in_words(rule: Dictionary) -> String:
 	return "§ %d  %s" % [rule["number"], rule["text"]]
 
 
+# Also everything someone can wear, not only what the rules ask for.
+func expected() -> PackedStringArray:
+	var result: PackedStringArray = super()
+	if _is_serving():
+		result.append(Rules.SUPER)
+		for thing: String in Person.THINGS:
+			result.append_array(Rules.nice(thing))
+	return result
+
+
 # Heimatlos is alone until you hit Start, also when you come back to a saved life.
 func _get_ready() -> void:
 	Run.life["person"] = {}

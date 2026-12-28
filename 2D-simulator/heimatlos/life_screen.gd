@@ -432,6 +432,7 @@ func _show_life() -> void:
 	_show_stats()
 	phrase_menu.visible = not is_bedtime
 	phrase_menu.show_phrases(scene.phrases())
+	talk_button.expected = scene.expected()
 	rulebook.show_rules(scene.rulebook())
 	_show_tags()
 

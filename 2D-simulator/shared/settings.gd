@@ -16,9 +16,11 @@ const LANGUAGES: Dictionary = {
 const SILENCES: Array[int] = [1, 2, 3, 4, 5]
 
 # What turns your speech into text. You can only pick another one where there's debug, and
-# everybody else gets the first one.
+# everybody else gets the first one. The ones with "key_terms" can be told what to expect, see
+# transcribe() in llm.gd. OpenRouter refuses the request if you tell one of the others.
 const SPEECH_MODELS: Dictionary = {
-	"scribe": { "name": "Scribe", "id": "elevenlabs/scribe-v3" },
+	"voxtral": { "name": "Voxtral", "id": "mistralai/voxtral-small-transcribe-3-1", "key_terms": true },
+	"scribe": { "name": "Scribe", "id": "elevenlabs/scribe-v3", "key_terms": true },
 	"whisper": { "name": "Whisper", "id": "openai/whisper-large-v3-turbo" },
 	"qwen": { "name": "Qwen", "id": "qwen/qwen3-asr-1.7b" },
 	"nemotron": { "name": "Nemotron", "id": "nvidia/nemotron-3.5-transcribe" },
@@ -28,6 +30,8 @@ const SPEECH_MODELS: Dictionary = {
 # Slang saves its key under the same name, so a tab that already has slang's key
 # doesn't ask for it again.
 const SAVED_KEY_NAME: String = "openrouter_key"
+# It used to be "2d_speech_model". Whoever still has Scribe saved under that name gets Voxtral.
+const SAVED_SPEECH_MODEL: String = "2d_voice_model"
 const SAVED_FILE: String = "user://settings.cfg"   # only used outside a browser
 
 var input_language: String = "de"
@@ -38,7 +42,7 @@ var send_speech: bool = false
 # How many seconds you have to be silent until the mic stops by itself.
 var silence: int = 2
 # One of SPEECH_MODELS.
-var speech_model: String = "scribe"
+var speech_model: String = "voxtral"
 # Whether Heimatlos has one big button that you hold while you talk, and no text box. You can
 # only turn this on where there's debug.
 var voice_mode: bool = false
@@ -64,7 +68,7 @@ func _ready() -> void:
 		send_speech = Web.load_text("localStorage", "2d_send_speech") == "on"
 		silence = _known_silence(Web.load_text("localStorage", "2d_silence"))
 		if Web.has_debug():   # all the pages share what's saved
-			speech_model = _known_speech_model(Web.load_text("localStorage", "2d_speech_model"))
+			speech_model = _known_speech_model(Web.load_text("localStorage", SAVED_SPEECH_MODEL))
 			voice_mode = Web.load_text("localStorage", "2d_voice_mode") == "on"
 		typewriter = _known_typewriter(Web.load_text("localStorage", "2d_typewriter"))
 		colors = _known_colors(Web.load_text("localStorage", "2d_colors"))
@@ -79,7 +83,7 @@ func _ready() -> void:
 		output_language = _known(str(file.get_value("languages", "output", "")), output_language)
 		send_speech = file.get_value("speech", "send", false) == true
 		silence = _known_silence(str(file.get_value("speech", "silence", "")))
-		speech_model = _known_speech_model(str(file.get_value("speech", "model", "")))
+		speech_model = _known_speech_model(str(file.get_value("speech", SAVED_SPEECH_MODEL, "")))
 		voice_mode = file.get_value("speech", "voice_mode", false) == true
 		typewriter = _known_typewriter(str(file.get_value("sounds", "typewriter", "")))
 		colors = _known_colors(str(file.get_value("pictures", "colors", "")))
@@ -95,7 +99,7 @@ func save() -> void:
 		Web.save_text("localStorage", "2d_send_speech", "on" if send_speech else "")
 		Web.save_text("localStorage", "2d_silence", str(silence))
 		if Web.has_debug():
-			Web.save_text("localStorage", "2d_speech_model", speech_model)
+			Web.save_text("localStorage", SAVED_SPEECH_MODEL, speech_model)
 			Web.save_text("localStorage", "2d_voice_mode", "on" if voice_mode else "")
 		Web.save_text("localStorage", "2d_typewriter", typewriter)
 		Web.save_text("localStorage", "2d_colors", colors)
@@ -109,7 +113,7 @@ func save() -> void:
 	file.set_value("languages", "output", output_language)
 	file.set_value("speech", "send", send_speech)
 	file.set_value("speech", "silence", silence)
-	file.set_value("speech", "model", speech_model)
+	file.set_value("speech", SAVED_SPEECH_MODEL, speech_model)
 	file.set_value("speech", "voice_mode", voice_mode)
 	file.set_value("sounds", "typewriter", typewriter)
 	file.set_value("pictures", "colors", colors)

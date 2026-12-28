@@ -113,6 +113,15 @@ func phrases() -> Array[Dictionary]:
 	return []
 
 
+# Everything the speech model should expect to hear from you now. It's the same for everyone
+# you can talk to here, so that it doesn't give away what's right.
+func expected() -> PackedStringArray:
+	var result: PackedStringArray = []
+	for phrase: Dictionary in phrases():
+		result.append_array(phrase["says"])
+	return result
+
+
 # What you read when you get there, and when you continue a saved life there.
 func opening() -> String:
 	return ""

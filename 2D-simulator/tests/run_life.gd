@@ -51,6 +51,7 @@ func _start() -> void:
 	_test_phrases()
 	_test_saving()
 	_test_accents()
+	_test_key_terms()
 	if OS.has_environment("PACE"):
 		pace = OS.get_environment("PACE").to_float()
 	if OS.has_environment("LIVES"):
@@ -993,6 +994,46 @@ func _test_accents() -> void:
 	_check("no accent that German doesn't have", llm.without_foreign_accents("Halló, Señor Dvořák! HALLÓ!", "de"), "Hallo, Senor Dvorak! HALLO!")
 	_check("the ones it has stay", llm.without_foreign_accents("Schöne Grüße, Ärzte im Café – „tschüß“ für 3 €…", "de"), "Schöne Grüße, Ärzte im Café – „tschüß“ für 3 €…")
 	_check("every language has its own", llm.without_foreign_accents("Señor, ¿está aquí?", "es"), "Señor, ¿está aquí?")
+
+
+# What the speech model is told to expect.
+func _test_key_terms() -> void:
+	var llm: Node = root.get_node("Llm")
+	_check("a short sentence stays whole", llm.key_terms(["Ich hätte gern eine Suppe."]), PackedStringArray(["Ich hätte gern eine Suppe"]))
+	_check("a long one is cut in two", llm.key_terms(["Nein, ich wohne mit einer Katze."]), PackedStringArray(["Nein, ich wohne", "mit einer Katze"]))
+	_check("only the words around a gap", llm.key_terms(["Das macht … Dollar.", "Ich nehme den …"]), PackedStringArray(["Das macht", "Dollar", "Ich nehme den"]))
+	_check("nothing twice", llm.key_terms(["Hallo!", "Hallo."]), PackedStringArray(["Hallo"]))
+
+	_new_life()
+	_do("player", "goes_work")
+	var terms: PackedStringArray = llm.key_terms(place.expected())
+	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super, Hut", "Schöne Brille", "Schöner Schal", "Schönes Halstuch", "Schöne Handschuhe", "Schöner Kaugummi", "Schönes Kaugummi"]:
+		_check("the greeter's list has " + term, terms.has(term), true)
+	var things: Dictionary = load("res://heimatlos/person.gd").THINGS
+	_check("and everything else to wear", things.values().all(func(about: Dictionary) -> bool:
+		return Array(terms).any(func(term: String) -> bool: return term.ends_with(" " + about["noun"]))), true)
+	run.life["person"] = _customer("leaves")
+	_check("the same for every customer", llm.key_terms(place.expected()), terms)
+
+	# Every place, on every kind of day.
+	var too_long: Array = []
+	var without: Array = []
+	run.has_cashier = true
+	for job: String in ["greeter", "guard", "cashier"]:
+		_new_life(true, job)
+		for where: String in ["home", "work", "cafeteria", "store", "interview"]:
+			for block: int in [run.MIDDAY, run.AFTERNOON]:
+				run.life["place"] = where
+				run.life["block"] = block
+				_open_place()
+				terms = llm.key_terms(place.expected())
+				too_long.append_array(Array(terms).filter(func(term: String) -> bool:
+					return term.split(" ").size() > 5 or term.length() > 50 or term.is_empty()))
+				if terms.is_empty() and not place.phrases().is_empty():
+					without.append(where)
+	run.has_cashier = false
+	_check("no term is too long for Scribe", too_long, [])
+	_check("every place with phrases has a list", without, [])
 
 
 func _test_better_job() -> void:

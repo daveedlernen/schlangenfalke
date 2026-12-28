@@ -88,7 +88,16 @@ static func item() -> String:
 
 
 static func item_phrase() -> String:
-	return "%s %s!" % [NICE[Person.THINGS[item()]["article"]], Person.THINGS[item()]["noun"]]
+	return nice(item())[0]
+
+
+# "Schöner Schal!", and both ways for something like "der/das Kaugummi".
+static func nice(thing: String) -> PackedStringArray:
+	var about: Dictionary = Person.THINGS[thing]
+	var result: PackedStringArray = []
+	for article: String in about["article"].split("/"):
+		result.append("%s %s!" % [NICE[article], about["noun"]])
+	return result
 
 
 # The words someone has to hear exactly, or "" if any hello or goodbye will do.

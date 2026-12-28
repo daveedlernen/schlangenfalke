@@ -36,6 +36,8 @@ var has_started: bool = false
 var held_since: float = 0   # in seconds
 # The language you talk in, like "de".
 var talk_language: String = ""
+# What you'll probably say, see expected() in places/life_scene.gd.
+var expected: PackedStringArray = []
 # While this is false, you can't start talking.
 var is_active: bool = true
 # Whether it's the big button of voice mode.
@@ -136,7 +138,7 @@ func _on_let_go() -> void:
 
 func _on_recorded(wav: String) -> void:
 	_show_talking("Transcribing…", false)
-	var reply: Dictionary = await Llm.transcribe(wav, talk_language)
+	var reply: Dictionary = await Llm.transcribe(wav, talk_language, expected)
 	if reply["error"].is_empty():
 		_stop()
 		heard.emit(reply["text"])

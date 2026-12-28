@@ -12,6 +12,8 @@ const CHAT_URL: String = "https://openrouter.ai/api/v1/chat/completions"
 const KEY_INFO_URL: String = "https://openrouter.ai/api/v1/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
 const TRANSCRIBE_URL: String = "https://openrouter.ai/api/v1/audio/transcriptions"
+# How many words Scribe takes in one key term.
+const MOST_WORDS: int = 5
 
 # What the LLM picks when a sentence is about something that isn't in the scene.
 # Without it, it uses the cat when the sentence is about a horse.
@@ -28,23 +30,45 @@ func check_key(key: String) -> String:
 	return reply["error"]
 
 
-# "wav" is a WAV file in base64, and "language" is what you talk in, like "de".
+# "wav" is a WAV file in base64, and "language" is what you talk in, like "de". "expected" is
+# what you'll probably say. When the model isn't sure what it heard, it leans toward that.
 # Returns { "error", "text" }.
-func transcribe(wav: String, language: String = Settings.input_language) -> Dictionary:
-	var reply: Dictionary = await _request_with_saved_key(TRANSCRIBE_URL, JSON.stringify({
-		"model": Settings.SPEECH_MODELS[Settings.speech_model]["id"],
+func transcribe(wav: String, language: String = Settings.input_language, expected: PackedStringArray = []) -> Dictionary:
+	var model: Dictionary = Settings.SPEECH_MODELS[Settings.speech_model]
+	var body: Dictionary = {
+		"model": model["id"],
 		"input_audio": { "data": wav, "format": "wav" },
 		# Without this it guesses, and it can take a short German sentence for English.
 		"language": language,
 		# DeepInfra cuts the recording up at every pause and guesses each piece by itself.
 		"provider": { "ignore": ["deepinfra"] },
-	}))
+	}
+	var terms: PackedStringArray = key_terms(expected)
+	if model.has("key_terms") and not terms.is_empty():
+		body["keyterms"] = terms
+	var reply: Dictionary = await _request_with_saved_key(TRANSCRIBE_URL, JSON.stringify(body))
 	if not reply["error"].is_empty():
 		return reply
 	var text: String = only_words(str(reply["body"].get("text", "")))
 	if text.is_empty():
 		return { "error": "Didn't hear any words." }
 	return { "error": "", "text": without_foreign_accents(text, language) }
+
+
+# The sentences the way the speech models take them: at most 5 words in each, and without the
+# gap in ones like "Ich nehme den …". A longer sentence is cut into parts.
+func key_terms(sentences: PackedStringArray) -> PackedStringArray:
+	var terms: PackedStringArray = []
+	for sentence: String in sentences:
+		for part: String in sentence.split("…"):
+			var words: PackedStringArray = part.strip_edges().rstrip(".!?").split(" ", false)
+			var pieces: int = ceili(words.size() / float(MOST_WORDS))
+			for i: int in pieces:
+				var length: int = ceili(words.size() / float(pieces))
+				var term: String = " ".join(words.slice(i * length, (i + 1) * length))
+				if not terms.has(term):
+					terms.append(term)
+	return terms
 
 
 # Takes away what you didn't say: dots, which are pauses, and sounds that the model describes,
