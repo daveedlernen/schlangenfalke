@@ -581,15 +581,15 @@ func _test_tips() -> void:
 	_start_shift(2)
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = run.life["rules"]["things"].duplicate()
+	run.life["person"]["is_first"] = true
 	_check("level 3 has one for the rulebook", place.tip().get("text"), "Check the rulebook to see what to say.")
 	place.read_rulebook()
 	_check("until you open it", place.tip(), {})
 	settings.tips = ["greeting", "rulebook"]
 	var tips: Array = []
-	for shift: int in [1, 2]:
-		_start_shift(shift)
-		tips.append(place.tip())
-	_check("in the next life you know that", tips, [{}, {}])
+	_start_shift(1)
+	tips.append(place.tip())
+	_check("in the next life you know that", tips, [{}])
 	run.start_made_up_life("greeter")
 	_check("the debug list still shows them", run.needs_tip("greeting"), true)
 	run.back_to_your_life()

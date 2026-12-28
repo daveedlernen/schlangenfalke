@@ -334,7 +334,7 @@ func earn() -> void:
 	life["today"]["earned"] += wage
 
 
-# "greeting" or "rulebook", see tip() in places/greeter.gd.
+# "greeting", see tip() in places/greeter.gd.
 func needs_tip(tip: String) -> bool:
 	return not tip in life["tips"]
 

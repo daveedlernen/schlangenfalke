@@ -17,6 +17,8 @@ const INK: Color = Color("120b0e")
 const PALE: Color = Color("fbf0d2")
 const LINE: Color = Color("c4a562")
 const BROWN: Color = Color("6b4a2a")
+# Behind a rule that's marked.
+const MARK: Color = Color("cf8f1c")
 
 # How much room there is on the left of a rule and on the right of it.
 @export var margin: int = 13
@@ -63,9 +65,11 @@ func _add_rule(rule: Dictionary) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", GAP)
 	row.custom_minimum_size.y = ROW_HEIGHT
-	_add_room(self).add_child(row)
+	var is_marked: bool = rule.get("is_marked", false)
+	var small: Color = INK if is_marked else BROWN   # brown is hard to read on the mark
+	_add_room(_add_mark() if is_marked else self).add_child(row)
 
-	var number: Label = _add_label(row, &"PopupTitle", "§ %d" % rule["number"], 21, BROWN)
+	var number: Label = _add_label(row, &"PopupTitle", "§ %d" % rule["number"], 21, small)
 	number.custom_minimum_size.x = NUMBER_WIDTH
 	var frame: CenterContainer = CenterContainer.new()
 	frame.custom_minimum_size.x = PICTURE_WIDTH
@@ -81,7 +85,17 @@ func _add_rule(rule: Dictionary) -> void:
 	var text: Label = _add_label(lines, &"PhraseName", rule["text"], 17 if has_detail else 16, INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if has_detail:
-		_add_label(lines, &"PhraseDetail", rule["detail"], 14, BROWN)
+		_add_label(lines, &"PhraseDetail", rule["detail"], 14, small)
+
+
+func _add_mark() -> PanelContainer:
+	var mark: PanelContainer = PanelContainer.new()
+	var color: StyleBoxFlat = StyleBoxFlat.new()
+	color.bg_color = MARK
+	mark.add_theme_stylebox_override("panel", color)
+	mark.mouse_filter = MOUSE_FILTER_PASS
+	add_child(mark)
+	return mark
 
 
 func _add_room(parent: Control) -> MarginContainer:

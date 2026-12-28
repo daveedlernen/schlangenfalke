@@ -207,13 +207,25 @@ func right_words() -> Array:
 	return super() if _wanted().is_empty() else ["rule_words"]
 
 
+# For the first customer after a new rule, the rule that's for them is marked.
 func rulebook() -> Array[Dictionary]:
-	return Rules.rulebook()
+	var parts: Array[Dictionary] = Rules.rulebook()
+	if _is_new_rule_for_them():
+		for part: Dictionary in parts:
+			for rule: Dictionary in part["rules"]:
+				rule["is_marked"] = rule["text"] == _wanted()
+	return parts
+
+
+# Whether whoever is in front of you is the first one after a new rule, and it's one with words of
+# its own.
+func _is_new_rule_for_them() -> bool:
+	return _is_serving() and Run.life["person"].get("is_first", false) and not _wanted().is_empty()
 
 
 func read_rulebook() -> void:
-	if Rules.has_things():
-		Run.drop_tip("rulebook")
+	if _is_new_rule_for_them():
+		Run.life["person"]["has_read"] = true
 
 
 func tip() -> Dictionary:
@@ -221,7 +233,7 @@ func tip() -> Dictionary:
 		return {}
 	if Rules.level() == 1 and Run.needs_tip("greeting"):
 		return { "text": "A customer is coming in. Say:", "says": "Hallo!" }
-	if not _wanted().is_empty() and Run.needs_tip("rulebook"):
+	if _is_new_rule_for_them() and not Run.life["person"].get("has_read", false):
 		return { "text": "Check the rulebook to see what to say.", "says": "" }
 	return {}
 
