@@ -3,6 +3,10 @@ extends Control
 # say, the text and the box you type in. This is also where a turn happens, from your
 # sentence to the line you read. Unlike in the 2D simulator, time passes and you go
 # places. Time only passes when you say something, except in a place with a timer.
+# The mic puts what you say in the box, so you can fix it before you send it. It's sent right
+# away if you hit Send while you talk, or if you've picked that in the Menu.
+# In voice mode there's no box. You hold a big button while you talk, and what you say is
+# sent when you let go. A small button brings the box back for one sentence.
 
 # Your evening is over, and you go to bed.
 signal day_over
@@ -13,6 +17,16 @@ const MENU_WIDTH: float = 120
 # How much room the text gets on a phone at least, however short it is. That way the picture
 # doesn't change its size with every sentence. Long text gets smaller letters.
 const TEXT_HEIGHT: float = 140
+# The same against the clock in voice mode, where there's less to read.
+const TIMED_TEXT_HEIGHT: float = 100
+# In voice mode, the big button is in a darker part at the bottom. This is how tall that is at
+# least. On a wide screen it's also a part of the screen's height, up to a limit.
+const BOTTOM_HEIGHT: float = 200
+const BOTTOM_PART: float = 0.3
+const TALLEST_BOTTOM: float = 280
+# The big button gets smaller if there isn't this much room between it and what's around it.
+const BIG_BUTTON_SIZE: float = 143
+const BIG_BUTTON_GAP: float = 8
 # How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
 const LETTER_STEP: float = 0.1
 # The letters on a label in a dark color, and how small the ones on any label can get.
@@ -22,8 +36,12 @@ const SMALLEST_TAG: int = 10
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
 @onready var side: Panel = $Side
+@onready var bottom: ColorRect = $Bottom
+@onready var equalizer: Control = $Equalizer
 @onready var text: TurnList = $Text
 @onready var box: LineEdit = $Sentence
+@onready var talk_button: Button = $Talk
+@onready var keyboard_button: Button = $Keyboard
 @onready var send_button: Button = $Send
 @onready var status: Control = $Status
 @onready var stats_menu: Control = $StatsMenu
@@ -43,10 +61,23 @@ var before: PackedStringArray = []
 var has_talked: bool = false
 # Whether the finger went down on something that leaves the keyboard open.
 var keeps_keyboard: bool = false
+# What was in the box before you tapped the mic. It comes back if talking fails.
+var text_before_talking: String = ""
+# What the mic is doing, like "Listening…".
+var talk_status: String = ""
+# You've hit Send while you were talking.
+var sends_what_you_say: bool = false
+# In voice mode, you've brought the box back to type a sentence.
+var is_typing: bool = false
 
 
 func _ready() -> void:
 	send_button.pressed.connect(_send)
+	talk_button.changed.connect(_on_talking)
+	talk_button.heard.connect(_on_heard)
+	talk_button.failed.connect(_on_talk_failed)
+	talk_button.went_back.connect(_stop_typing)
+	keyboard_button.pressed.connect(_start_typing)
 	box.text_submitted.connect(func(_text: String) -> void:
 		if _can_type() or scene.is_feedback():   # Enter goes on from there
 			Typewriter.clack()
@@ -59,11 +90,12 @@ func _ready() -> void:
 	_open_place()
 	_add_next(text.new_turn(), scene.opening())
 	_show_life()
-	if not popup.visible and not DisplayServer.is_touchscreen_available():
-		box.grab_focus()
+	if not popup.visible:
+		_focus_box()
 
 
 func _exit_tree() -> void:
+	Mic.keep_open(false)
 	Llm.cancel()
 	Web.hold_keyboard(false)
 	DisplayServer.virtual_keyboard_hide()
@@ -113,12 +145,31 @@ func _process(delta: float) -> void:
 		_show_stats()
 	if scene.seconds_left() <= 0:
 		timer.hide()
-		box.clear()
+		talk_button.cancel()
+		_stop_talking("")
 
 
-# Against the clock you can't, from when you hit Send until what comes next.
+# Against the clock you can't, from when you hit Send until what comes next. You also can't
+# while you talk.
 func _can_type() -> bool:
-	return not scene.is_feedback() and not (busy and scene.is_timed())
+	return not talk_button.is_talking and not scene.is_feedback() and not (busy and scene.is_timed())
+
+
+# Voice mode, unless you've brought the box back.
+func _has_big_button() -> bool:
+	return Settings.voice_mode and not is_typing and not is_bedtime
+
+
+func _start_typing() -> void:
+	is_typing = true
+	layout(wide)
+	box.grab_focus()   # on a phone this opens the keyboard
+
+
+func _stop_typing() -> void:
+	is_typing = false
+	_close_keyboard()
+	layout(wide)
 
 
 func _on_typed(_text: String) -> void:
@@ -142,6 +193,11 @@ func _send() -> void:
 	if scene.is_feedback():
 		_next()
 		return
+	if talk_button.is_talking:
+		if talk_button.has_started:
+			sends_what_you_say = true
+			talk_button.stop()
+		return
 	var sentence: String = box.text.strip_edges()
 	if busy or sentence.is_empty() or not scene.can_talk():
 		return
@@ -164,12 +220,14 @@ func _send() -> void:
 	var typed: RichTextLabel = turn.get_child(1)
 	if not check["error"].is_empty():
 		text.show_problem(output, check["error"])
-		if box.text.is_empty():
+		if box.text.is_empty() and not _has_big_button():
 			typed.hide()   # it goes back into the box
 			_set_box(sentence)
 		_set_busy(false)
 		return
 
+	if is_typing:
+		_stop_typing()
 	var had_mistake: bool = not check["correction"].is_empty()
 	var result: Dictionary
 	var place: String = Run.life["place"]
@@ -192,6 +250,40 @@ func _send() -> void:
 		else:
 			_finish_turn(turn)
 	_set_busy(false)
+
+
+func _on_talking(status: String) -> void:
+	if talk_status.is_empty():
+		text_before_talking = box.text
+		_set_box("")
+	talk_status = status
+	_show_whether_you_can_type()
+	_show_hint()
+
+
+func _on_heard(said: String) -> void:
+	var sends_now: bool = sends_what_you_say or Settings.send_speech or _has_big_button()
+	_stop_talking(said)
+	if sends_now:
+		_send()
+
+
+func _on_talk_failed(problem: String) -> void:
+	_stop_talking(text_before_talking)
+	if problem.is_empty():
+		return
+	var turn: VBoxContainer = text.new_turn()
+	text.show_problem(text.add_line(turn, "", TurnList.GREY, TurnList.OUTPUT_SIZE), problem)
+	_add_next(turn, scene.what_is_next())   # so you still see who's in front of you
+
+
+func _stop_talking(new_text: String) -> void:
+	talk_status = ""
+	sends_what_you_say = false
+	_set_box(new_text)
+	_show_whether_you_can_type()
+	_show_hint()
+	_focus_box()
 
 
 func _new_turn(sentence: String) -> VBoxContainer:
@@ -239,7 +331,6 @@ func _finish_turn(turn: VBoxContainer) -> void:
 	if Run.life["place"] == "bed":
 		next = "It's 22:00, and you can't keep your eyes open."
 		is_bedtime = true
-		box.hide()
 	elif Run.life["place"] != place:
 		_open_place()
 		next = scene.opening()
@@ -256,8 +347,7 @@ func _add_next(turn: VBoxContainer, next: String) -> void:
 # You've read the popup and hit Start.
 func _start() -> void:
 	scene.begin()
-	if not DisplayServer.is_touchscreen_available():
-		box.grab_focus()
+	_focus_box()
 
 
 # Something happened by itself, like someone coming in.
@@ -267,6 +357,13 @@ func _go_on() -> void:
 	layout(wide)
 
 
+# So you can type right away, and Enter sends it. With a touchscreen, focusing the box would
+# open the keyboard.
+func _focus_box() -> void:
+	if not _has_big_button() and not DisplayServer.is_touchscreen_available():
+		box.grab_focus()
+
+
 func _close_keyboard() -> void:
 	if DisplayServer.is_touchscreen_available():
 		box.release_focus()
@@ -274,8 +371,12 @@ func _close_keyboard() -> void:
 
 # Without this there's no cursor on a phone, because the browser has the focus while the
 # keyboard is open.
+# In voice mode, closing the keyboard without a sentence brings the big button back.
 func _on_box_opened(is_open: bool) -> void:
 	box.caret_force_displayed = is_open and DisplayServer.is_touchscreen_available()
+	if not is_open and is_typing and not busy and box.text.is_empty():
+		is_typing = false
+		layout.call_deferred(wide)
 
 
 func _set_box(new_text: String) -> void:
@@ -291,6 +392,7 @@ func _open_place() -> void:
 		scene.queue_free()
 	scene = load(LifeScene.file_now()).instantiate()
 	scene.went_on.connect(_go_on)
+	talk_button.talk_language = scene.input_language()
 	picture.add_child(scene)
 	stats_menu.close()
 	popup.open(scene.introduction())
@@ -362,10 +464,20 @@ func _set_busy(now_busy: bool) -> void:
 func _show_whether_you_can_type() -> void:
 	box.theme_type_variation = &"" if _can_type() else &"InertBox"
 	paste_button.set_active(_can_type())
+	# Words for nobody would wait in the box, but with the big button there isn't one.
+	var is_heard: bool = scene.can_talk() or not _has_big_button()
+	talk_button.set_active(_can_type() and not busy and is_heard)
+	keyboard_button.disabled = busy or not _can_type()
+	if not talk_button.is_listening:
+		equalizer.show_pitches("")
 
 
-# Before the first sentence against the clock, it says what the box is for.
+# Before the first sentence against the clock, it says what the box is for. While you talk,
+# it says what the mic is doing.
 func _show_hint() -> void:
+	if not talk_status.is_empty():
+		box.placeholder_text = talk_status
+		return
 	box.placeholder_text = "Type your response here" if scene.is_timed() and not has_talked else ""
 
 
@@ -379,15 +491,28 @@ func layout(is_wide: bool) -> void:
 	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
 	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
+	is_typing = is_typing and Settings.voice_mode
+	Mic.keep_open(Settings.voice_mode)
+	var has_big_button: bool = _has_big_button()
+	if has_big_button != talk_button.is_big and talk_button.is_talking:
+		talk_button.cancel()
+		_stop_talking(text_before_talking)
+	talk_button.set_big(has_big_button)
+	talk_button.is_way_back = is_typing
+	talk_button.theme_type_variation = &"BigTalkButton" if has_big_button else &"SendButton"
+	talk_button.visible = not is_bedtime
+	box.visible = not has_big_button and not is_bedtime
+	for part: Control in [bottom, equalizer, keyboard_button]:
+		part.visible = has_big_button
+	send_button.visible = not has_big_button or is_feedback
 	_show_whether_you_can_type()
 	_show_hint()
 	status.visible = not is_timed
 	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
 
 	if wide:
-		text.set_letters(Settings.letters)
 		var side_width: float = clampf(size.x / 4, 240, 380)
-		picture.size = Vector2(size.x - side_width, size.y - 86)
+		picture.size = Vector2(size.x - side_width, size.y if has_big_button else size.y - 86)
 		side.position = Vector2(picture.size.x, 0)
 		side.size = Vector2(side_width, picture.size.y)
 		status.position = Vector2(picture.size.x + 4, 76)
@@ -395,9 +520,32 @@ func layout(is_wide: bool) -> void:
 		text.position = Vector2(picture.size.x + 26, 84 + status_height)
 		text.size = Vector2(side_width - 50, picture.size.y - text.position.y - 28)
 		box.position = Vector2(20, size.y - 68)
-		box.size = Vector2(size.x - 20 - 14 - 104 - 20, 50)
+		box.size = Vector2(size.x - 20 - 14 - 50 - 10 - 104 - 20, 50)
+		talk_button.position = Vector2(size.x - 184, size.y - 68)
+		talk_button.size = Vector2(50, 50)
 		send_button.position = Vector2(size.x - 124, size.y - 68)
 		send_button.size = Vector2(104, 50)
+		if has_big_button:
+			var top: float = size.y - clampf(roundf(size.y * BOTTOM_PART), BOTTOM_HEIGHT, TALLEST_BOTTOM)
+			top = maxf(top, text.position.y + 90)   # a phone held sideways needs room for the text
+			text.size.y = top - 10 - text.position.y
+			text.fit_letters(text.size, Settings.letters)
+			_layout_bottom(Rect2(picture.size.x + 4, top, side_width - 4, size.y - top))
+		else:
+			text.set_letters(Settings.letters)
+	elif has_big_button:
+		var room: float = size.y - status_height - BOTTOM_HEIGHT
+		var text_height: float = minf(TIMED_TEXT_HEIGHT if is_timed else TEXT_HEIGHT, room * 0.4)
+		var picture_height: float = minf(size.x * 400 / 390, room - text_height)
+		text_height += floorf((room - picture_height - text_height) / 2)   # the bottom gets the other half
+		picture.size = Vector2(size.x, picture_height)
+		status.position = Vector2(0, picture_height)
+		status.size = Vector2(size.x, status_height)
+		text.position = Vector2(16, picture_height + status_height)
+		text.size = Vector2(size.x - 32, text_height)
+		text.fit_letters(text.size - Vector2(0, 10), Settings.letters)
+		var top: float = text.position.y + text_height
+		_layout_bottom(Rect2(0, top, size.x, size.y - top))
 	else:
 		var send_width: float = 74 if is_timed else 46
 		var room: float = size.y - status_height - 60
@@ -410,7 +558,9 @@ func layout(is_wide: bool) -> void:
 		text.position = Vector2(16, picture_height + status_height)
 		text.size = Vector2(size.x - 32, text_height)
 		box.position = Vector2(12, text.position.y + text_height)
-		box.size = Vector2(size.x - 12 - 8 - send_width - 12, 48)
+		box.size = Vector2(size.x - 12 - 8 - 46 - 8 - send_width - 12, 48)
+		talk_button.position = Vector2(size.x - 12 - send_width - 8 - 46, box.position.y)
+		talk_button.size = Vector2(46, 48)
 		send_button.position = Vector2(size.x - 12 - send_width, box.position.y)
 		send_button.size = Vector2(send_width, 48)
 	paste_button.layout()
@@ -430,7 +580,30 @@ func layout(is_wide: bool) -> void:
 		timer.layout(phrases.end.x, size.x - MENU_WIDTH, phrases)
 	var right_of_you: float = _where_you_are().end.x
 	var below_picture: Rect2 = Rect2(0, picture.size.y, size.x, size.y - picture.size.y)
-	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, size.y - 86) if wide else below_picture)
+	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, picture.size.y) if wide else below_picture)
 	_place_bubble()
 	tags.size = picture.size
 	_show_tags()
+
+
+# The darker part of voice mode. The button that you hold while you talk is a bit above the
+# middle, with the squares, the keyboard button and Next in the corners around it.
+func _layout_bottom(part: Rect2) -> void:
+	bottom.position = part.position
+	bottom.size = part.size
+	keyboard_button.size = Vector2(54, 48)
+	keyboard_button.position = Vector2(part.position.x + 12, part.end.y - 60)
+	send_button.size = Vector2(74, 48)
+	send_button.position = Vector2(part.end.x - 86, part.position.y + 10)
+	equalizer.position = part.position + Vector2(23.5, 20)
+	equalizer.visible = equalizer.position.y + equalizer.size.y < keyboard_button.position.y
+
+	var middle: Vector2 = part.get_center() - Vector2(0, 5)
+	var button_size: float = minf(BIG_BUTTON_SIZE, part.size.y - BIG_BUTTON_GAP * 2)
+	for other: Control in [equalizer, keyboard_button, send_button]:
+		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed():
+			continue
+		var nearest: Vector2 = middle.clamp(other.position, other.position + other.size)
+		button_size = minf(button_size, (middle.distance_to(nearest) - BIG_BUTTON_GAP) * 2)
+	talk_button.size = Vector2.ONE * button_size
+	talk_button.position = middle - talk_button.size / 2

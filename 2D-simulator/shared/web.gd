@@ -149,6 +149,8 @@ func folder() -> String:
 	return str(JavaScriptBridge.get_interface("location").pathname).get_base_dir()
 
 
-# Every branch has its own page. This one is for everybody, and the others are for testing.
-func is_main_page() -> bool:
-	return in_browser and folder().get_file() == "main"
+# The flag for everything that's only there for testing: the debug list on the main menu, and
+# the rows in the Menu that start with "Debug". Every branch has its own page. The one of
+# master is for everybody, so it's off there. It's on everywhere else, like on dev.
+func has_debug() -> bool:
+	return not (in_browser and folder().get_file() == "main")

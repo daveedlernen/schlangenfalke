@@ -9,6 +9,9 @@
 [ext_resource type="PackedScene" path="res://heimatlos/timer.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://heimatlos/stats_menu.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://heimatlos/paste_button.tscn" id="9"]
+[ext_resource type="Script" path="res://heimatlos/talk_button.gd" id="10"]
+[ext_resource type="Script" path="res://heimatlos/keyboard_button.gd" id="11"]
+[ext_resource type="Script" path="res://heimatlos/equalizer.gd" id="12"]
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -32,6 +35,19 @@ mouse_filter = 2
 layout_mode = 0
 theme_type_variation = &"SidePanel"
 
+[node name="Bottom" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+color = Color(0.0588, 0.0314, 0.0431, 1)
+
+[node name="Equalizer" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("12")
+
 [node name="Text" parent="." instance=ExtResource("2")]
 layout_mode = 0
 
@@ -40,6 +56,19 @@ layout_mode = 0
 theme_override_colors/font_placeholder_color = Color(0.5412, 0.502, 0.5137, 1)
 caret_blink = true
 keep_editing_on_text_submit = true
+
+[node name="Talk" type="Button" parent="."]
+layout_mode = 0
+focus_mode = 0
+theme_type_variation = &"SendButton"
+script = ExtResource("10")
+
+[node name="Keyboard" type="Button" parent="."]
+visible = false
+layout_mode = 0
+focus_mode = 0
+theme_type_variation = &"SendButton"
+script = ExtResource("11")
 
 [node name="Send" type="Button" parent="."]
 layout_mode = 0

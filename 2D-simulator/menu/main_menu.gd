@@ -23,7 +23,7 @@ func _ready() -> void:
 	page.add_word_card("Text simulator", "It's raining.", "Es regnet.", 0.162, text_simulator_picked.emit, &"TextSimulatorCard")
 	page.add_card("2D simulator", preload("res://2d_simulator/images/scene_3_small.png"), simulator_picked.emit, preload("res://2d_simulator/images/scenes_wide.png"))
 	page.add_card("Heimatlos", preload("res://heimatlos/images/small.png"), heimatlos_picked.emit, preload("res://heimatlos/images/wide.png"), &"HeimatlosCard")
-	if not Web.is_main_page():
+	if Web.has_debug():
 		page.add_name("Debug", "", debug_picked.emit)
 	use_button.pressed.connect(_use_key)
 	key_box.text_submitted.connect(func(_text: String) -> void: _use_key())

@@ -47,6 +47,7 @@ func _start() -> void:
 	_test_price()
 	_test_phrases()
 	_test_saving()
+	_test_accents()
 	if OS.has_environment("PACE"):
 		pace = OS.get_environment("PACE").to_float()
 	if OS.has_environment("LIVES"):
@@ -771,6 +772,16 @@ func _test_placeholder() -> void:
 	run.life["place"] = "interview"
 	run._update_old_life()
 	_check("a saved cashier goes on as a greeter at home", [run.life["job"], run.life["place"], run.life["applied"]], ["greeter", "home", false])
+
+
+func _test_accents() -> void:
+	var llm: Node = root.get_node("Llm")
+	_check("no sounds", llm.only_words("[Musik] Auf... Wiedersehen (lacht), der Herr [Türklingel]!"), "Auf Wiedersehen, der Herr!")
+	_check("only sounds", llm.only_words("[Musik]. ♪ (Glocke läutet) *klingelt*"), "")
+	_check("a number is a word", llm.only_words("20"), "20")
+	_check("no accent that German doesn't have", llm.without_foreign_accents("Halló, Señor Dvořák! HALLÓ!", "de"), "Hallo, Senor Dvorak! HALLO!")
+	_check("the ones it has stay", llm.without_foreign_accents("Schöne Grüße, Ärzte im Café – „tschüß“ für 3 €…", "de"), "Schöne Grüße, Ärzte im Café – „tschüß“ für 3 €…")
+	_check("every language has its own", llm.without_foreign_accents("Señor, ¿está aquí?", "es"), "Señor, ¿está aquí?")
 
 
 func _test_better_job() -> void:

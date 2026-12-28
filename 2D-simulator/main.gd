@@ -29,6 +29,9 @@ const SCENE_SCREEN: PackedScene = preload("res://2d_simulator/scene_screen.tscn"
 @onready var input_row: Button = $Area/MenuPanel/Rows/Input
 @onready var output_row: Button = $Area/MenuPanel/Rows/Output
 @onready var send_speech_row: Button = $Area/MenuPanel/Rows/SendSpeech
+@onready var silence_row: Button = $Area/MenuPanel/Rows/Silence
+@onready var speech_model_row: Button = $Area/MenuPanel/Rows/SpeechModel
+@onready var voice_mode_row: Button = $Area/MenuPanel/Rows/VoiceMode
 @onready var colors_row: Button = $Area/MenuPanel/Rows/Colors
 @onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
 @onready var debug_row: Button = $Area/MenuPanel/Rows/Debug
@@ -51,12 +54,15 @@ func _ready() -> void:
 	input_row.pressed.connect(_toggle_picker.bind(input_row))
 	output_row.pressed.connect(_toggle_picker.bind(output_row))
 	send_speech_row.pressed.connect(_toggle_send_speech)
+	silence_row.pressed.connect(_toggle_picker.bind(silence_row))
+	speech_model_row.pressed.connect(_toggle_picker.bind(speech_model_row))
+	voice_mode_row.pressed.connect(_toggle_voice_mode)
 	colors_row.pressed.connect(_toggle_picker.bind(colors_row))
 	typewriter_row.pressed.connect(_open_typewriters)
 	typewriter_page.closed.connect(_show_picked)
 	debug_row.pressed.connect(_let_skar_attack)
 	main_menu_row.pressed.connect(show_main_menu)
-	for row: Button in [input_row, output_row, colors_row]:
+	for row: Button in [input_row, output_row, silence_row, speech_model_row, colors_row]:
 		row.get_node("Arrow").draw.connect(_draw_arrow.bind(row.get_node("Arrow")))
 	typewriter_row.get_node("Arrow").draw.connect(_draw_side_arrow.bind(typewriter_row.get_node("Arrow")))
 
@@ -213,13 +219,16 @@ func _show(new_screen: Control, look: Theme, bar: bool) -> void:
 	RenderingServer.set_default_clear_color(area.get_theme_color("background", "Screen"))
 	screen.add_child(current)
 
-	# What the game has in the Menu. The languages and the mic are only for the 2D simulator.
+	# What the game has in the Menu. The languages are only for the 2D simulator.
 	input_row.visible = look == null
 	output_row.visible = look == null
-	send_speech_row.visible = look == null
+	send_speech_row.visible = look == null or look == HEIMATLOS_THEME
+	silence_row.visible = send_speech_row.visible
+	speech_model_row.visible = send_speech_row.visible and Web.has_debug()
+	voice_mode_row.visible = look == HEIMATLOS_THEME and Web.has_debug()
 	colors_row.visible = look == HEIMATLOS_THEME
 	typewriter_row.visible = look == HEIMATLOS_THEME
-	debug_row.visible = current is Schlangenfalke
+	debug_row.visible = current is Schlangenfalke and Web.has_debug()
 	main_menu_row.show()
 	_layout()
 
@@ -278,7 +287,7 @@ func _let_skar_attack() -> void:
 	(current as Schlangenfalke).let_skar_attack()
 
 
-# The box stays where it is, and the list of languages or colors drops down from it.
+# The box stays where it is, and the list of what you can pick drops down from it.
 func _toggle_picker(row: Button) -> void:
 	if picking_for == row:
 		_close_picker()
@@ -290,6 +299,12 @@ func _toggle_picker(row: Button) -> void:
 	if row == colors_row:
 		for version: String in Palette.ALL:
 			names[version] = Palette.ALL[version]["name"]
+	elif row == silence_row:
+		for seconds: int in Settings.SILENCES:
+			names[str(seconds)] = _seconds(seconds)
+	elif row == speech_model_row:
+		for model: String in Settings.SPEECH_MODELS:
+			names[model] = Settings.SPEECH_MODELS[model]["name"]
 	else:
 		for language: String in Settings.LANGUAGES:
 			names[language] = Settings.LANGUAGES[language]["own"]
@@ -322,6 +337,10 @@ func _close_picker() -> void:
 func _picked_for(row: Button) -> String:
 	if row == colors_row:
 		return Settings.colors
+	if row == silence_row:
+		return str(Settings.silence)
+	if row == speech_model_row:
+		return Settings.speech_model
 	return Settings.input_language if row == input_row else Settings.output_language
 
 
@@ -329,6 +348,10 @@ func _pick(option: String) -> void:
 	if picking_for == colors_row:
 		Settings.colors = option
 		Palette.use(option)
+	elif picking_for == silence_row:
+		Settings.silence = option.to_int()
+	elif picking_for == speech_model_row:
+		Settings.speech_model = option
 	elif picking_for == input_row:
 		Settings.input_language = option
 	else:
@@ -346,12 +369,27 @@ func _toggle_send_speech() -> void:
 	_close_picker()
 
 
+func _toggle_voice_mode() -> void:
+	Settings.voice_mode = not Settings.voice_mode
+	Settings.save()
+	_show_picked()
+	_close_picker()
+	_layout()
+
+
 func _show_picked() -> void:
 	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
 	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
 	send_speech_row.get_node("Picked").text = "On" if Settings.send_speech else "Off"
+	silence_row.get_node("Picked").text = _seconds(Settings.silence)
+	speech_model_row.get_node("Picked").text = Settings.SPEECH_MODELS[Settings.speech_model]["name"]
+	voice_mode_row.get_node("Picked").text = "On" if Settings.voice_mode else "Off"
 	colors_row.get_node("Picked").text = Palette.ALL[Settings.colors]["name"]
 	typewriter_row.get_node("Picked").text = Typewriter.NAMES[Settings.typewriter]
+
+
+func _seconds(seconds: int) -> String:
+	return "1 second" if seconds == 1 else "%d seconds" % seconds
 
 
 # Small triangles made of blocks, like the rest of the pixel art.
