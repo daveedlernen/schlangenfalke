@@ -90,6 +90,8 @@ const MEANS: Dictionary = {
 	"good_day": "good day, like \"Guten Tag\"",
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
+	"rule_words": "exactly the words the rulebook has for this customer",
+	"other_greeting": "hello or goodbye, or anything else to say to a customer",
 	"you_are_welcome": "you're welcome, like \"Bitte schön\", \"Gern geschehen\" or \"Kein Problem\"",
 	"price": "a price. \"number\" is what the player says, like 4 for \"Das macht vier Dollar\". Otherwise \"number\" is 0",
 	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
@@ -164,16 +166,32 @@ func _is_lunch() -> bool:
 	return Run.life["block"] == Run.MIDDAY and not _is_serving()
 
 
+# Which of the PEOPLE can come right now.
+func _coming() -> Array:
+	return COMING[Run.life["job"]]
+
+
+# What you can read when one of them comes, and who that is, see roll() in person.gd.
+
+func _texts(kind: String) -> Array:
+	return PEOPLE[kind]["scene"].keys()
+
+
+func _roll(kind: String, scene: String) -> Dictionary:
+	return Person.roll(PEOPLE[kind]["scene"][scene], who_is(scene))
+
+
 func _next_person() -> void:
 	var before: Dictionary = Run.life["person"]
-	var kinds: Array = COMING[Run.life["job"]].filter(func(kind: String) -> bool:
+	var kinds: Array = _coming().filter(func(kind: String) -> bool:
 		return kind in ["arrives", "pays"] or kind != before.get("kind"))
 	var looks: Array = Person.COATS.filter(func(look: String) -> bool: return look != before.get("look"))
 	var kind: String = kinds.pick_random()
-	var scenes: Array = PEOPLE[kind]["scene"].keys().filter(func(text: String) -> bool:
-		return text != before.get("scene") or PEOPLE[kind]["scene"].size() == 1)
+	var texts: Array = _texts(kind)
+	var scenes: Array = texts.filter(func(text: String) -> bool:
+		return text != before.get("scene") or texts.size() == 1)
 	var scene: String = scenes.pick_random()
-	Run.life["person"] = Person.roll(PEOPLE[kind]["scene"][scene], who_is(scene))
+	Run.life["person"] = _roll(kind, scene)
 	Run.life["person"].merge({
 		"kind": kind, "look": looks.pick_random(), "scene": scene, "price": randi_range(3, 20),
 	})
@@ -190,13 +208,10 @@ static func who_is(scene: String) -> String:
 func deeds() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if _is_serving():
-		var words_for_job: Array = WARNINGS if Run.life["job"] == "guard" else GREETINGS
-		if Run.life["job"] == "cashier":
-			words_for_job = words_for_job + ["price"]
-		for said: String in words_for_job:
+		for said: String in _words():
 			result.append(_deed("customer", said, "the player tells the customer " + MEANS[said], _say.bind(said)))
 		return result
-	if _is_lunch():
+	if _is_lunch() and Run.has_overtime:
 		result.append(_deed("player", "works_on", "the player keeps working or works through lunch", _work_on))
 	result.append_array(_going_to(["cafeteria", "store", "interview", "home"]))
 	return result
@@ -208,10 +223,22 @@ func phrases() -> Array[Dictionary]:
 		for phrase_name: String in SAYS[Run.life["job"]]:
 			result.append(_phrase(phrase_name, PHRASES[phrase_name]))
 		return result
-	if _is_lunch():
+	if _is_lunch() and Run.has_overtime:
 		result.append(_phrase("Keep working", ["Ich arbeite weiter.", "Ich mache keine Pause."], "Until 14:00"))
 	result.append_array(_phrases_for_going_to(["cafeteria", "store", "interview", "home"]))
 	return result
+
+
+# What the LLM can tell apart, from MEANS.
+func _words() -> Array:
+	if Run.life["job"] == "cashier":
+		return GREETINGS + ["price"]
+	return WARNINGS if Run.life["job"] == "guard" else GREETINGS
+
+
+# What's right for the customer in front of you, from MEANS.
+func right_words() -> Array:
+	return PEOPLE[Run.life["person"]["kind"]]["expects"]
 
 
 func _say(said: String) -> String:
@@ -235,7 +262,7 @@ func _fits(said: String) -> bool:
 		return false
 	if said == "price" and _said_price != person["price"]:
 		return false
-	return said in PEOPLE[person["kind"]]["expects"]
+	return said in right_words()
 
 
 func _confusion() -> String:
@@ -305,7 +332,7 @@ func what_is_next() -> String:
 		var text: String = person["scene"]
 		return text % person["price"] if text.contains("%d") else text
 	if _is_lunch():
-		return "It's your lunch break. You can go to the cafeteria or keep working."
+		return "It's your lunch break. You can go to the cafeteria%s." % (" or keep working" if Run.has_overtime else "")
 	return "Your shift is over. Where do you go?"
 
 

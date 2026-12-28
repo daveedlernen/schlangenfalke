@@ -15,6 +15,9 @@ extends BaseScene
 
 # Something happened without a sentence from you, and what_is_next() is what you read.
 signal went_on
+# There's something new to read first, in the popup from introduction(), and until then it doesn't
+# go on.
+signal stopped
 
 # The part of a room that's always on a wide screen, the same for every place. A phone is
 # narrower, so there every place has its own part, with what matters. That starts above the
@@ -116,7 +119,8 @@ func opening() -> String:
 
 
 # What you read in a popup before you start with something here, like a shift: { "title",
-# "text" }. Without anything to start, it's {}.
+# "text" }. It can also have "rules" to show, see rules.gd, and what's on the "button" instead of
+# Start. Without anything to start, it's {}.
 func introduction() -> Dictionary:
 	return {}
 
@@ -132,7 +136,8 @@ func can_talk() -> bool:
 	return true
 
 
-# How much time is left, in a place with a timer. Without one it's 0.
+# How much time is left until the end or until you have to read something new, in a place with a
+# timer. Without one it's 0.
 func seconds_left() -> float:
 	return 0
 
@@ -165,6 +170,33 @@ func has_speech_bubble() -> bool:
 # and you can't type from when you hit Send until what comes next.
 func is_timed() -> bool:
 	return false
+
+
+# What's in the rulebook, see rules.gd. It's only there in a place with a timer.
+func rulebook() -> Array[Dictionary]:
+	return []
+
+
+# You've opened it.
+func read_rulebook() -> void:
+	pass
+
+
+# Help for the first time you do something, next to the button with the rulebook: { "text",
+# "says" }. "says" is something to read off, or "". Without any help, it's {}.
+func tip() -> Dictionary:
+	return {}
+
+
+# What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
+# know better.
+# Whether what you said counts, even if the grammar check found something.
+func forgives(_sentence: String) -> bool:
+	return false
+
+
+func understand(_sentence: String, changes: Array) -> Array:
+	return changes
 
 
 # Whether the picture shows how your words went. You read that, and hit Next to go on.

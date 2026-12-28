@@ -1,5 +1,6 @@
 extends Node
-# What you pick in the Menu, and the key. Everything else asks this file for them.
+# What you pick in the Menu, the key, and which tips you've had. Everything else asks this file
+# for them.
 
 # "own" is what the menu shows. "english" is what the prompts use.
 # "accents" are the letters it has besides a to z, also the ones in words like "Café".
@@ -47,6 +48,8 @@ var colors: String = "muted"
 var typewriter: String = "touch_of_bright"
 # How big the letters of the text in Heimatlos are, as a part of their normal size.
 var letters: float = 1
+# Which tips in Heimatlos you've already had, in any life, see needs_tip() in run.gd.
+var tips: PackedStringArray = []
 var key: String = ""
 # True once OpenRouter has accepted the key, false again if it's ever refused.
 var key_works: bool = false
@@ -66,6 +69,7 @@ func _ready() -> void:
 		typewriter = _known_typewriter(Web.load_text("localStorage", "2d_typewriter"))
 		colors = _known_colors(Web.load_text("localStorage", "2d_colors"))
 		letters = _known_letters(Web.load_text("localStorage", "2d_letters"))
+		tips = Web.load_text("localStorage", "2d_tips").split(" ", false)
 		key = Web.load_text("sessionStorage", SAVED_KEY_NAME)
 		return
 
@@ -80,6 +84,7 @@ func _ready() -> void:
 		typewriter = _known_typewriter(str(file.get_value("sounds", "typewriter", "")))
 		colors = _known_colors(str(file.get_value("pictures", "colors", "")))
 		letters = _known_letters(str(file.get_value("text", "letters", "")))
+		tips = str(file.get_value("text", "tips", "")).split(" ", false)
 		key = str(file.get_value("auth", "api_key", ""))
 
 
@@ -95,6 +100,7 @@ func save() -> void:
 		Web.save_text("localStorage", "2d_typewriter", typewriter)
 		Web.save_text("localStorage", "2d_colors", colors)
 		Web.save_text("localStorage", "2d_letters", str(letters))
+		Web.save_text("localStorage", "2d_tips", " ".join(tips))
 		Web.save_text("sessionStorage", SAVED_KEY_NAME, key)
 		return
 
@@ -108,6 +114,7 @@ func save() -> void:
 	file.set_value("sounds", "typewriter", typewriter)
 	file.set_value("pictures", "colors", colors)
 	file.set_value("text", "letters", letters)
+	file.set_value("text", "tips", " ".join(tips))
 	file.set_value("auth", "api_key", key)
 	file.save(SAVED_FILE)
 

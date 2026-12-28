@@ -10,6 +10,9 @@ extends "res://heimatlos/places/work.gd"
 # Every screen is a still picture. After the one with a customer in front of you comes one
 # with the same customer going, and what they thought of your words. Then you go on to the
 # next customer. The time doesn't wait for that.
+#
+# What you have to say gets harder from shift to shift, see rules.gd. When there's a new rule in
+# the middle of a shift, everything stops until you've read it.
 
 # A phone shows the side that Heimatlos looks at: the door or the shelves.
 const DOOR_SIDE: Rect2 = Rect2(2, 0, 65, 64)
@@ -30,6 +33,13 @@ const STEP: float = Run.SHIFT_SECONDS / (Run.SENTENCES - Run.LUNCH_SENTENCES)
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
+# What the LLM can tell apart once it matters what exactly you say.
+const EXACT_WORDS: Array[String] = ["rule_words", "other_greeting"]
+# How likely it is that someone wears a hat or, once there is one, the one thing.
+const WITH_SPECIAL: float = 0.5
+# What everyone who leaves has.
+const BAG: String = "shopping_bag"
+
 @export var door_shut: Texture2D
 @export var door_open: Texture2D
 # What you hear when someone comes up to you, and after the right and the wrong words.
@@ -41,6 +51,10 @@ const ALONE: float = 1.5
 var _is_going: bool = false
 # Someone has just come in, and the door is still open.
 var _is_in_door: bool = false
+# This is the first customer since you've read a new rule, so it's one who needs it.
+var _is_first: bool = false
+# Whoever comes next wears this, a hat or the one thing. "" is neither.
+var _special: String = ""
 # How many seconds ago the clock went further.
 var _since_step: float = 0
 
@@ -54,11 +68,41 @@ func _init() -> void:
 func introduction() -> Dictionary:
 	if not _is_serving():
 		return {}
+	if not Rules.has_new_rules():
+		return {
+			"title": "Your shift as a greeter",
+			"text": "The rules are the same as last time. You can always check them in the rulebook.",
+		}
+	var parts: Array[Dictionary] = Rules.rulebook()
+	match Rules.level():
+		1:
+			return {
+				"title": "Your shift as a greeter",
+				"text": "You put on the red vest and stand at the door of the supermarket.\n" + _in_words(parts[0]["rules"][0]),
+			}
+		2:
+			return {
+				"title": "A new rule",
+				"text": "Some customers are done with their shopping and want to leave.\n" + _in_words(parts[0]["rules"][1]),
+				"button": "Continue",
+			}
+		3:
+			return {
+				"title": "Your second day as a greeter",
+				"text": "From today, it matters what people wear.",
+				"rules": parts,
+			}
+	var newest: Array[Dictionary] = [{ "title": "", "rules": [parts[0]["rules"][-1]] }]
 	return {
-		"title": "Your shift as a greeter",
-		"text": "You put on the red vest and stand at the door of the supermarket.\n"
-				+ "Say hello to everyone who comes in, and goodbye to everyone who leaves.",
+		"title": "A new rule",
+		"text": "One thing now has words of its own.",
+		"rules": newest,
+		"button": "Continue",
 	}
+
+
+func _in_words(rule: Dictionary) -> String:
+	return "§ %d  %s" % [rule["number"], rule["text"]]
 
 
 # Heimatlos is alone until you hit Start, also when you come back to a saved life.
@@ -72,7 +116,9 @@ func begin() -> void:
 
 
 func _first_person() -> void:
+	_is_first = Rules.has_new_rules()
 	_next_person()
+	_is_first = false
 	_draw_now()
 	went_on.emit()
 
@@ -86,7 +132,86 @@ func _next_person() -> void:
 		$DoorSound.play()
 
 
+# The new rule of a level is always for one kind of customer: first for the ones who come in, and
+# on the next level for the ones who leave.
+func _coming() -> Array:
+	if _is_first:
+		return ["arrives"] if Rules.level() in [1, 3] else ["leaves"]
+	return ["arrives"] if Rules.level() == 1 else super()
+
+
+# Once hats matter, whoever wears one has nothing else on, apart from the bag of someone who
+# leaves, and the same goes for the one thing. So their text can't say anything about that
+# either. Nobody else wears these. The first customer on a level wears what's new on it.
+func _texts(kind: String) -> Array:
+	_special = ""
+	if not Rules.has_things():
+		return super(kind)
+	if _is_first:
+		_special = "item" if Rules.has_item() else "hat"
+	elif randf() < WITH_SPECIAL:
+		_special = ["hat", "item"].pick_random() if Rules.has_item() else "hat"
+	return super(kind).filter(func(text: String) -> bool:
+		var says: Array = PEOPLE[kind]["scene"][text]
+		if not _special.is_empty():
+			return says in [[], [BAG]] and who_is(text).is_empty()
+		return not says.any(_is_special))
+
+
+func _is_special(thing: String) -> bool:
+	return Rules.has_things() and thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
+
+
+func _roll(kind: String, scene: String) -> Dictionary:
+	var person: Dictionary = super(kind, scene)
+	if _special == "hat":
+		var hats: Array = Rules.HATS.filter(func(hat: String) -> bool:
+			return Person._can_wear(hat, person["gender"]))
+		person["wears"] = PEOPLE[kind]["scene"][scene] + [hats.pick_random()]
+	elif _special == "item":
+		while not Person._can_wear(Rules.item(), person["gender"]):
+			person = super(kind, scene)
+		person["wears"] = PEOPLE[kind]["scene"][scene] + [Rules.item()]
+	else:
+		person["wears"] = person["wears"].filter(func(thing: String) -> bool: return not _is_special(thing))
+	return person
+
+
+# The words the customer in front of you has to hear exactly, or "".
+func _wanted() -> String:
+	return Rules.phrase_for(Run.life["person"])
+
+
+func _words() -> Array:
+	return super() if _wanted().is_empty() else EXACT_WORDS
+
+
+func right_words() -> Array:
+	return super() if _wanted().is_empty() else ["rule_words"]
+
+
+func rulebook() -> Array[Dictionary]:
+	return Rules.rulebook()
+
+
+func read_rulebook() -> void:
+	if Rules.has_things():
+		Run.drop_tip("rulebook")
+
+
+func tip() -> Dictionary:
+	if not _is_serving() or _is_going or Run.life["person"].is_empty():
+		return {}
+	if Rules.level() == 1 and Run.needs_tip("greeting"):
+		return { "text": "A customer is coming in. Say:", "says": "Hallo!" }
+	if not _wanted().is_empty() and Run.needs_tip("rulebook"):
+		return { "text": "Check the rulebook to see what to say.", "says": "" }
+	return {}
+
+
 func start_turn() -> void:
+	if Rules.level() == 1:
+		Run.drop_tip("greeting")
 	_is_in_door = false
 	_draw_now()
 
@@ -99,26 +224,34 @@ func seconds_left() -> float:
 	if not _is_serving():
 		return 0
 	var steps: int = Run.sentences_left() - (0 if Run.life["overtime"] else Run.LUNCH_SENTENCES)
+	if Rules.is_before_break():
+		steps -= Rules.steps_in_half()
 	return steps * STEP - _since_step
 
 
 func pass_time(seconds: float) -> void:
+	var is_before_break: bool = Rules.is_before_break()
 	_since_step += seconds
 	while _is_serving() and _since_step >= STEP:
 		_since_step -= STEP
 		Run.use_sentence()
+		if is_before_break and not Rules.is_before_break():
+			_stop()
+			stopped.emit()
+			return
 	if not _is_serving():
-		_end_shift()
+		_stop()
+		went_on.emit()
 
 
-# Whoever is still there goes on without a word from you.
-func _end_shift() -> void:
+# It's time for the break or the end of the shift. Whoever is still there goes on without a word
+# from you.
+func _stop() -> void:
 	_since_step = 0
 	_is_going = false
 	Run.life["person"] = {}
 	Run.save()
 	_draw_now()
-	went_on.emit()
 
 
 func finish_turn() -> void:
@@ -157,6 +290,19 @@ func opening() -> String:
 
 func what_is_next() -> String:
 	return super() if can_talk() else ""
+
+
+# For whoever has to hear certain words, only the game decides whether that's what you said.
+# The LLM would let any thing you name count.
+func understand(sentence: String, changes: Array) -> Array:
+	if _is_serving() and not _wanted().is_empty():
+		return [{ "node": "customer", "to": "rule_words" if Rules.says(sentence, _wanted()) else "other_greeting" }]
+	return changes
+
+
+# The right words are never a mistake, however they're punctuated.
+func forgives(sentence: String) -> bool:
+	return _is_serving() and not _wanted().is_empty() and Rules.says(sentence, _wanted())
 
 
 func apply(changes: Array) -> Dictionary:

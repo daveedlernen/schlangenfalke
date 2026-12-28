@@ -58,6 +58,9 @@ var saves: bool = true
 # The job as a cashier is a placeholder, together with what leads to it: the job ads, the
 # application and the interview. All of it still works, but while this is off nobody gets there.
 var has_cashier: bool = false
+# Working through lunch. It still works too, but while this is off you can't pick it, because
+# it isn't an interesting choice yet.
+var has_overtime: bool = false
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
 
@@ -95,6 +98,11 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 		"asked": 0,        # how far the interview is
 		"right": 0,
 		"overtime": false,
+		"shifts": 0,       # how many you've started
+		"rules": Rules.roll(),
+		# Which of the greeter's tips you don't need anymore. They're only there once ever, and not
+		# once in every life. A life from the debug list has all of them.
+		"tips": [] if is_made_up else Array(Settings.tips),
 		"person": {},      # who's in front of you at work
 		"today": {},
 	}
@@ -231,6 +239,7 @@ func go(place: String) -> void:
 		_spend(place)
 	if place == "work":
 		life["today"]["worked"] = true
+		life["shifts"] += 1
 	if place == "interview":
 		life["asked"] = 0
 		life["right"] = 0
@@ -323,6 +332,20 @@ func earn() -> void:
 	var wage: int = WAGES[life["job"]]
 	life["money"] += wage
 	life["today"]["earned"] += wage
+
+
+# "greeting" or "rulebook", see tip() in places/greeter.gd.
+func needs_tip(tip: String) -> bool:
+	return not tip in life["tips"]
+
+
+func drop_tip(tip: String) -> void:
+	if not needs_tip(tip):
+		return
+	life["tips"].append(tip)
+	if saves and not is_made_up:
+		Settings.tips = PackedStringArray(life["tips"])
+		Settings.save()
 
 
 # The evening
@@ -428,8 +451,9 @@ func _load() -> void:
 		_update_old_life()
 
 
-# A life that was saved when there were only apples, tuna and sausages, or before Heimatlos had
-# their own eyes. Whoever was the cashier, or on the way there, is a greeter while that's off.
+# A life that was saved when there were only apples, tuna and sausages, before Heimatlos had
+# their own eyes, or before the greeter had levels. Whoever was the cashier, or on the way
+# there, is a greeter while that's off.
 func _update_old_life() -> void:
 	if not has_cashier:
 		life["applied"] = false
@@ -442,6 +466,13 @@ func _update_old_life() -> void:
 		life["stock"] = Food.pick_stock()
 	if not life.has("eyes"):
 		life["eyes"] = Person.eyes_of_heimatlos(life["gender"])
+	if not life.has("rules"):
+		life["shifts"] = 1 if life["today"]["worked"] else 0
+		life["rules"] = Rules.roll()
+		life["tips"] = Array(Settings.tips)
+	# Another version of the greeter had no thing of its own.
+	if not life["rules"].has("item"):
+		life["rules"] = Rules.roll()
 	if life["pan"] is int:
 		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
 	if life["person"].has("scene"):

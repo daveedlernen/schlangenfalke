@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://heimatlos/talk_button.gd" id="10"]
 [ext_resource type="Script" path="res://heimatlos/keyboard_button.gd" id="11"]
 [ext_resource type="Script" path="res://heimatlos/equalizer.gd" id="12"]
+[ext_resource type="PackedScene" path="res://heimatlos/rulebook.tscn" id="13"]
+[ext_resource type="PackedScene" path="res://heimatlos/tip.tscn" id="14"]
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -85,7 +87,13 @@ layout_mode = 0
 [node name="Timer" parent="." instance=ExtResource("7")]
 layout_mode = 0
 
+[node name="Tip" parent="." instance=ExtResource("14")]
+layout_mode = 0
+
 [node name="StatsMenu" parent="." instance=ExtResource("8")]
+layout_mode = 0
+
+[node name="Rulebook" parent="." instance=ExtResource("13")]
 layout_mode = 0
 
 [node name="PhraseMenu" parent="." instance=ExtResource("4")]

@@ -10,7 +10,7 @@ const PALE: Color = Color("fbf0d2")
 const FONT_SIZE: Array[int] = [34, 48]
 const SMALLEST_FONT: int = 12
 const LINES: int = 2
-const MARGIN: float = 12   # to the edges of the picture
+const MARGIN: float = 12   # to the edge of the picture
 # In blocks: how much wider and taller it is than the text, how long the tail is, and how
 # much of the tail is inside your head.
 const WIDER: int = 10
@@ -23,8 +23,7 @@ const INSIDE: int = 3
 var is_wide: bool = true
 var head: Vector2               # the middle of the top of your head
 var looks_right: bool = true
-var room: float = 0             # how wide the picture is
-var top: float = 0              # where the space over your head starts
+var room: Rect2                 # where it can be, on the left, on the right and at the top
 var block: float = 5
 var tail_at: float = 0
 
@@ -35,21 +34,20 @@ func say(sentence: String) -> void:
 	_fit()
 
 
-func layout(wide: bool, new_head: Vector2, to_the_right: bool, new_block: float, new_room: float, new_top: float) -> void:
+func layout(wide: bool, new_head: Vector2, to_the_right: bool, new_block: float, new_room: Rect2) -> void:
 	is_wide = wide
 	head = new_head
 	looks_right = to_the_right
 	block = new_block
 	room = new_room
-	top = new_top
 	_fit()
 
 
 func _fit() -> void:
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = FONT_SIZE[1 if is_wide else 0]
-	var widest: float = room - MARGIN * 2 - block * WIDER
-	var room_above: float = head.y - (TAIL - INSIDE) * block - top
+	var widest: float = room.size.x - block * WIDER
+	var room_above: float = head.y - (TAIL - INSIDE) * block - room.position.y
 	var text_size: Vector2
 	while true:
 		text_size = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, widest, font_size, LINES)
@@ -61,8 +59,8 @@ func _fit() -> void:
 	label.size = text_size.ceil() + Vector2(2, 0)   # so that it doesn't break the line on its own
 	size.x = (ceilf(label.size.x / block) + WIDER) * block
 	label.position = ((size - label.size) / 2).round()
-	position.x = roundf(clampf(head.x - size.x / 2, MARGIN, room - MARGIN - size.x))
-	position.y = roundf(top + maxf(0, room_above - size.y))
+	position.x = roundf(clampf(head.x - size.x / 2, room.position.x, room.end.x - size.x))
+	position.y = roundf(room.position.y + maxf(0, room_above - size.y))
 	tail_at = roundf((head.x - position.x) / block) * block
 	queue_redraw()
 

@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://heimatlos/popup.gd" id="1"]
+[ext_resource type="Script" path="res://heimatlos/rule_rows.gd" id="2"]
 
 [node name="Popup" type="PanelContainer"]
 visible = false
@@ -12,16 +13,35 @@ script = ExtResource("1")
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="Lines"]
+[node name="Scroll" type="ScrollContainer" parent="Lines"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+scroll_deadzone = 8
+
+[node name="Content" type="VBoxContainer" parent="Lines/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Lines/Scroll/Content"]
 layout_mode = 2
 theme_type_variation = &"PopupTitle"
 autowrap_mode = 2
 
-[node name="Text" type="RichTextLabel" parent="Lines"]
+[node name="Text" type="RichTextLabel" parent="Lines/Scroll/Content"]
 layout_mode = 2
+mouse_filter = 1
 theme_type_variation = &"PopupText"
 fit_content = true
 scroll_active = false
+
+[node name="Rules" type="VBoxContainer" parent="Lines/Scroll/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 0
+script = ExtResource("2")
+margin = 7
 
 [node name="Start" type="Button" parent="Lines"]
 custom_minimum_size = Vector2(0, 52)

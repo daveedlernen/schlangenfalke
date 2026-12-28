@@ -46,6 +46,8 @@ const SMALLEST_TAG: int = 10
 @onready var status: Control = $Status
 @onready var stats_menu: Control = $StatsMenu
 @onready var phrase_menu: Control = $PhraseMenu
+@onready var rulebook: Control = $Rulebook
+@onready var tip: Control = $Tip
 @onready var paste_button: Button = $PasteButton
 @onready var popup: Control = $Popup
 @onready var bubble: Control = $SpeechBubble
@@ -86,12 +88,12 @@ func _ready() -> void:
 	box.editing_toggled.connect(_on_box_opened)
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
 	popup.started.connect(_start)
+	rulebook.opened.connect(func() -> void: scene.read_rulebook())
 	Web.hold_keyboard(true)
 	_open_place()
 	_add_next(text.new_turn(), scene.opening())
 	_show_life()
-	if not popup.visible:
-		_focus_box()
+	_focus_box()
 
 
 func _exit_tree() -> void:
@@ -131,9 +133,12 @@ func _resize_text(event: InputEventMouseButton) -> void:
 
 
 # The timer waits for you to read the popup, and for the LLM to read your sentence. It
-# doesn't wait while you look at the phrases.
+# doesn't wait while you look at the phrases or the rulebook.
 func _process(delta: float) -> void:
 	stats_menu.visible = scene.is_timed() and not popup.visible
+	rulebook.visible = stats_menu.visible
+	var has_room_for_tip: bool = rulebook.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
+	tip.show_tip(scene.tip() if has_room_for_tip else {})
 	timer.visible = scene.seconds_left() > 0 and not popup.visible
 	timer.show_running(not busy)
 	if not timer.visible or busy:
@@ -143,7 +148,7 @@ func _process(delta: float) -> void:
 	timer.show_seconds(scene.seconds_left())
 	if Run.clock() != clock:
 		_show_stats()
-	if scene.seconds_left() <= 0:
+	if scene.seconds_left() <= 0 or popup.visible:   # your shift is over, or there's a new rule
 		timer.hide()
 		talk_button.cancel()
 		_stop_talking("")
@@ -178,8 +183,7 @@ func _on_typed(_text: String) -> void:
 		return
 	Typewriter.clack()
 	paste_button.hide()
-	phrase_menu.close()
-	stats_menu.close()
+	_close_menus()
 
 
 # One turn. The correction and what you do come back together, the place decides what
@@ -228,7 +232,7 @@ func _send() -> void:
 
 	if is_typing:
 		_stop_typing()
-	var had_mistake: bool = not check["correction"].is_empty()
+	var had_mistake: bool = not check["correction"].is_empty() and not scene.forgives(sentence)
 	var result: Dictionary
 	var place: String = Run.life["place"]
 	if had_mistake:
@@ -236,7 +240,7 @@ func _send() -> void:
 		turn.move_child(typed, -1)
 		result = scene.apply_mistake()
 	else:
-		result = scene.apply(check["set_node"])
+		result = scene.apply(scene.understand(sentence, check["set_node"]))
 		before.append(sentence)
 		before = before.slice(-3)
 
@@ -350,6 +354,22 @@ func _start() -> void:
 	_focus_box()
 
 
+# There's a new rule in the middle of your shift, and you were probably typing.
+func _stop() -> void:
+	text.new_turn()
+	box.release_focus()
+	_close_menus()
+	popup.open(scene.introduction(), true)
+	_show_life()
+	layout(wide)
+
+
+func _close_menus() -> void:
+	phrase_menu.close()
+	stats_menu.close()
+	rulebook.close()
+
+
 # Something happened by itself, like someone coming in.
 func _go_on() -> void:
 	_add_next(text.new_turn(), scene.what_is_next())
@@ -360,7 +380,7 @@ func _go_on() -> void:
 # So you can type right away, and Enter sends it. With a touchscreen, focusing the box would
 # open the keyboard.
 func _focus_box() -> void:
-	if not _has_big_button() and not DisplayServer.is_touchscreen_available():
+	if not popup.visible and not _has_big_button() and not DisplayServer.is_touchscreen_available():
 		box.grab_focus()
 
 
@@ -392,9 +412,10 @@ func _open_place() -> void:
 		scene.queue_free()
 	scene = load(LifeScene.file_now()).instantiate()
 	scene.went_on.connect(_go_on)
+	scene.stopped.connect(_stop)
 	talk_button.talk_language = scene.input_language()
 	picture.add_child(scene)
-	stats_menu.close()
+	_close_menus()
 	popup.open(scene.introduction())
 	if popup.visible:
 		_close_keyboard()   # there's nothing to type yet
@@ -411,6 +432,7 @@ func _show_life() -> void:
 	_show_stats()
 	phrase_menu.visible = not is_bedtime
 	phrase_menu.show_phrases(scene.phrases())
+	rulebook.show_rules(scene.rulebook())
 	_show_tags()
 
 
@@ -450,7 +472,10 @@ func _where_you_are() -> Rect2:
 func _place_bubble() -> void:
 	var you: Rect2 = _where_you_are()
 	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
-	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, picture.size.x, phrase_menu.button.position.y + phrase_menu.button.size.y)
+	var margin: float = bubble.MARGIN
+	var top: float = phrase_menu.button.position.y + phrase_menu.button.size.y
+	var left: float = rulebook.button.position.x + rulebook.button.size.x + margin
+	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, Rect2(left, top, picture.size.x - margin - left, 0))
 
 
 func _set_busy(now_busy: bool) -> void:
@@ -574,13 +599,18 @@ func layout(is_wide: bool) -> void:
 	stats_menu.layout(wide, picture.size.y)
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
+	rulebook.layout(wide, phrases, size.y)
+	tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
 	if wide:
 		timer.layout(0, picture.size.x, phrases)
 	else:
 		timer.layout(phrases.end.x, size.x - MENU_WIDTH, phrases)
 	var right_of_you: float = _where_you_are().end.x
 	var below_picture: Rect2 = Rect2(0, picture.size.y, size.x, size.y - picture.size.y)
-	popup.layout(wide, Rect2(right_of_you, 0, picture.size.x - right_of_you, picture.size.y) if wide else below_picture)
+	if wide:
+		popup.layout(true, Rect2(right_of_you, 0, picture.size.x - right_of_you, picture.size.y), size.y - popup.MARGIN)
+	else:
+		popup.layout(false, below_picture, size.y - phrases.end.y - popup.MARGIN / 2)
 	_place_bubble()
 	tags.size = picture.size
 	_show_tags()

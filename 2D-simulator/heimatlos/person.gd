@@ -129,6 +129,7 @@ const NEVER_BY_CHANCE: Array[String] = ["shopping_bag"]
 const WIDTH: int = 24
 const ROOM: Vector2 = Vector2(12, 16)   # how much there is on the left and above
 const EMPTY_HANDS: String = "empty"
+const HEAD_HEIGHT: int = 14   # without the body below it
 # Someone with a full bag leans over it, so what's around the neck is this much further back.
 const LEANS: Dictionary = { "shopping_bag": 3 }
 const SHADER: Shader = preload("res://heimatlos/person.gdshader")
@@ -173,6 +174,42 @@ static func bone_colors(steps: Array, health: String = "healthy") -> Array[Color
 # The colors of something to wear, see Palette.of().
 static func colors_of(thing: String) -> Array[Color]:
 	return Palette.of(THINGS[thing]["article"])
+
+
+# Only the thing itself, for a list. It needs the material from paint(). It's from the front, but
+# what's around the neck is from the side, because the table cuts off an apron in the front one.
+static func picture_of(thing: String) -> AtlasTexture:
+	var folder: String = "" if THINGS[thing]["row"] == "neck" else "front/"
+	return _cut_out(load("res://heimatlos/images/people/%s%s.png" % [folder, thing]))
+
+
+# Only the head of someone who looks to the left.
+static func picture_of_head() -> AtlasTexture:
+	return _cut_out(load("res://heimatlos/images/people/%s.png" % EMPTY_HANDS), HEAD_HEIGHT)
+
+
+# What's in the left half of the picture, without the empty room around it.
+static func _cut_out(picture: Texture2D, tallest: int = 1000) -> AtlasTexture:
+	var half: Rect2i = Rect2i(0, 0, picture.get_width() / 2, picture.get_height())
+	var used: Rect2i = picture.get_image().get_region(half).get_used_rect()
+	used.size.y = mini(used.size.y, tallest)
+	var result: AtlasTexture = AtlasTexture.new()
+	result.atlas = picture
+	result.region = used
+	return result
+
+
+# The colors of something to wear, for its picture.
+static func paint(thing: String) -> ShaderMaterial:
+	var result: ShaderMaterial = ShaderMaterial.new()
+	result.shader = SHADER
+	var colors: Array[Color] = colors_of(thing)
+	result.set_shader_parameter("thing", colors[0])
+	result.set_shader_parameter("thing_shade", colors[1])
+	if colors.size() == 4:
+		result.set_shader_parameter("other_half", colors[2])
+		result.set_shader_parameter("other_half_shade", colors[3])
+	return result
 
 
 # Where the middle of a thing is in its picture, in pixels from the left. Its own two colors
@@ -263,20 +300,16 @@ func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0, fol
 	sprite.frame_coords = Vector2i(1 if person["eyes"] == 100 else 0, half)
 	sprite.centered = false
 	sprite.position = -ROOM
-	var paint: ShaderMaterial = ShaderMaterial.new()
-	paint.shader = SHADER
-	var bone: Array[Color] = bone_colors(person["bone"])
-	paint.set_shader_parameter("bone", bone[0])
-	paint.set_shader_parameter("bone_shadow", bone[1])
+	var colors: ShaderMaterial = ShaderMaterial.new()
+	colors.shader = SHADER
 	if thing != EMPTY_HANDS:
-		var colors: Array[Color] = colors_of(thing)
-		paint.set_shader_parameter("thing", colors[0])
-		paint.set_shader_parameter("thing_shade", colors[1])
-		if colors.size() == 4:
-			paint.set_shader_parameter("other_half", colors[2])
-			paint.set_shader_parameter("other_half_shade", colors[3])
-			paint.set_shader_parameter("middle", _middle_of(sprite.texture, sprite.frame_coords.x))
-	sprite.material = paint
+		colors = paint(thing)
+		if "/" in THINGS[thing]["article"]:
+			colors.set_shader_parameter("middle", _middle_of(sprite.texture, sprite.frame_coords.x))
+	var bone: Array[Color] = bone_colors(person["bone"])
+	colors.set_shader_parameter("bone", bone[0])
+	colors.set_shader_parameter("bone_shadow", bone[1])
+	sprite.material = colors
 	add_child(sprite)
 	return sprite
 
