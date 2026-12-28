@@ -11,6 +11,9 @@ extends "res://heimatlos/places/work.gd"
 # with the same customer going, and what they thought of your words. Then you go on to the
 # next customer. The time doesn't wait for that.
 #
+# The first customer after a new rule doesn't go until you've got it right. From your first
+# wrong sentence to them until then, the time stands still.
+#
 # What you have to say gets harder from shift to shift, see rules.gd. When there's a new rule in
 # the middle of a shift, everything stops until you've read it.
 
@@ -53,6 +56,8 @@ var _is_going: bool = false
 var _is_in_door: bool = false
 # This is the first customer since you've read a new rule, so it's one who needs it.
 var _is_first: bool = false
+# You're reading how your words went, and the customer is still there.
+var _is_missed: bool = false
 # Whoever comes next wears this, a hat or the one thing. "" is neither.
 var _special: String = ""
 # How many seconds ago the clock went further.
@@ -136,6 +141,8 @@ func _first_person() -> void:
 func _next_person() -> void:
 	_is_going = false
 	super()
+	if _is_first:
+		Run.life["person"]["is_first"] = true
 	_is_in_door = _is_coming("arrives")
 	_play_one_of(footstep_sounds, $FootstepSound)
 	if _is_in_door:
@@ -210,7 +217,7 @@ func read_rulebook() -> void:
 
 
 func tip() -> Dictionary:
-	if not _is_serving() or _is_going or Run.life["person"].is_empty():
+	if not _is_serving() or is_feedback() or Run.life["person"].is_empty():
 		return {}
 	if Rules.level() == 1 and Run.needs_tip("greeting"):
 		return { "text": "A customer is coming in. Say:", "says": "Hallo!" }
@@ -240,6 +247,8 @@ func seconds_left() -> float:
 
 
 func pass_time(seconds: float) -> void:
+	if _stays():
+		return
 	var is_before_break: bool = Rules.is_before_break()
 	_since_step += seconds
 	while _is_serving() and _since_step >= STEP:
@@ -265,6 +274,7 @@ func _stop() -> void:
 
 
 func finish_turn() -> void:
+	_is_missed = false
 	if _is_serving():
 		_is_free = true
 	super()
@@ -291,7 +301,7 @@ func is_timed() -> bool:
 
 
 func is_feedback() -> bool:
-	return _is_going
+	return _is_going or _is_missed
 
 
 func opening() -> String:
@@ -331,9 +341,26 @@ func apply_mistake() -> Dictionary:
 
 func _let_go(was_right: bool) -> void:
 	_play_one_of(right_sounds if was_right else wrong_sounds, $Sound)
-	_is_going = true
+	if not was_right and Run.life["person"].get("is_first", false):
+		Run.life["person"]["is_missed"] = true
+		_is_missed = true
+	else:
+		Run.life["person"].erase("is_missed")
+		_is_going = true
 	Run.save()
 	_draw_now()
+
+
+func is_clock_stopped() -> bool:
+	return _stays()
+
+
+func _stays() -> bool:
+	return Run.life["person"].get("is_missed", false)
+
+
+func _confusion() -> String:
+	return "The customer looks confused." if Run.life["person"].get("is_first", false) else super()
 
 
 # Never the same one twice in a row.

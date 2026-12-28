@@ -2,7 +2,7 @@ class_name Rules
 # The rules for the greeter. They get harder from level 1 to level 4:
 #   1  hello to everyone who comes in
 #   2  and goodbye to everyone who leaves
-#   3  and "Super, Hut!" for whoever wears a hat, coming in or leaving
+#   3  and "Super Hut!" for whoever wears a hat, coming in or leaving
 #   4  and "nice" with its name for whoever wears one certain thing, like "Schöne Brille!"
 # Any hello and any goodbye is right. Only what the rules put in quotes has to be said in
 # those words.
@@ -33,7 +33,7 @@ const HATS: Array[String] = [
 ]
 # What the rulebook shows for all of them.
 const HAT_PICTURE: String = "straw_hat"
-const SUPER: String = "Super, Hut!"
+const SUPER: String = "Super Hut!"
 
 
 # The rules for a new life. No gender is special: first the gender of the one thing is picked,

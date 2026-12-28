@@ -136,6 +136,9 @@ func _is_at(where: String) -> bool:
 
 # What the customer in front of you needs.
 func _serve() -> void:
+	# These players don't try again with the first customer after a new rule, or the ones who
+	# never get it right would stand there forever.
+	run.life["person"].erase("is_first")
 	if randf() < skill:
 		var expected: Array = place.right_words()
 		if run.life["person"]["kind"] == "pays":
@@ -457,7 +460,7 @@ func _test_levels() -> void:
 	_do("player", "goes_work")
 	_check("the second shift starts with level 3", [rules.level(), place.seconds_left(), place.introduction()["title"]], [3, 60.0, "Your second day as a greeter"])
 	_check("first someone it's about", [run.life["person"]["kind"], rules.has_hat(run.life["person"])], ["arrives", true])
-	_check("with the third rule", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves.", "Super, Hut!"])
+	_check("with the third rule", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves.", "Super Hut!"])
 	_check("the phrases are the same as before", _ways(), [place.PHRASES["Say hello"], place.PHRASES["Say goodbye"]])
 	_check("some who come in wear it", _outfits_with(rules.HATS), [false, true])
 	_check("Super for them, whatever the hat", _right_for("arrives", ["straw_hat"]) + _right_for("arrives", ["top_hat"]), ["rule_words", "rule_words"])
@@ -482,7 +485,7 @@ func _test_levels() -> void:
 	_check("the one thing doesn't count yet", "hello" in _right_for("arrives", ["scarf"]), true)
 	place.pass_time(60)
 	_check("then comes level 4", [rules.level(), place.introduction()["title"], place.introduction()["button"]], [4, "A new rule", "Continue"])
-	_check("with its rule", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves.", "Super, Hut!", "Schöner Schal!"])
+	_check("with its rule", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves.", "Super Hut!", "Schöner Schal!"])
 	place._is_first = true
 	place._next_person()
 	place._is_first = false
@@ -1007,7 +1010,7 @@ func _test_key_terms() -> void:
 	_new_life()
 	_do("player", "goes_work")
 	var terms: PackedStringArray = llm.key_terms(place.expected())
-	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super, Hut", "Schöne Brille", "Schöner Schal", "Schönes Halstuch", "Schöne Handschuhe", "Schöner Kaugummi", "Schönes Kaugummi"]:
+	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super Hut", "Schöne Brille", "Schöner Schal", "Schönes Halstuch", "Schöne Handschuhe", "Schöner Kaugummi", "Schönes Kaugummi"]:
 		_check("the greeter's list has " + term, terms.has(term), true)
 	var things: Dictionary = load("res://heimatlos/person.gd").THINGS
 	_check("and everything else to wear", things.values().all(func(about: Dictionary) -> bool:

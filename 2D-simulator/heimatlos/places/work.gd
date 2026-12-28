@@ -197,6 +197,11 @@ func _next_person() -> void:
 	})
 
 
+# Whether whoever is in front of you is still there for your next sentence.
+func _stays() -> bool:
+	return false
+
+
 # "male" for "An old man comes in out of the rain.", or "" if the text doesn't say.
 static func who_is(scene: String) -> String:
 	for word: String in scene.split(" "):
@@ -309,7 +314,8 @@ func finish_turn() -> void:
 	var was_serving: bool = _is_serving()
 	super()
 	if Run.life["place"] == "work" and _is_serving():
-		_next_person()
+		if not _stays():
+			_next_person()
 	elif was_serving:
 		Run.life["person"] = {}
 	Run.save()

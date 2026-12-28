@@ -213,6 +213,11 @@ func is_feedback() -> bool:
 	return false
 
 
+# Whether the time stands still for now, in a place that has a timer.
+func is_clock_stopped() -> bool:
+	return false
+
+
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".
 func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
