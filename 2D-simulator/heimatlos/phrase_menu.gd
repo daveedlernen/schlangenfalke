@@ -1,7 +1,8 @@
 extends Control
 # The list with what you can say right now, in the top left of a life. First you see it in
 # English, and when you pick something, how to say it in German. A tap on the German copies
-# it. As soon as you type or tap somewhere else the list closes.
+# it, or says it out loud in voice mode. As soon as you type or tap somewhere else the list
+# closes.
 #
 # It has a z_index of 8 in phrase_menu.tscn, above the things in a scene and below the Menu.
 
@@ -26,6 +27,11 @@ const ARTICLE: Color = Color("7e1830")
 @onready var panel: PanelContainer = $Panel
 @onready var scroll: ScrollContainer = $Panel/Scroll
 @onready var rows: VBoxContainer = $Panel/Scroll/Rows
+@onready var voice: AudioStreamPlayer = $Voice
+
+# What you've heard since the game was opened, with its sound: { ["Hendrik", "Ich warte."]: … }.
+# It's kept, so that you can hear it again right away.
+static var heard: Dictionary = {}
 
 # See phrases() in places/life_scene.gd.
 var phrases: Array[Dictionary] = []
@@ -33,6 +39,10 @@ var phrases: Array[Dictionary] = []
 var picked: String = ""
 # The German you've copied since you picked it, or "". It has a check mark.
 var copied: String = ""
+# The German you've tapped in voice mode, or "" once you do something else.
+var said: String = ""
+# The name of the voice that says it.
+var said_by: String = ""
 var size_now: int = 0   # 0 on a phone, 1 on a wide screen
 var room: float = 0     # how tall the panel can get
 
@@ -103,6 +113,44 @@ func _copy(says: String) -> void:
 	copied = says
 	for area: Button in rows.find_children("*", "Button", true, false):
 		area.queue_redraw()
+
+
+# Most phrases are recorded, see voices.gd. The voice says the others live, which takes a moment
+# and needs a key. If it can't be said, you don't notice, and only the browser's console says why.
+func _say(says: String) -> void:
+	hush()
+	said = says
+	said_by = Voices.who_says(says)
+	var recording: AudioStream = Voices.recording(says, said_by)
+	if recording != null:
+		heard[[said_by, said]] = recording
+	if heard.has([said_by, said]):
+		_play()
+		return
+	if Llm.is_speaking():   # this one is next, in the loop that's waiting for the other one
+		return
+	while not said.is_empty() and not heard.has([said_by, said]):
+		var asked: Array = [said_by, said]
+		var reply: Dictionary = await Llm.speak(said, said_by)
+		if reply["error"].is_empty():
+			heard[asked] = AudioStreamMP3.load_from_buffer(reply["mp3"])
+			if asked == [said_by, said]:
+				_play()
+		else:
+			print("Couldn't say \"%s\": %s" % [asked[1], reply["error"]])
+			if asked == [said_by, said]:
+				said = ""
+
+
+func _play() -> void:
+	voice.stream = heard[[said_by, said]]
+	voice.play()
+
+
+# Also when it hasn't started yet.
+func hush() -> void:
+	said = ""
+	voice.stop()
 
 
 func _show_rows() -> void:
@@ -205,13 +253,13 @@ func _add_header(phrase_name: String) -> void:
 
 
 func _add_german(says: String) -> void:
-	var lines: VBoxContainer = _add_row(&"GermanRow", ROW_HEIGHT[size_now], _copy.bind(says))
+	var lines: VBoxContainer = _add_row(&"GermanRow", ROW_HEIGHT[size_now], _say.bind(says) if Settings.voice_mode else _copy.bind(says))
 	var margin: MarginContainer = lines.get_parent()
 	margin.add_theme_constant_override("margin_right", 42)
 	var area: Button = margin.get_parent().get_child(0)
 	if DisplayServer.is_touchscreen_available():
 		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"GermanRow"))
-	area.draw.connect(_draw_copy.bind(area, says))
+	area.draw.connect(_draw_speaker.bind(area) if Settings.voice_mode else _draw_copy.bind(area, says))
 	var label: RichTextLabel = RichTextLabel.new()
 	label.theme_type_variation = &"PhraseText"
 	label.bbcode_enabled = true
@@ -244,6 +292,13 @@ func _draw_copy(area: Button, says: String) -> void:
 		return
 	for part: Rect2 in [Rect2(0, 0, 10, 2), Rect2(0, 2, 2, 8), Rect2(0, 10, 4, 2), Rect2(8, 2, 2, 2),
 			Rect2(6, 4, 10, 2), Rect2(6, 6, 2, 8), Rect2(14, 6, 2, 8), Rect2(6, 14, 10, 2)]:
+		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
+
+
+func _draw_speaker(area: Button) -> void:
+	var at: Vector2 = Vector2(area.size.x - 32, roundf(area.size.y / 2) - 8)
+	for part: Rect2 in [Rect2(0, 5, 4, 6), Rect2(4, 3, 2, 10), Rect2(6, 1, 2, 14), Rect2(11, 5, 2, 6),
+			Rect2(14, 2, 2, 2), Rect2(16, 4, 2, 8), Rect2(14, 12, 2, 2)]:
 		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
 
 

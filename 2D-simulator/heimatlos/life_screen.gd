@@ -258,6 +258,7 @@ func _send() -> void:
 
 func _on_talking(status: String) -> void:
 	if talk_status.is_empty():
+		phrase_menu.hush()   # or the mic hears it
 		text_before_talking = box.text
 		_set_box("")
 	talk_status = status

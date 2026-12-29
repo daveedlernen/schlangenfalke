@@ -1,0 +1,175 @@
+Reinhard, Annika, woman: Ich öffne den Kühlschrank.
+Jannik, Birgit, woman: Ich esse die Kartoffel.
+Kilian, Carina, man: Ich esse das Ei.
+Matthias, Heike, man: Ich esse die Nudeln.
+Florian, Steffi, woman: Ich esse den Reis.
+Hendrik, Heidi, woman: Ich esse die Wurst.
+Fabian, Johanna, woman: Ich esse den Fisch.
+Tobias, Sabine, man: Ich esse die Eier.
+Bastian, Miriam, woman: Ich lese das Buch.
+Josef, Franziska, man: Ich gehe zur Arbeit.
+Hendrik, Heidi, woman: Ich warte.
+Florian, Heike, woman: Ich esse die Zitrone.
+Tobias, Sabine, man: Ich esse die Zwiebel.
+Bastian, Annika, woman: Ich esse den Pilz.
+Fabian, Birgit, man: Ich esse die Erdbeere.
+Reinhard, Miriam, woman: Ich esse den Keks.
+Kilian, Steffi, woman: Ich trinke den Tee.
+Matthias, Franziska, woman: Ich trinke den Kaffee.
+Jannik, Johanna, man: Ich esse den Apfel.
+Josef, Carina, woman: Ich esse die Birne.
+Florian, Annika, woman: Ich esse die Banane.
+Kilian, Heike, woman: Ich esse die Orange.
+Matthias, Steffi, woman: Ich esse die Kirschen.
+Tobias, Johanna, woman: Ich esse die Karotte.
+Fabian, Heidi, woman: Ich esse die Tomate.
+Hendrik, Birgit, man: Ich esse die Gurke.
+Jannik, Carina, man: Ich esse die Paprika.
+Reinhard, Sabine, woman: Ich esse den Brokkoli.
+Bastian, Miriam, man: Ich esse den Mais.
+Josef, Franziska, man: Ich brate die Kartoffel.
+Hendrik, Birgit, man: Ich brate das Ei.
+Florian, Heike, man: Ich esse das Brötchen.
+Fabian, Steffi, woman: Ich esse die Brezel.
+Kilian, Miriam, woman: Ich esse das Eis.
+Josef, Carina, woman: Ich trinke den Saft.
+Reinhard, Annika, woman: Ich esse das Brot.
+Jannik, Johanna, man: Ich esse den Käse.
+Tobias, Franziska, woman: Ich esse die Butter.
+Bastian, Heidi, man: Ich trinke die Milch.
+Matthias, Sabine, man: Ich esse die Trauben.
+Florian, Heike, man: Ich esse den Kohl.
+Matthias, Sabine, woman: Ich esse die Suppe.
+Jannik, Birgit, man: Ich koche die Nudeln.
+Reinhard, Carina, man: Ich koche den Reis.
+Tobias, Steffi, woman: Ich esse die Marmelade.
+Hendrik, Franziska, man: Ich esse den Honig.
+Josef, Annika, woman: Ich esse die Gewürzgurken.
+Fabian, Johanna, man: Ich esse die Schokolade.
+Kilian, Heidi, man: Ich esse den Kuchen.
+Bastian, Miriam, woman: Ich esse die Pommes.
+Hendrik, Annika, man: Ich brate die Wurst.
+Jannik, Miriam, woman: Ich brate den Fisch.
+Fabian, Sabine, man: Ich brate die Eier.
+Matthias, Birgit, woman: Ich esse den Schinken.
+Reinhard, Heike, man: Ich esse die Bratwurst.
+Tobias, Franziska, woman: Ich esse das Hähnchen.
+Bastian, Heidi, man: Ich esse den Döner.
+Josef, Carina, woman: Ich esse die Pizza.
+Florian, Steffi, man: Ich gehe nach Hause.
+Kilian, Johanna, woman: Ich nehme den …
+Hendrik, Heidi, woman: Ich lege den … zurück.
+Jannik, Steffi, man: Ich gehe in die Cafeteria.
+Josef, Annika, woman: Ich gehe einkaufen.
+Matthias, Sabine, woman: Guten Tag!
+Tobias, Heike, man: Auf Wiedersehen!
+Florian, Franziska, woman: Super Hut!
+Fabian, Heidi, woman: Schöner Choker!
+Fabian, Carina, man: Eine Suppe, bitte.
+Reinhard, Birgit, woman: Ja, ich bin neu hier.
+Kilian, Johanna, man: Ich streichle die Katze.
+Bastian, Carina, woman: Ich gehe ins Bett.
+Florian, Franziska, woman: Ich gebe der Katze die Milch.
+Jannik, Birgit, woman: Ich gebe der Katze den Fisch.
+Kilian, Sabine, woman: Ich gebe der Katze den Schinken.
+Josef, Steffi, man: Schöne Haarschleife!
+Hendrik, Miriam, man: Schöne Blume!
+Tobias, Johanna, woman: Schöne Krawatte!
+Matthias, Annika, man: Schönes Kopftuch!
+Reinhard, Heike, man: Schönes Stirnband!
+Bastian, Miriam, man: Schönes Halstuch!
+Kilian, Sabine, man: Ich mache den Kühlschrank auf.
+Reinhard, Heidi, woman: Ich möchte die Kartoffel essen.
+Hendrik, Franziska, man: Ich möchte das Ei essen.
+Bastian, Birgit, man: Ich möchte die Nudeln essen.
+Tobias, Annika, woman: Ich möchte den Reis essen.
+Matthias, Carina, woman: Ich möchte die Wurst essen.
+Jannik, Miriam, woman: Ich möchte den Fisch essen.
+Florian, Johanna, woman: Ich möchte die Eier essen.
+Fabian, Heike, woman: Ich möchte das Buch lesen.
+Hendrik, Steffi, woman: Ich muss zur Arbeit.
+Josef, Birgit, woman: Ich mache eine Pause.
+Tobias, Sabine, man: Ich möchte die Zitrone essen.
+Fabian, Steffi, woman: Ich möchte die Zwiebel essen.
+Florian, Carina, woman: Ich möchte den Pilz essen.
+Reinhard, Johanna, man: Ich möchte die Erdbeere essen.
+Matthias, Heike, man: Ich möchte den Keks essen.
+Bastian, Franziska, woman: Ich möchte den Tee trinken.
+Josef, Annika, woman: Ich möchte den Kaffee trinken.
+Kilian, Miriam, man: Ich möchte den Apfel essen.
+Jannik, Heidi, woman: Ich möchte die Birne essen.
+Fabian, Johanna, woman: Ich möchte die Banane essen.
+Reinhard, Annika, man: Ich möchte die Orange essen.
+Josef, Miriam, man: Ich möchte die Kirschen essen.
+Florian, Heike, woman: Ich möchte die Karotte essen.
+Kilian, Carina, woman: Ich möchte die Tomate essen.
+Matthias, Franziska, man: Ich möchte die Gurke essen.
+Tobias, Heidi, man: Ich möchte die Paprika essen.
+Hendrik, Birgit, woman: Ich möchte den Brokkoli essen.
+Jannik, Steffi, woman: Ich möchte den Mais essen.
+Bastian, Sabine, woman: Ich koche die Kartoffel.
+Kilian, Franziska, man: Ich koche das Ei.
+Matthias, Miriam, man: Ich möchte das Brötchen essen.
+Jannik, Johanna, woman: Ich möchte die Brezel essen.
+Bastian, Carina, man: Ich möchte das Eis essen.
+Fabian, Birgit, man: Ich möchte den Saft trinken.
+Hendrik, Steffi, man: Ich möchte das Brot essen.
+Tobias, Heidi, man: Ich möchte den Käse essen.
+Josef, Annika, woman: Ich möchte die Butter essen.
+Florian, Sabine, woman: Ich möchte die Milch trinken.
+Reinhard, Heike, woman: Ich möchte die Trauben essen.
+Matthias, Carina, woman: Ich möchte den Kohl essen.
+Josef, Johanna, woman: Ich möchte die Suppe essen.
+Jannik, Birgit, man: Ich möchte die Marmelade essen.
+Kilian, Steffi, woman: Ich möchte den Honig essen.
+Bastian, Heidi, man: Ich möchte die Gewürzgurken essen.
+Hendrik, Sabine, man: Ich möchte die Schokolade essen.
+Tobias, Miriam, woman: Ich möchte den Kuchen essen.
+Florian, Annika, man: Ich möchte die Pommes essen.
+Reinhard, Franziska, woman: Ich koche die Wurst.
+Fabian, Heike, man: Ich koche den Fisch.
+Hendrik, Heidi, woman: Ich koche die Eier.
+Florian, Annika, woman: Ich möchte den Schinken essen.
+Kilian, Franziska, woman: Ich möchte die Bratwurst essen.
+Fabian, Heike, woman: Ich möchte das Hähnchen essen.
+Jannik, Carina, woman: Ich möchte den Döner essen.
+Bastian, Sabine, man: Ich möchte die Pizza essen.
+Reinhard, Birgit, woman: Ich muss nach Hause.
+Matthias, Miriam, woman: Ich nehme die …
+Josef, Steffi, man: Ich nehme das …
+Tobias, Johanna, man: Ich lege die … zurück.
+Jannik, Carina, woman: Ich lege das … zurück.
+Hendrik, Miriam, man: Ich gehe zur Cafeteria.
+Florian, Johanna, man: Ich gehe in den Supermarkt.
+Kilian, Franziska, woman: Ich muss einkaufen.
+Josef, Annika, woman: Hallo!
+Reinhard, Steffi, woman: Herzlich willkommen!
+Bastian, Sabine, woman: Tschüss!
+Matthias, Heidi, woman: Schönen Tag noch!
+Fabian, Heike, woman: Ich liebe deinen Hut!
+Tobias, Birgit, woman: Toller Hut!
+Florian, Annika, woman: Ich liebe deine Blume!
+Josef, Sabine, woman: Ich möchte eine Suppe.
+Hendrik, Birgit, man: Ich hätte gern eine Suppe.
+Matthias, Miriam, man: Nein, ich wohne schon lange hier.
+Kilian, Heike, woman: Ja, sie schmeckt gut.
+Jannik, Carina, woman: Nein, sie schmeckt mir nicht.
+Fabian, Franziska, woman: Ich arbeite im Supermarkt.
+Bastian, Johanna, woman: Ich arbeite hier in der Stadt.
+Tobias, Steffi, man: Ich komme aus dem Ausland.
+Hendrik, Heidi, man: Ich komme von weit her.
+Josef, Annika, woman: Ja, sehr viel.
+Florian, Sabine, woman: Nein, nicht viel.
+Reinhard, Birgit, woman: Ja, ich wohne allein.
+Matthias, Miriam, man: Nein, ich wohne mit einer Katze.
+Kilian, Heike, woman: Heute Abend lese ich ein Buch.
+Jannik, Carina, man: Ich bleibe zu Hause.
+Reinhard, Heidi, man: Ich spiele mit der Katze.
+Tobias, Steffi, woman: Ich gehe schlafen.
+Fabian, Johanna, woman: Ich muss ins Bett.
+Matthias, Steffi, woman: Ich liebe deinen Choker!
+Kilian, Carina, woman: Ich liebe deine Haarschleife!
+Bastian, Heike, man: Ich liebe deine Krawatte!
+Jannik, Birgit, man: Ich liebe dein Kopftuch!
+Tobias, Johanna, woman: Ich liebe dein Stirnband!
+Reinhard, Annika, woman: Ich liebe dein Halstuch!

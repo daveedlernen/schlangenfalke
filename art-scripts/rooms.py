@@ -308,7 +308,7 @@ def everything():
         for t in(0,1):im.paste(picture(f(t),GRAYS,X0,Y0,X1,Y1).convert('RGB'),(t*WW,0))
         save(im,n)
     room_(end_(),GRAYS,'end')
-    for n in('apple','banana','croissant','mushroom','bread','eggs','pizza','egg','sausage','milk'):
+    for n in('apple','banana','mushroom','bread','eggs','pizza','egg','sausage','milk'):
         t=scenes.FOOD[n];t=t.split('\n') if isinstance(t,str) else t;w,h=max(map(len,t)),len(t);g=G();g.put(t,0,0);save(picture(g,GRAYS,0,0,w-1,h-1),'food/'+n)
 def menus():   # the pictures on the buttons of the menu
     def cut(im,x,y,w,h):return im.crop((x-X0,y-Y0,x-X0+w,y-Y0+h))

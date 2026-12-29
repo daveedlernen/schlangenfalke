@@ -54,6 +54,7 @@ func _start() -> void:
 	_test_better_job()
 	_test_price()
 	_test_phrases()
+	_test_saying_phrases()
 	_test_saving()
 	_test_accents()
 	_test_key_terms()
@@ -787,17 +788,17 @@ func _test_store() -> void:
 	_new_life()
 	run.life["money"] = 7
 	run.life["block"] = run.AFTERNOON
-	run.life["stock"] = ["apple", "tuna"]
+	run.life["stock"] = ["apple", "cheese"]
 	_do("player", "goes_store")
 	_check("the store costs 1 energy", run.life["energy"], 6)
-	_do("tuna", "in_basket")
-	_check("the basket can't cost more than you have", _do("tuna", "in_basket"), "It's $4 for the tuna, and you have $3 left.")
+	_do("cheese", "in_basket")
+	_check("the basket can't cost more than you have", _do("cheese", "in_basket"), "It's $4 for the cheese, and you have $3 left.")
 	_do("apple", "in_basket")
 	_do("apple", "back_on_shelf")
 	_check("you only pay on the way out", run.life["money"], 7)
 	_do("player", "goes_home")
 	_check("the basket is paid for", run.life["money"], 3)
-	_check("the food is in the fridge", run.life["fridge"], { "apple": 1, "tuna": 1 })
+	_check("the food is in the fridge", run.life["fridge"], { "apple": 1, "cheese": 1 })
 	_check("shopping takes the afternoon", run.clock(), "18:00")
 	_do("player", "goes_bed")
 	run.sleep()
@@ -1041,7 +1042,7 @@ func _test_colors() -> void:
 		palette.use(test[0])
 		_check("%s: die Blume" % test[0], in_words.call(person.colors_of("flower")), test[1])
 		_check("%s: der/das Joghurt" % test[0], in_words.call(person.colors_of("yogurt")), test[2])
-		_check("%s: the price tag of das Wasser" % test[0], food.color("water").to_html(false), test[3])
+		_check("%s: the price tag of das Brot" % test[0], food.color("bread").to_html(false), test[3])
 		_check("%s: the pictures are drawn in the original colors" % test[0], [painted.call("drawn")[0], painted.call("drawn")[10]], ["003153", "e82630"])
 		_check("%s: and the vest is shown in this one" % test[0], painted.call("shown")[10], test[4])
 	palette.use("muted")
@@ -1213,23 +1214,23 @@ func _test_phrases() -> void:
 	_check("the cafeteria", _list(), ["Ask for the soup", "Go shopping (1 energy)", "Go home"])
 	_do("soup", "ordered")
 	_check("after the soup", _list()[0], "Answer your neighbor")
-	run.life["stock"] = ["apple", "tuna"]
+	run.life["stock"] = ["apple", "cheese"]
 	_do("player", "goes_store")
 	_check("the store", _list(), ["Take something", "Go home"])
 	run.life["money"] = 4
-	_do("tuna", "in_basket")
+	_do("cheese", "in_basket")
 	_check("with an empty wallet and a full basket", _list(), ["Put something back", "Go home ($4 for your basket)"])
 	_do("player", "goes_home")
-	run.life["fridge"] = { "tuna": 1, "sausage": 1, "milk": 1 }
+	run.life["fridge"] = { "ham": 1, "sausage": 1, "milk": 1 }
 	_check("the evening", _list(), [
-		"Eat the tuna", "Cook the sausage (1 energy)", "Drink the milk", "Spend time with the cat (1 energy)",
-		"Give the cat the tuna (1 energy)", "Give the cat the milk (1 energy)", "Read the book (1 energy)",
+		"Eat the ham", "Cook the sausage (1 energy)", "Drink the milk", "Spend time with the cat (1 energy)",
+		"Give the cat the ham (1 energy)", "Give the cat the milk (1 energy)", "Read the book (1 energy)",
 		"Go to bed",
 	])
 	run.has_cashier = true
 	_check("with the job ads", _list()[-2], "Read a job ad (1 energy)")
 	run.life["energy"] = 0
-	_check("without energy", _list(), ["Eat the tuna", "Drink the milk", "Go to bed"])
+	_check("without energy", _list(), ["Eat the ham", "Drink the milk", "Go to bed"])
 	run.life["energy"] = 5
 	run.life["ads"] = run.ADS
 	_check("after the last ad", _list()[-2], "Apply for the job (Cashier, 1 energy)")
@@ -1244,6 +1245,81 @@ func _list() -> Array:
 		return phrase["name"] if phrase["detail"].is_empty() else "%s (%s)" % [phrase["name"], phrase["detail"]])
 
 
+# A tap on the German copies it, or says it out loud in voice mode. The sound is already there,
+# so nothing is asked for.
+func _test_saying_phrases() -> void:
+	var settings: Node = root.get_node("Settings")
+	var llm: Node = root.get_node("Llm")
+	var voice_mode_before: bool = settings.voice_mode
+	var menu: Control = load("res://heimatlos/phrase_menu.tscn").instantiate()
+	root.add_child(menu)
+	# This one needs Run, which doesn't exist yet when this file is read.
+	var voices: GDScript = load("res://heimatlos/voices.gd")
+	_new_life()
+	run.life["gender"] = "male"
+	var says: Array = ["Eine Suppe, bitte.", "Ich möchte eine Suppe."]
+	var men: Array = says.map(func(german: String) -> String: return voices._of(german)["man"])
+	var women: Array = says.map(func(german: String) -> String: return voices._of(german)["woman"])
+	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
+	menu.button.button_pressed = true
+
+	settings.voice_mode = false
+	_tap_german(menu, 0)
+	_check("a tap copies", [menu.copied, menu.said], [says[0], ""])
+	settings.voice_mode = true
+	_tap_german(menu, 0)
+	_check("and says it in voice mode, in a man's voice", [menu.copied, menu.said, menu.said_by, menu.voice.stream], ["", says[0], men[0], voices.recording(says[0], men[0])])
+	_tap_german(menu, 1)
+	_check("another tap says that one", [menu.said, menu.voice.stream], [says[1], voices.recording(says[1], men[1])])
+	_check("in another voice", men[0] != men[1], true)
+	run.life["gender"] = "female"
+	_tap_german(menu, 1)
+	_check("a woman hears a woman", [menu.said_by, menu.voice.stream], [women[1], voices.recording(says[1], women[1])])
+	_check("and they're recordings", [menu.voice.stream != null, llm.get_child_count()], [true, 0])
+	menu.hush()
+	_check("the mic stops it", [menu.said, menu.voice.playing], ["", false])
+
+	says = ["Ich nehme die Suppe.", "Ich will eine Suppe."]
+	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
+	_check("a new phrase isn't recorded", voices.recording(says[0], voices.who_says(says[0])), null)
+	_tap_german(menu, 0)
+	_tap_german(menu, 0)
+	_check("two taps ask for a new sound once", [menu.said, llm.is_speaking(), llm.get_child_count()], [says[0], true, 1])
+	_tap_german(menu, 1)
+	_check("another new one waits for it", [menu.said, llm.get_child_count()], [says[1], 1])
+	_check("in a woman's voice", menu.said_by, voices._of(says[1])["woman"])
+	llm.cancel()
+	_check("and can be asked for again after a cancel", llm.is_speaking(), false)
+	menu.heard.clear()
+	menu.free()
+	settings.voice_mode = voice_mode_before
+
+	_check("file names have no umlauts", voices.file_name("Ich lege den … zurück."), "ich_lege_den_zurueck")
+	run.life["gender"] = "nonbinary"
+	var phrases: Array = voices._phrases.keys()
+	var heard: Array = phrases.map(voices.who_says)
+	_check("nonbinary Heimatlos hears men and women", ["man", "woman"].map(func(who: String) -> bool:
+		return phrases.any(func(german: String) -> bool: return voices.who_says(german) == voices._of(german)[who])), [true, true])
+	_check("and always the same one for a phrase", phrases.map(voices.who_says), heard)
+	var missing: Array = []
+	run.life["block"] = run.EVENING
+	run.life["fridge"] = { "milk": 1, "fish": 1, "noodles": 1 }
+	run.life["pan"] = { "sausage": 1 }
+	for phrase: Dictionary in place.phrases():
+		for german: String in phrase["says"]:
+			for who: String in ["man", "woman"]:
+				if voices.recording(german, voices._of(german)[who]) == null:
+					missing.append(german)
+	_check("everything you can say in the evening is recorded", missing, [])
+
+
+func _tap_german(menu: Control, index: int) -> void:
+	menu._pick("Ask for the soup")
+	var german: Array = menu.rows.find_children("*", "Button", true, false).filter(func(row: Button) -> bool:
+		return row.theme_type_variation == &"GermanRow")
+	german[index].pressed.emit()
+
+
 func _test_saving() -> void:
 	_new_life()
 	run.life.erase("stock")
@@ -1255,6 +1331,14 @@ func _test_saving() -> void:
 	_check("a life from before the levels goes on with the next one", [run.life["shifts"], run.life["rules"]["things"].size()], [1, 1])
 	run.life["today"]["worked"] = false
 	_check("a life from before there was more food goes on", [run.life["stock"].size(), run.life["pan"]], [8, { "sausage": 1 }])
+	run.life["stock"] = ["apple", "tuna"]
+	run.life["fridge"] = { "apple": 1, "water": 2 }
+	run.life["pan"] = { "sausage": 1, "meat": 1 }
+	run.life["basket"] = { "muesli": 1 }
+	run.life["today"]["bought"] = { "croissant": 2, "bread": 4 }
+	run._update_old_life()
+	_check("food that isn't in the game anymore is gone from a saved life", [run.life["stock"], run.life["fridge"], run.life["pan"], run.life["basket"], run.life["today"]["bought"]],
+			[["apple"], { "apple": 1 }, { "sausage": 1 }, {}, { "bread": 4 }])
 	_do("player", "goes_work")
 	var saved: Variant = JSON.parse_string(JSON.stringify(run.life))
 	_check("a saved life is the same afterwards", run._whole_numbers(saved), run.life)
