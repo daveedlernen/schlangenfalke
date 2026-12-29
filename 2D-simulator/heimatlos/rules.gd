@@ -137,21 +137,21 @@ static func tutorial() -> Dictionary:
 		1:
 			return {
 				"text": "A customer is coming in. Say:", "says": "Hallo!",
-				"others": "There are other ways to say hello. Check Phrases.",
+				"others": "There are other ways to say hello. Check the phrasebook.",
 			}
 		2:
 			return {
 				"text": "A customer is leaving. Say:", "says": "Tschüss!",
-				"others": "There are other ways to say goodbye. Check Phrases.",
+				"others": "There are other ways to say goodbye. Check the phrasebook.",
 			}
 		3:
 			return {
 				"text": "This customer has a hat. Say:", "says": HAT_WAYS[0],
-				"others": "There are other ways to say it. Check Phrases.",
+				"others": "There are other ways to say it. Check the phrasebook.",
 			}
 	return {
 		"text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0],
-		"others": "There's another way to say it. Check Phrases.",
+		"others": "There's another way to say it. Check the phrasebook.",
 	}
 
 

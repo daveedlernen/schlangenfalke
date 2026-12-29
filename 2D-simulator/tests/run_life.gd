@@ -582,19 +582,19 @@ func _test_tips() -> void:
 	var settings: Node = root.get_node("Settings")
 	var levels: Array = [
 		{
-			"wrong": "Tschüss!", "after": "There are other ways to say hello. Check Phrases.",
+			"wrong": "Tschüss!", "after": "There are other ways to say hello. Check the phrasebook.",
 			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
 		},
 		{
-			"wrong": "Hallo!", "after": "There are other ways to say goodbye. Check Phrases.",
+			"wrong": "Hallo!", "after": "There are other ways to say goodbye. Check the phrasebook.",
 			"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
 		},
 		{
-			"wrong": "Guten Tag!", "after": "There are other ways to say it. Check Phrases.",
+			"wrong": "Guten Tag!", "after": "There are other ways to say it. Check the phrasebook.",
 			"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
 		},
 		{
-			"wrong": "Super Hut!", "after": "There's another way to say it. Check Phrases.",
+			"wrong": "Super Hut!", "after": "There's another way to say it. Check the phrasebook.",
 			"right": ["Schönes Halstuch!", "Ich liebe dein Halstuch!", "Schoenes Halstuch"],
 		},
 	]
