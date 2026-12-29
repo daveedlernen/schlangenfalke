@@ -29,8 +29,8 @@ const ARTICLE: Color = Color("7e1830")
 @onready var rows: VBoxContainer = $Panel/Scroll/Rows
 @onready var voice: AudioStreamPlayer = $Voice
 
-# The German you've heard since the game was opened, with its sound. It's kept, so that you can
-# hear it again right away.
+# What you've heard since the game was opened, with its sound: { ["Hendrik", "Ich warte."]: … }.
+# It's kept, so that you can hear it again right away.
 static var heard: Dictionary = {}
 
 # See phrases() in places/life_scene.gd.
@@ -41,6 +41,8 @@ var picked: String = ""
 var copied: String = ""
 # The German you've tapped in voice mode, or "" once you do something else.
 var said: String = ""
+# The name of the voice that says it.
+var said_by: String = ""
 var size_now: int = 0   # 0 on a phone, 1 on a wide screen
 var room: float = 0     # how tall the panel can get
 
@@ -113,30 +115,37 @@ func _copy(says: String) -> void:
 		area.queue_redraw()
 
 
-# If it can't be said, you don't notice, and only the browser's console says why.
+# Most phrases are recorded, see voices.gd. The others are said by the same voice, but that
+# takes a moment and needs a key. If it can't be said, you don't notice, and only the browser's
+# console says why.
 func _say(says: String) -> void:
 	hush()
+	var who: String = Voices.who_says(picked)
 	said = says
-	if heard.has(says):
+	said_by = Voices.voice(picked, who)
+	var recording: AudioStream = Voices.recording(says, who)
+	if recording != null:
+		heard[[said_by, said]] = recording
+	if heard.has([said_by, said]):
 		_play()
 		return
 	if Llm.is_speaking():   # this one is next, in the loop that's waiting for the other one
 		return
-	while not said.is_empty() and not heard.has(said):
-		var asked: String = said
-		var reply: Dictionary = await Llm.speak(asked, "de")
+	while not said.is_empty() and not heard.has([said_by, said]):
+		var asked: Array = [said_by, said]
+		var reply: Dictionary = await Llm.speak(said, said_by)
 		if reply["error"].is_empty():
 			heard[asked] = AudioStreamMP3.load_from_buffer(reply["mp3"])
-			if asked == said:
+			if asked == [said_by, said]:
 				_play()
 		else:
-			print("Couldn't say \"%s\": %s" % [asked, reply["error"]])
-			if asked == said:
+			print("Couldn't say \"%s\": %s" % [asked[1], reply["error"]])
+			if asked == [said_by, said]:
 				said = ""
 
 
 func _play() -> void:
-	voice.stream = heard[said]
+	voice.stream = heard[[said_by, said]]
 	voice.play()
 
 

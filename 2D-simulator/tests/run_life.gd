@@ -1253,10 +1253,13 @@ func _test_saying_phrases() -> void:
 	var voice_mode_before: bool = settings.voice_mode
 	var menu: Control = load("res://heimatlos/phrase_menu.tscn").instantiate()
 	root.add_child(menu)
+	# This one needs Run, which doesn't exist yet when this file is read.
+	var voices: GDScript = load("res://heimatlos/voices.gd")
+	_new_life()
+	run.life["gender"] = "male"
+	var man: String = voices.voice("Ask for the soup", "man")
+	var woman: String = voices.voice("Ask for the soup", "woman")
 	var says: Array = ["Eine Suppe, bitte.", "Ich möchte eine Suppe."]
-	for german: String in says:
-		menu.heard[german] = AudioStreamWAV.new()
-		menu.heard[german].data = PackedByteArray([0, 0, 0, 0])
 	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
 	menu.button.button_pressed = true
 
@@ -1265,24 +1268,47 @@ func _test_saying_phrases() -> void:
 	_check("a tap copies", [menu.copied, menu.said], [says[0], ""])
 	settings.voice_mode = true
 	_tap_german(menu, 0)
-	_check("and says it in voice mode", [menu.copied, menu.said, menu.voice.stream], ["", says[0], menu.heard[says[0]]])
+	_check("and says it in voice mode, in a man's voice", [menu.copied, menu.said, menu.said_by, menu.voice.stream], ["", says[0], man, voices.recording(says[0], "man")])
 	_tap_german(menu, 1)
-	_check("another tap says that one", [menu.said, menu.voice.stream], [says[1], menu.heard[says[1]]])
-	_check("without asking for a sound twice", llm.get_child_count(), 0)
+	_check("another tap says that one", [menu.said, menu.voice.stream], [says[1], voices.recording(says[1], "man")])
+	run.life["gender"] = "female"
+	_tap_german(menu, 1)
+	_check("a woman hears a woman", [menu.said_by, menu.voice.stream], [woman, voices.recording(says[1], "woman")])
+	_check("and they're recordings", [menu.voice.stream != null, llm.get_child_count()], [true, 0])
 	menu.hush()
 	_check("the mic stops it", [menu.said, menu.voice.playing], ["", false])
 
-	menu.heard.clear()
+	says = ["Ich nehme die Suppe.", "Ich will eine Suppe."]
+	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
+	_check("a new phrase isn't recorded", voices.recording(says[0], "woman"), null)
 	_tap_german(menu, 0)
 	_tap_german(menu, 0)
 	_check("two taps ask for a new sound once", [menu.said, llm.is_speaking(), llm.get_child_count()], [says[0], true, 1])
 	_tap_german(menu, 1)
 	_check("another new one waits for it", [menu.said, llm.get_child_count()], [says[1], 1])
+	_check("in the voice of its list", menu.said_by, woman)
 	llm.cancel()
 	_check("and can be asked for again after a cancel", llm.is_speaking(), false)
 	menu.heard.clear()
 	menu.free()
 	settings.voice_mode = voice_mode_before
+
+	_check("file names have no umlauts", voices.file_name("Ich lege den … zurück."), "ich_lege_den_zurueck")
+	_check("a new list has voices too", voices.voice("Ask for a spoon", "man") in voices._lists.values().map(func(of_list: Dictionary) -> String: return of_list["man"]), true)
+	run.life["gender"] = "nonbinary"
+	var heard: Array = voices._lists.keys().map(func(list: String) -> String: return voices.who_says(list))
+	_check("nonbinary Heimatlos hears men and women", ["man" in heard, "woman" in heard], [true, true])
+	_check("and always the same one for a list", voices._lists.keys().map(func(list: String) -> String: return voices.who_says(list)), heard)
+	var missing: Array = []
+	run.life["block"] = run.EVENING
+	run.life["fridge"] = { "milk": 1, "fish": 1, "noodles": 1 }
+	run.life["pan"] = { "sausage": 1 }
+	for phrase: Dictionary in place.phrases():
+		for german: String in phrase["says"]:
+			for who: String in ["man", "woman"]:
+				if voices.recording(german, who) == null:
+					missing.append(german)
+	_check("everything you can say in the evening is recorded", missing, [])
 
 
 func _tap_german(menu: Control, index: int) -> void:

@@ -16,9 +16,7 @@ const KEY_INFO: String = "/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
 const TRANSCRIBE: String = "/audio/transcriptions"
 const SPEAK: String = "/audio/speech"
-const VOICE_MODEL: String = "qwen/qwen-audio-3.1-tts-flash"
-# Five of the model's voices speak German, and Lerche is the only one that's made for it.
-const VOICE: String = "qwen-audio-3.1-tts-flash-lerche_de"
+const VOICE_MODEL: String = "inworld/inworld-tts-2-flash"
 # How many words Scribe takes in one key term.
 const MOST_WORDS: int = 5
 
@@ -79,17 +77,16 @@ func transcribe(wav: String, language: String = Settings.input_language, expecte
 	return { "error": "", "text": without_foreign_accents(text, language) }
 
 
-# "language" is what the text is in, like "de". When a key has little credit left, OpenRouter
-# refuses a second one of these while the first is on its way. See is_speaking().
+# "voice" is one of the model's voices, like "Hendrik". Each one speaks its own language. When a
+# key has little credit left, OpenRouter can refuse a second one of these while the first is on
+# its way. See is_speaking().
 # Returns { "error", "mp3" }.
-func speak(text: String, language: String) -> Dictionary:
+func speak(text: String, voice: String) -> Dictionary:
 	var reply: Dictionary = await _request_with_saved_key(SPEAK, JSON.stringify({
 		"model": VOICE_MODEL,
-		"voice": VOICE,
+		"voice": voice,
 		"input": text,
 		"response_format": "mp3",
-		# Without this it guesses, and it speaks other languages too.
-		"provider": { "options": { "alibaba": { "language_hints": [language] } } },
 	}))
 	if not reply["error"].is_empty():
 		return reply

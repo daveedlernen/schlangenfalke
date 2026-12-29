@@ -9,7 +9,7 @@ It fits in Cloudflare's free plan.
 | `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 10 characters. `PASSWORD` alone works too |
 | `LLM_KEY` | Checking and writing sentences |
 | `STT_KEY` | Speech to text |
-| `TTS_KEY` | Text to speech. Without it the game has no voice |
+| `TTS_KEY` | Text to speech. Without it only the phrases with a recording have a voice |
 
 The keys and the passwords are only in Cloudflare, never in this repository. The game's page is
 public, and so is the Worker's address. The passwords keep strangers out, and a credit limit on

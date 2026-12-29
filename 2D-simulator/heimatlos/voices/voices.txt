@@ -1,0 +1,80 @@
+Open the fridge: Reinhard, Annika, woman
+Eat the potato: Jannik, Birgit, woman
+Eat the egg: Kilian, Carina, man
+Eat the noodles: Matthias, Heike, man
+Eat the rice: Florian, Steffi, woman
+Eat the sausage: Hendrik, Heidi, woman
+Eat the fish: Fabian, Johanna, woman
+Eat the eggs: Tobias, Sabine, man
+Read the book: Bastian, Miriam, woman
+Go to work: Josef, Franziska, man
+Wait: Hendrik, Heidi, woman
+Eat the lemon: Florian, Heike, woman
+Eat the onion: Tobias, Sabine, man
+Eat the mushroom: Bastian, Annika, woman
+Eat the strawberry: Fabian, Birgit, man
+Eat the cookie: Reinhard, Miriam, woman
+Drink the tea: Kilian, Steffi, woman
+Drink the coffee: Matthias, Franziska, woman
+Eat the apple: Jannik, Johanna, man
+Eat the pear: Josef, Carina, woman
+Eat the banana: Florian, Annika, woman
+Eat the orange: Kilian, Heike, woman
+Eat the cherries: Matthias, Steffi, woman
+Eat the carrot: Tobias, Johanna, woman
+Eat the tomato: Fabian, Heidi, woman
+Eat the cucumber: Hendrik, Birgit, man
+Eat the pepper: Jannik, Carina, man
+Eat the broccoli: Reinhard, Sabine, woman
+Eat the corn: Bastian, Miriam, man
+Cook the potato: Josef, Franziska, man
+Cook the egg: Hendrik, Birgit, man
+Eat the roll: Florian, Heike, man
+Eat the pretzel: Fabian, Steffi, woman
+Eat the ice cream: Kilian, Miriam, woman
+Drink the juice: Josef, Carina, woman
+Eat the bread: Reinhard, Annika, woman
+Eat the cheese: Jannik, Johanna, man
+Eat the butter: Tobias, Franziska, woman
+Drink the milk: Bastian, Heidi, man
+Eat the grapes: Matthias, Sabine, man
+Eat the cabbage: Florian, Heike, man
+Eat the canned soup: Matthias, Sabine, woman
+Cook the noodles: Jannik, Birgit, man
+Cook the rice: Reinhard, Carina, man
+Eat the jam: Tobias, Steffi, woman
+Eat the honey: Hendrik, Franziska, man
+Eat the pickles: Josef, Annika, woman
+Eat the chocolate: Fabian, Johanna, man
+Eat the cake: Kilian, Heidi, man
+Eat the fries: Bastian, Miriam, woman
+Cook the sausage: Hendrik, Annika, man
+Cook the fish: Jannik, Miriam, woman
+Cook the eggs: Fabian, Sabine, man
+Eat the ham: Matthias, Birgit, woman
+Eat the bratwurst: Reinhard, Heike, man
+Eat the chicken: Tobias, Franziska, woman
+Eat the doner: Bastian, Heidi, man
+Eat the pizza: Josef, Carina, woman
+Go home: Florian, Steffi, man
+Take something: Kilian, Johanna, woman
+Put something back: Hendrik, Heidi, woman
+Go to the cafeteria: Jannik, Steffi, man
+Go shopping: Josef, Annika, woman
+Say hello: Matthias, Sabine, woman
+Say goodbye: Tobias, Heike, man
+Compliment a hat: Florian, Franziska, woman
+Compliment a Halstuch: Bastian, Miriam, man
+Ask for the soup: Fabian, Carina, man
+Answer your neighbor: Reinhard, Birgit, woman
+Spend time with the cat: Kilian, Johanna, man
+Go to bed: Bastian, Carina, woman
+Give the cat the milk: Florian, Franziska, woman
+Give the cat the fish: Jannik, Birgit, woman
+Give the cat the ham: Kilian, Sabine, woman
+Compliment a Choker: Fabian, Heidi, woman
+Compliment a Haarschleife: Josef, Steffi, man
+Compliment a Blume: Hendrik, Miriam, man
+Compliment a Krawatte: Tobias, Johanna, woman
+Compliment a Kopftuch: Matthias, Annika, man
+Compliment a Stirnband: Reinhard, Heike, man

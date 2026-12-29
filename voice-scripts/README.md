@@ -1,0 +1,25 @@
+# Voice scripts
+
+`record.py` makes the recordings for the phrase menu, once with a man and once with a woman. It was made with Python 3.13, and it needs Godot 4.7 and ffmpeg.
+
+```
+KEY=... python3 record.py
+```
+
+| In the environment | What it is |
+|---|---|
+| `KEY` | an OpenRouter key |
+| `GODOT` | where Godot is, if it isn't `godot` |
+| `SERVICE` | the address of the Worker, to use it instead of OpenRouter. `KEY` is a password for it then |
+
+It asks the game for every phrase there is (`phrases.gd`) and only records the ones that don't have a recording in `2D-simulator/heimatlos/voices/` yet. To get another take of one, delete its file and run it again. After that, open the project in Godot once, so that it imports the new files.
+
+A new list of phrases gets its voices by chance, and they're saved in `voices.txt`:
+
+```
+Go to bed: Hendrik, Birgit, man
+```
+
+That's the man, the woman, and which of the two nonbinary Heimatlos hears. The voices are dealt like cards: one only comes back once all the others have had a turn.
+
+Every recording gets the same loudness, and a speech model listens to it. If it doesn't understand the phrase, the script records it again, up to five times. It prints which ones that was, and a voice that can't say a phrase needs another one in `voices.txt`.
