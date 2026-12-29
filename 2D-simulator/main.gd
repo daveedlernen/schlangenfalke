@@ -225,7 +225,7 @@ func _show(new_screen: Control, look: Theme, bar: bool) -> void:
 	send_speech_row.visible = look == null or look == HEIMATLOS_THEME
 	silence_row.visible = send_speech_row.visible
 	speech_model_row.visible = send_speech_row.visible and Web.has_debug()
-	voice_mode_row.visible = look == HEIMATLOS_THEME and Web.has_debug()
+	voice_mode_row.visible = look == HEIMATLOS_THEME
 	colors_row.visible = look == HEIMATLOS_THEME
 	typewriter_row.visible = look == HEIMATLOS_THEME
 	debug_row.visible = current is Schlangenfalke and Web.has_debug()

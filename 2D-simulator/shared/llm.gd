@@ -3,6 +3,7 @@ extends Node
 #   check_key         does this key work?
 #   check_worker      does the Worker work, if there is one?
 #   transcribe        what you said into the mic, as text
+#   speak             a sentence out loud, as sound
 #   chat              the next answer in a conversation. The text games use this one
 # And for the games with pictures:
 #   check_sentence    the correction and the change, together
@@ -14,6 +15,10 @@ const CHAT: String = "/chat/completions"
 const KEY_INFO: String = "/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
 const TRANSCRIBE: String = "/audio/transcriptions"
+const SPEAK: String = "/audio/speech"
+const VOICE_MODEL: String = "qwen/qwen-audio-3.1-tts-flash"
+# Five of the model's voices speak German, and Lerche is the only one that's made for it.
+const VOICE: String = "qwen-audio-3.1-tts-flash-lerche_de"
 # How many words Scribe takes in one key term.
 const MOST_WORDS: int = 5
 
@@ -72,6 +77,31 @@ func transcribe(wav: String, language: String = Settings.input_language, expecte
 	if text.is_empty():
 		return { "error": "Didn't hear any words." }
 	return { "error": "", "text": without_foreign_accents(text, language) }
+
+
+# "language" is what the text is in, like "de". When a key has little credit left, OpenRouter
+# refuses a second one of these while the first is on its way. See is_speaking().
+# Returns { "error", "mp3" }.
+func speak(text: String, language: String) -> Dictionary:
+	var reply: Dictionary = await _request_with_saved_key(SPEAK, JSON.stringify({
+		"model": VOICE_MODEL,
+		"voice": VOICE,
+		"input": text,
+		"response_format": "mp3",
+		# Without this it guesses, and it speaks other languages too.
+		"provider": { "options": { "alibaba": { "language_hints": [language] } } },
+	}))
+	if not reply["error"].is_empty():
+		return reply
+	if reply["body"].get("sound", PackedByteArray()).is_empty():
+		return { "error": "The voice sent back something unusable." }
+	return { "error": "", "mp3": reply["body"]["sound"] }
+
+
+# Whether a sound is on its way.
+func is_speaking() -> bool:
+	return get_children().any(func(http: Node) -> bool:
+		return http.is_in_group(SPEAK) and not http.is_queued_for_deletion())
 
 
 # The sentences the way the speech models take them: at most 5 words in each, and without the
@@ -288,7 +318,7 @@ func _request_with_saved_key(path: String, body: String) -> Dictionary:
 	return reply
 
 
-# Returns { "error", "body" }.
+# Returns { "error", "body" }. If the reply is sound and not JSON, the body is { "sound" }.
 func _request(url: String, key: String, method: HTTPClient.Method, body: String) -> Dictionary:
 	var headers: PackedStringArray = ["Authorization: Bearer " + key]
 	if not body.is_empty():
@@ -299,6 +329,8 @@ func _request(url: String, key: String, method: HTTPClient.Method, body: String)
 	if Web.in_browser:
 		# The browser unzips replies itself, and Godot fails when it tries again.
 		http.accept_gzip = false
+	if url.ends_with(SPEAK):
+		http.add_to_group(SPEAK)
 	add_child(http)
 	if http.request(url, headers, method, body) != OK:
 		http.queue_free()
@@ -310,6 +342,9 @@ func _request(url: String, key: String, method: HTTPClient.Method, body: String)
 	var code: int = reply[1]
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return { "error": UNREACHABLE }
+	# In a browser there's no space after the colon.
+	if code == 200 and "\n".join(reply[2]).to_lower().replace(" ", "").contains("content-type:audio/"):
+		return { "error": "", "body": { "sound": reply[3] } }
 
 	var parsed: Variant = JSON.parse_string((reply[3] as PackedByteArray).get_string_from_utf8())
 	if code == 401:   # from the Worker it's about the password

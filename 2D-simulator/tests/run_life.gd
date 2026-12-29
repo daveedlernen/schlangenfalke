@@ -54,6 +54,7 @@ func _start() -> void:
 	_test_better_job()
 	_test_price()
 	_test_phrases()
+	_test_saying_phrases()
 	_test_saving()
 	_test_accents()
 	_test_key_terms()
@@ -1242,6 +1243,53 @@ func _test_phrases() -> void:
 func _list() -> Array:
 	return place.phrases().map(func(phrase: Dictionary) -> String:
 		return phrase["name"] if phrase["detail"].is_empty() else "%s (%s)" % [phrase["name"], phrase["detail"]])
+
+
+# A tap on the German copies it, or says it out loud in voice mode. The sound is already there,
+# so nothing is asked for.
+func _test_saying_phrases() -> void:
+	var settings: Node = root.get_node("Settings")
+	var llm: Node = root.get_node("Llm")
+	var voice_mode_before: bool = settings.voice_mode
+	var menu: Control = load("res://heimatlos/phrase_menu.tscn").instantiate()
+	root.add_child(menu)
+	var says: Array = ["Eine Suppe, bitte.", "Ich möchte eine Suppe."]
+	for german: String in says:
+		menu.heard[german] = AudioStreamWAV.new()
+		menu.heard[german].data = PackedByteArray([0, 0, 0, 0])
+	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
+	menu.button.button_pressed = true
+
+	settings.voice_mode = false
+	_tap_german(menu, 0)
+	_check("a tap copies", [menu.copied, menu.said], [says[0], ""])
+	settings.voice_mode = true
+	_tap_german(menu, 0)
+	_check("and says it in voice mode", [menu.copied, menu.said, menu.voice.stream], ["", says[0], menu.heard[says[0]]])
+	_tap_german(menu, 1)
+	_check("another tap says that one", [menu.said, menu.voice.stream], [says[1], menu.heard[says[1]]])
+	_check("without asking for a sound twice", llm.get_child_count(), 0)
+	menu.hush()
+	_check("the mic stops it", [menu.said, menu.voice.playing], ["", false])
+
+	menu.heard.clear()
+	_tap_german(menu, 0)
+	_tap_german(menu, 0)
+	_check("two taps ask for a new sound once", [menu.said, llm.is_speaking(), llm.get_child_count()], [says[0], true, 1])
+	_tap_german(menu, 1)
+	_check("another new one waits for it", [menu.said, llm.get_child_count()], [says[1], 1])
+	llm.cancel()
+	_check("and can be asked for again after a cancel", llm.is_speaking(), false)
+	menu.heard.clear()
+	menu.free()
+	settings.voice_mode = voice_mode_before
+
+
+func _tap_german(menu: Control, index: int) -> void:
+	menu._pick("Ask for the soup")
+	var german: Array = menu.rows.find_children("*", "Button", true, false).filter(func(row: Button) -> bool:
+		return row.theme_type_variation == &"GermanRow")
+	german[index].pressed.emit()
 
 
 func _test_saving() -> void:
