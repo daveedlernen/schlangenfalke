@@ -24,10 +24,10 @@ each key caps the damage if it ever leaks.
 
 ## In each browser, once
 
-The Worker's own address (`https://….workers.dev`) asks for the password. It says when
-something's wrong with a key, and "Open the game" opens dev with the password. The game remembers
-it for all the branches that have this code. `?branch=ui` at the end of the address opens another
-branch.
+The Worker's own address (`https://….workers.dev`) asks for the password and then opens dev
+with it. If something's wrong with a key, it says so and stays open. The game remembers the
+password for all the branches that have this code. `?branch=ui` at the end of the address opens
+another branch.
 
 Deleting or changing somebody's password locks out only that person. The keys are shared, so
 OpenRouter shows what everybody used together.
