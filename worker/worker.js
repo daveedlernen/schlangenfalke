@@ -12,6 +12,8 @@
 const OPENROUTER = "https://openrouter.ai/api/v1";
 const PAGES = "https://daveedlernen.github.io";
 const GAME = PAGES + "/schlangenfalke/";
+// Everything that's published, with a folder for each branch.
+const PUBLISHED = "https://api.github.com/repos/daveedlernen/schlangenfalke/git/trees/gh-pages?recursive=1";
 
 // Which key each request uses. Nothing else gets passed on.
 const KEYS = {
@@ -145,7 +147,8 @@ async function same(a, b) {
 // The Worker's own page. You enter the password once in each browser. Then it opens the
 // game with the password, which the game remembers. If something's wrong with a key, it says so and
 // stays open.
-// "?branch=ui" at the end of the address opens the game of that branch, and otherwise it's dev.
+// The branch list is every branch with a published page, asked from GitHub each time the page opens.
+// It starts on dev, or with "?branch=ui" at the end of the address on that branch.
 const PAGE = `<!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
@@ -153,8 +156,8 @@ const PAGE = `<!DOCTYPE html>
 <title>Schlangenfalke keys</title>
 <style>
 	body { font: 18px/1.5 system-ui, sans-serif; max-width: 460px; margin: 40px auto; padding: 0 16px; background: #0c0c12; color: #eceef2; }
-	input, button { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; margin-top: 12px; border-radius: 6px; border: 1px solid #5a5d6b; }
-	input { background: #1b1c26; color: inherit; }
+	input, select, button { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; margin-top: 12px; border-radius: 6px; border: 1px solid #5a5d6b; }
+	input, select { background: #1b1c26; color: inherit; }
 	button { background: #eceef2; color: #0c0c12; font-weight: 600; }
 	#message { color: #ff9d94; }
 </style>
@@ -163,11 +166,23 @@ const PAGE = `<!DOCTYPE html>
 	<input type="text" name="username" value="schlangenfalke" autocomplete="username" hidden>
 	<label for="password">Password</label>
 	<input id="password" type="password" autocomplete="current-password" required autofocus>
+	<label for="branch" style="display: block; margin-top: 12px">Branch</label>
+	<select id="branch"></select>
 	<button>Continue</button>
 </form>
 <p id="message" role="alert"></p>
 <script>
 	const get = (id) => document.getElementById(id);
+	const first = new URLSearchParams(location.search).get("branch") || "dev";
+	get("branch").add(new Option(first));
+	// If GitHub doesn't answer, the list only has the first branch.
+	fetch("${PUBLISHED}").then((reply) => reply.json()).then(({ tree }) => {
+		const branches = tree.map((file) => file.path).filter((path) => path.endsWith("/index.html"))
+			.map((path) => path.slice(0, -"/index.html".length));
+		const chosen = get("branch").value;
+		get("branch").replaceChildren(...[...new Set([first, ...branches])].sort().map((name) => new Option(name)));
+		get("branch").value = chosen;
+	}).catch(() => {});
 	get("form").addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const password = get("password").value.trim();
@@ -188,8 +203,7 @@ const PAGE = `<!DOCTYPE html>
 			get("message").textContent = problems.join(" ");
 			return;
 		}
-		const branch = new URLSearchParams(location.search).get("branch") || "dev";
-		location.href = "${GAME}" + branch.split("/").map(encodeURIComponent).join("/") + "/#worker="
+		location.href = "${GAME}" + get("branch").value.split("/").map(encodeURIComponent).join("/") + "/#worker="
 			+ encodeURIComponent(location.origin) + "&password=" + encodeURIComponent(password);
 	});
 </script>
