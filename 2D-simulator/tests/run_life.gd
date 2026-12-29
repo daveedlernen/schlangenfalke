@@ -604,6 +604,7 @@ func _test_tips() -> void:
 		var name: String = "tutorial %d: " % level
 		var money: int = run.life["money"]
 		_check(name + "you read what to say", place.tip().get("says"), words["right"][0])
+		_check(name + "and the button with the phrases is gold", place.tip().get("marks_phrases"), true)
 		place.pass_time(20)
 		_check(name + "the time stands still", [place.seconds_left(), place.is_clock_stopped()], [60.0, true])
 		_say(words["wrong"])
@@ -617,6 +618,7 @@ func _test_tips() -> void:
 		_say(words["right"][0])
 		_check(name + "the right words count", [run.life["money"] - money, place.is_clock_stopped()], [1, false])
 		_check(name + "then you read that there are other ways", place.tip().get("text"), words["after"])
+		_check(name + "and it's still gold", place.tip().get("marks_phrases"), true)
 		place.finish_turn()
 		_check(name + "and the next one comes", [run.life["person"] == before, run.life["person"].has("tutorial"), run.needs_tip("level_%d" % level)], [false, false, false])
 		for way: String in words["right"].slice(1):
@@ -629,6 +631,7 @@ func _test_tips() -> void:
 	_check("in the next life you know that", [place.tip(), "good_day" in place.right_words()], [{}, true])
 	_start_shift(2)
 	_check("but the rulebook still has a tip for a new rule", place.tip().get("text"), "Check the rulebook to see what to say.")
+	_check("which is about something else than the phrases", place.tip().has("marks_phrases"), false)
 	_check("which is marked there", place.rulebook()[0]["rules"].map(func(rule: Dictionary) -> bool: return rule.get("is_marked", false)), [false, false, true])
 	place.read_rulebook()
 	_check("until you open it", place.tip(), {})
@@ -1280,6 +1283,11 @@ func _test_saying_phrases() -> void:
 	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
 	menu.button.button_pressed = true
 
+	menu.mark(true)
+	_check("a text can turn the button gold", menu.button.theme_type_variation, &"GoldButton")
+	menu.mark(false)
+	_check("and it turns brown again", menu.button.theme_type_variation, &"")
+
 	settings.voice_mode = false
 	_tap_german(menu, 0)
 	_check("a tap copies", [menu.copied, menu.said], [says[0], ""])
@@ -1293,6 +1301,9 @@ func _test_saying_phrases() -> void:
 	_tap_german(menu, 1)
 	_check("a woman hears a woman", [menu.said_by, menu.voice.stream], [women[1], voices.recording(says[1], women[1])])
 	_check("and they're recordings", [menu.voice.stream != null, llm.get_child_count()], [true, 0])
+	menu.voice.finished.emit()
+	_check("once the voice is done, no speaker is dark", menu.said, "")
+	_tap_german(menu, 1)
 	menu.hush()
 	_check("the mic stops it", [menu.said, menu.voice.playing], ["", false])
 

@@ -274,11 +274,11 @@ func read_rulebook() -> void:
 
 func tip() -> Dictionary:
 	if _is_serving() and _is_going and not _other_ways.is_empty():
-		return { "text": _other_ways, "says": "" }
+		return { "text": _other_ways, "says": "", "marks_phrases": true }
 	if not _is_serving() or is_feedback() or Run.life["person"].is_empty():
 		return {}
 	if not _tutorial().is_empty():
-		return _tutorial()
+		return { "text": _tutorial()["text"], "says": _tutorial()["says"], "marks_phrases": true }
 	if _is_new_rule_for_them() and not Run.life["person"].get("has_read", false):
 		return { "text": "Check the rulebook to see what to say.", "says": "" }
 	return {}

@@ -192,7 +192,8 @@ func read_rulebook() -> void:
 
 
 # Help for the first time you do something, next to the button with the rulebook: { "text",
-# "says" }. "says" is something to read off, or "". Without any help, it's {}.
+# "says" }. "says" is something to read off, or "". With "marks_phrases": true, the button with
+# the phrases is gold too. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
 

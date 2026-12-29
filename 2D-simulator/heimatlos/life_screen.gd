@@ -138,7 +138,9 @@ func _process(delta: float) -> void:
 	stats_menu.visible = scene.is_timed() and not popup.visible
 	rulebook.visible = stats_menu.visible
 	var has_room_for_tip: bool = rulebook.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
-	tip.show_tip(scene.tip() if has_room_for_tip else {})
+	var help: Dictionary = scene.tip() if has_room_for_tip else {}
+	tip.show_tip(help)
+	phrase_menu.mark(help.has("marks_phrases"))
 	timer.visible = scene.seconds_left() > 0 and not popup.visible
 	timer.show_running(not busy and not scene.is_clock_stopped())
 	if not timer.visible or busy:

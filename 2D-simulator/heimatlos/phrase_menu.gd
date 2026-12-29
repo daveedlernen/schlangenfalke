@@ -39,10 +39,16 @@ var phrases: Array[Dictionary] = []
 var picked: String = ""
 # The German you've copied since you picked it, or "". It has a check mark.
 var copied: String = ""
-# The German you've tapped in voice mode, or "" once you do something else.
-var said: String = ""
+# The German you've tapped in voice mode, or "" once the voice is done or you do something else.
+# Its speaker is dark.
+var said: String = "":
+	set(value):
+		said = value
+		_redraw_rows()
 # The name of the voice that says it.
 var said_by: String = ""
+# Whether the button is gold while the list is closed too, because a text tells you about it.
+var is_marked: bool = false
 var size_now: int = 0   # 0 on a phone, 1 on a wide screen
 var room: float = 0     # how tall the panel can get
 
@@ -50,6 +56,7 @@ var room: float = 0     # how tall the panel can get
 func _ready() -> void:
 	button.toggled.connect(_on_toggled)
 	bubble.draw.connect(_draw_bubble)
+	voice.finished.connect(func() -> void: said = "")
 	rows.minimum_size_changed.connect(_fit)
 	scroll.get_v_scroll_bar().modulate = LINE
 
@@ -70,6 +77,14 @@ func is_open() -> bool:
 
 func close() -> void:
 	button.button_pressed = false
+
+
+func mark(on: bool) -> void:
+	if on == is_marked:
+		return
+	is_marked = on
+	button.theme_type_variation = &"GoldButton" if on else &""
+	bubble.queue_redraw()
 
 
 func show_phrases(now: Array[Dictionary]) -> void:
@@ -111,6 +126,10 @@ func _pick(phrase_name: String) -> void:
 func _copy(says: String) -> void:
 	DisplayServer.clipboard_set(says)
 	copied = says
+	_redraw_rows()
+
+
+func _redraw_rows() -> void:
 	for area: Button in rows.find_children("*", "Button", true, false):
 		area.queue_redraw()
 
@@ -259,7 +278,7 @@ func _add_german(says: String) -> void:
 	var area: Button = margin.get_parent().get_child(0)
 	if DisplayServer.is_touchscreen_available():
 		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"GermanRow"))
-	area.draw.connect(_draw_speaker.bind(area) if Settings.voice_mode else _draw_copy.bind(area, says))
+	area.draw.connect(_draw_speaker.bind(area, says) if Settings.voice_mode else _draw_copy.bind(area, says))
 	var label: RichTextLabel = RichTextLabel.new()
 	label.theme_type_variation = &"PhraseText"
 	label.bbcode_enabled = true
@@ -295,16 +314,18 @@ func _draw_copy(area: Button, says: String) -> void:
 		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
 
 
-func _draw_speaker(area: Button) -> void:
+# Dark until the voice is done.
+func _draw_speaker(area: Button, says: String) -> void:
 	var at: Vector2 = Vector2(area.size.x - 32, roundf(area.size.y / 2) - 8)
 	for part: Rect2 in [Rect2(0, 5, 4, 6), Rect2(4, 3, 2, 10), Rect2(6, 1, 2, 14), Rect2(11, 5, 2, 6),
 			Rect2(14, 2, 2, 2), Rect2(16, 4, 2, 8), Rect2(14, 12, 2, 2)]:
-		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
+		area.draw_rect(Rect2(at + part.position, part.size), INK if says == said else BROWN)
 
 
 func _draw_bubble() -> void:
-	var color: Color = INK if is_open() else PALE
+	var is_gold: bool = is_open() or is_marked
+	var color: Color = INK if is_gold else PALE
 	for part: Rect2 in [Rect2(1, 0, 17, 13), Rect2(0, 1, 19, 11), Rect2(5, 13, 4, 2), Rect2(5, 15, 2, 2)]:
 		bubble.draw_rect(part, color)
 	for line: Rect2 in [Rect2(4, 4, 11, 2), Rect2(4, 8, 7, 2)]:
-		bubble.draw_rect(line, GOLD if is_open() else DARK)
+		bubble.draw_rect(line, GOLD if is_gold else DARK)
