@@ -38,25 +38,29 @@ def phrases():
     return json.loads(next(line for line in out.splitlines() if line.startswith("{")))
 
 
-# The voices are dealt like cards: one only comes back once all the others have had a turn.
-def deal(names, dealt):
-    fewest = min(dealt.count(name) for name in names)
-    left = [name for name in names if dealt.count(name) == fewest]
-    return random.choice([name for name in left if name not in dealt[-1:]] or left)
+# The voices are dealt like cards, so all of them get the same number of phrases. The phrases
+# you see together in a list have different ones.
+def deal(names, dealt, in_list):
+    left = [name for name in names if name not in in_list[1 - len(names):]]
+    fewest = min(dealt.count(name) for name in left)
+    return random.choice([name for name in left if dealt.count(name) == fewest])
 
 
 def pick_voices(lists):
     picked = {}
     if LIST.exists():
         for line in LIST.read_text("utf8").splitlines():
-            name, voices = line.split(": ")
-            picked[name] = voices.split(", ")
-    for name in lists:
-        if name not in picked:
-            men, women = ([voices[i] for voices in picked.values()] for i in (0, 1))
-            picked[name] = [deal(POOL["man"], men), deal(POOL["woman"], women), random.choice(["man", "woman"])]
-    VOICES.mkdir(exist_ok=True)
-    LIST.write_text("".join(f"{name}: {', '.join(voices)}\n" for name, voices in picked.items()), "utf8")
+            voices, says = line.split(": ", 1)
+            picked[says] = voices.split(", ")
+    for files in lists.values():
+        for says in files:
+            if says not in picked:
+                voices = []
+                for i, who in enumerate(POOL):
+                    in_list = [picked[other][i] for other in files if other in picked]
+                    voices.append(deal(POOL[who], [dealt[i] for dealt in picked.values()], in_list))
+                picked[says] = voices + [random.choice(list(POOL))]
+    LIST.write_text("".join(f"{', '.join(voices)}: {says}\n" for says, voices in picked.items()), "utf8")
     return picked
 
 
@@ -135,12 +139,12 @@ def main():
     menu = phrases()
     picked = pick_voices(menu["lists"])
     jobs = []
-    for name, files in menu["lists"].items():
+    for files in menu["lists"].values():
         for says, file in files.items():
-            for i, who in enumerate(("man", "woman")):
-                path = VOICES / who / (file + ".mp3")
+            for voice in picked[says][:2]:
+                path = VOICES / voice / (file + ".mp3")
                 if not path.exists():
-                    jobs.append((menu["model"], says, picked[name][i], path))
+                    jobs.append((menu["model"], says, voice, path))
     print(len(jobs), "recordings to make", flush=True)
     with ThreadPoolExecutor(4) as pool:
         for i, note in enumerate(pool.map(try_to_record, jobs), 1):

@@ -14,12 +14,14 @@ KEY=... python3 record.py
 
 It asks the game for every phrase there is (`phrases.gd`) and only records the ones that don't have a recording in `2D-simulator/heimatlos/voices/` yet. To get another take of one, delete its file and run it again. After that, open the project in Godot once, so that it imports the new files.
 
-A new list of phrases gets its voices by chance, and they're saved in `voices.txt`:
+A new phrase gets its voices by chance, and they're saved in `voices.txt`:
 
 ```
-Go to bed: Hendrik, Birgit, man
+Hendrik, Birgit, man: Ich warte.
 ```
 
-That's the man, the woman, and which of the two nonbinary Heimatlos hears. The voices are dealt like cards: one only comes back once all the others have had a turn.
+That's the man, the woman, and which of the two nonbinary Heimatlos hears. The voices are dealt like cards, so all of them get the same number of phrases. The phrases you see together in a list have different ones.
 
 Every recording gets the same loudness, and a speech model listens to it. If it doesn't understand the phrase, the script records it again, up to five times. It prints which ones that was, and a voice that can't say a phrase needs another one in `voices.txt`.
+
+`unused/` has recordings that the game doesn't play anymore. They aren't part of what players download.

@@ -115,15 +115,13 @@ func _copy(says: String) -> void:
 		area.queue_redraw()
 
 
-# Most phrases are recorded, see voices.gd. The others are said by the same voice, but that
-# takes a moment and needs a key. If it can't be said, you don't notice, and only the browser's
-# console says why.
+# Most phrases are recorded, see voices.gd. The voice says the others live, which takes a moment
+# and needs a key. If it can't be said, you don't notice, and only the browser's console says why.
 func _say(says: String) -> void:
 	hush()
-	var who: String = Voices.who_says(picked)
 	said = says
-	said_by = Voices.voice(picked, who)
-	var recording: AudioStream = Voices.recording(says, who)
+	said_by = Voices.who_says(says)
+	var recording: AudioStream = Voices.recording(says, said_by)
 	if recording != null:
 		heard[[said_by, said]] = recording
 	if heard.has([said_by, said]):
