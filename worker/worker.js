@@ -3,10 +3,11 @@
 // the right key. README.md says how to set it up.
 //
 // The keys and the password are secrets in the Worker's settings. They never go in this file:
-//   PASSWORD   what the game sends. At least 16 characters
-//   LLM_KEY    for checking and writing sentences
-//   STT_KEY    for speech to text
-//   TTS_KEY    for text to speech. The game doesn't have that yet, so it can be missing
+//   PASSWORD_...   what the game sends, one for each person, like PASSWORD_ANNA. At least 16
+//                  characters. Deleting it locks out only that person. PASSWORD alone works too
+//   LLM_KEY        for checking and writing sentences
+//   STT_KEY        for speech to text
+//   TTS_KEY        for text to speech. The game doesn't have that yet, so it can be missing
 
 const OPENROUTER = "https://openrouter.ai/api/v1";
 const PAGES = "https://daveedlernen.github.io";
@@ -19,6 +20,7 @@ const KEYS = {
 	"/audio/speech": "TTS_KEY",
 };
 const CAN_BE_MISSING = ["TTS_KEY"];
+const SHORTEST_PASSWORD = 16;
 
 export default {
 	async fetch(request, env) {
@@ -45,13 +47,9 @@ export default {
 };
 
 async function answer(pathname, request, env) {
-	const password = (env.PASSWORD ?? "").trim();
-	if (password.length < 16) {
-		return problem(500, "PASSWORD is missing in the Worker, or shorter than 16 characters.");
-	}
-	const sent = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-	if (!await same(sent, password)) {
-		return problem(401, "The Worker doesn't accept this password.");
+	const refused = await checkPassword((request.headers.get("Authorization") ?? "").replace(/^Bearer /, ""), env);
+	if (refused) {
+		return refused;
 	}
 
 	if (pathname === "/key" && request.method === "GET") {
@@ -77,6 +75,23 @@ async function answer(pathname, request, env) {
 	const text = await reply.text();
 	const wrong = whatsWrong(name, reply.status, text);
 	return wrong ? problem(502, wrong) : pass(reply, text);
+}
+
+// Returns null when it's somebody's password, and otherwise the answer that says what's wrong.
+async function checkPassword(sent, env) {
+	const names = Object.keys(env).filter((name) => /^PASSWORD(_|$)/.test(name) && env[name].trim());
+	if (!names.length) {
+		return problem(500, "The Worker has no password yet.");
+	}
+	const matches = await Promise.all(names.map((name) => same(sent, env[name].trim())));
+	const name = names[matches.indexOf(true)];
+	if (!name) {
+		return problem(401, "The Worker doesn't accept this password.");
+	}
+	if (env[name].trim().length < SHORTEST_PASSWORD) {
+		return problem(500, `${name} is shorter than ${SHORTEST_PASSWORD} characters, so the Worker doesn't accept it.`);
+	}
+	return null;
 }
 
 function pass(reply, body) {

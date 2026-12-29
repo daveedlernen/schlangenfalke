@@ -6,13 +6,13 @@ It fits in Cloudflare's free plan.
 
 | Secret | What it's for |
 | --- | --- |
-| `PASSWORD` | Lets the game use the Worker. At least 16 characters |
+| `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 16 characters. `PASSWORD` alone works too |
 | `LLM_KEY` | Checking and writing sentences |
 | `STT_KEY` | Speech to text |
 | `TTS_KEY` | Text to speech. The game doesn't have that yet, so it can be missing |
 
-The keys and the password are only in Cloudflare, never in this repository. The game's page is
-public, and so is the Worker's address. The password keeps strangers out, and a credit limit on
+The keys and the passwords are only in Cloudflare, never in this repository. The game's page is
+public, and so is the Worker's address. The passwords keep strangers out, and a credit limit on
 each key caps the damage if it ever leaks.
 
 ## Setup
@@ -28,5 +28,6 @@ The Worker's own address (`https://….workers.dev`) asks for the password. It s
 has used, and "Open the game" opens dev with the password. The game remembers it for all the
 branches that have this code. `?branch=ui` at the end of the address opens another branch.
 
-A new password in Cloudflare locks out every browser until it's entered there.
+Deleting or changing somebody's password locks out only that person. The keys are shared, so
+OpenRouter shows what everybody used together.
 A change to `worker.js` only counts after step 3 again.
