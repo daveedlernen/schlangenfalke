@@ -1,17 +1,19 @@
 extends Node
 # Talks to OpenRouter. Every game uses it. The requests are:
 #   check_key         does this key work?
+#   check_worker      does the Worker work, if there is one?
 #   transcribe        what you said into the mic, as text
 #   chat              the next answer in a conversation. The text games use this one
 # And for the games with pictures:
 #   check_sentence    the correction and the change, together
 #   write_text        the line you read, after Godot has applied the rules
 
-const CHAT_URL: String = "https://openrouter.ai/api/v1/chat/completions"
+const OPENROUTER: String = "https://openrouter.ai/api/v1"
+const CHAT: String = "/chat/completions"
 # Returns info about the key it's called with. It doesn't use a model.
-const KEY_INFO_URL: String = "https://openrouter.ai/api/v1/key"
+const KEY_INFO: String = "/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
-const TRANSCRIBE_URL: String = "https://openrouter.ai/api/v1/audio/transcriptions"
+const TRANSCRIBE: String = "/audio/transcriptions"
 # How many words Scribe takes in one key term.
 const MOST_WORDS: int = 5
 
@@ -22,12 +24,29 @@ const NOT_LISTED: String = "not listed"
 const KEY_REFUSED: String = "This key doesn't work."
 const KEY_STOPPED: String = "Your key has stopped working. You can enter another one on the main menu."
 const UNREACHABLE: String = "Couldn't reach OpenRouter."
+const WORKER_UNREACHABLE: String = "Couldn't reach the Worker."
+const PASSWORD_STOPPED: String = "The Worker doesn't accept your password anymore. You can enter the new one on the Worker's page."
 
 
 # Returns "" when the key works, and otherwise what's wrong.
 func check_key(key: String) -> String:
-	var reply: Dictionary = await _request(KEY_INFO_URL, key, HTTPClient.METHOD_GET, "")
+	var reply: Dictionary = await _request(OPENROUTER + KEY_INFO, key, HTTPClient.METHOD_GET, "")
 	return reply["error"]
+
+
+# Returns "" when the Worker accepts the password and its keys work, and otherwise what's wrong.
+func check_worker() -> String:
+	var reply: Dictionary = await _request(Settings.worker + KEY_INFO, Settings.password, HTTPClient.METHOD_GET, "")
+	if reply["error"] == KEY_REFUSED:
+		return PASSWORD_STOPPED
+	if reply["error"] == UNREACHABLE:
+		return WORKER_UNREACHABLE
+	if not reply["error"].is_empty():
+		return reply["error"]
+	for key: Dictionary in reply["body"].get("keys", []):
+		if not key["problem"].is_empty():
+			return key["problem"]
+	return ""
 
 
 # "wav" is a WAV file in base64, and "language" is what you talk in, like "de". "expected" is
@@ -46,7 +65,7 @@ func transcribe(wav: String, language: String = Settings.input_language, expecte
 	var terms: PackedStringArray = key_terms(expected)
 	if model.has("key_terms") and not terms.is_empty():
 		body["keyterms"] = terms
-	var reply: Dictionary = await _request_with_saved_key(TRANSCRIBE_URL, JSON.stringify(body))
+	var reply: Dictionary = await _request_with_saved_key(TRANSCRIBE, JSON.stringify(body))
 	if not reply["error"].is_empty():
 		return reply
 	var text: String = only_words(str(reply["body"].get("text", "")))
@@ -227,7 +246,7 @@ func chat(messages: Array, schema_name: String, schema: Dictionary, temperature:
 		},
 		"messages": messages,
 	}, "", false)   # false keeps the schema in order, so the correction comes first
-	var reply: Dictionary = await _request_with_saved_key(CHAT_URL, body)
+	var reply: Dictionary = await _request_with_saved_key(CHAT, body)
 	if not reply["error"].is_empty():
 		return reply
 
@@ -251,9 +270,17 @@ func cancel() -> void:
 		http.queue_free()
 
 
+# "path" is what to ask OpenRouter for, like CHAT. The Worker has the same paths.
 # Returns { "error", "body" }.
-func _request_with_saved_key(url: String, body: String) -> Dictionary:
-	var reply: Dictionary = await _request(url, Settings.key, HTTPClient.METHOD_POST, body)
+func _request_with_saved_key(path: String, body: String) -> Dictionary:
+	if not Settings.worker.is_empty():
+		var answer: Dictionary = await _request(Settings.worker + path, Settings.password, HTTPClient.METHOD_POST, body)
+		if answer["error"] == KEY_REFUSED:
+			Settings.key_works = false   # the main menu asks the Worker again
+			return { "error": PASSWORD_STOPPED }
+		return { "error": WORKER_UNREACHABLE } if answer["error"] == UNREACHABLE else answer
+
+	var reply: Dictionary = await _request(OPENROUTER + path, Settings.key, HTTPClient.METHOD_POST, body)
 	if reply["error"] == KEY_REFUSED:
 		Settings.key_works = false
 		Settings.key_problem = KEY_REFUSED
@@ -285,8 +312,10 @@ func _request(url: String, key: String, method: HTTPClient.Method, body: String)
 		return { "error": UNREACHABLE }
 
 	var parsed: Variant = JSON.parse_string((reply[3] as PackedByteArray).get_string_from_utf8())
-	if code == 401:
+	if code == 401:   # from the Worker it's about the password
 		return { "error": KEY_REFUSED }
+	if parsed is Dictionary and parsed.has("worker"):
+		return { "error": str(parsed["worker"]) }
 	if code == 402:
 		return { "error": "This key is out of credits." }
 	if code == 429:

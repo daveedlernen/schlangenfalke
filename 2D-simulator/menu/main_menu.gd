@@ -1,6 +1,7 @@
 extends Control
 # The first page: a card for each game, and the prompt that asks for the key. The cards
-# stay grey until OpenRouter has accepted the key.
+# stay grey until OpenRouter has accepted the key. With a Worker there's no prompt, unless
+# something's wrong with it.
 
 signal schlangenfalke_picked
 signal text_simulator_picked
@@ -37,7 +38,9 @@ func _ready() -> void:
 	if Settings.key_works:
 		return
 	key_box.text = Settings.key
-	if Settings.key.is_empty() or not Settings.key_problem.is_empty():
+	if not Settings.worker.is_empty():
+		_check_worker()
+	elif Settings.key.is_empty() or not Settings.key_problem.is_empty():
 		_open_prompt(Settings.key_problem)
 	else:
 		_check(Settings.key)
@@ -79,6 +82,15 @@ func _use_key() -> void:
 	_check(key)
 
 
+func _check_worker() -> void:
+	var problem: String = await Llm.check_worker()
+	if not problem.is_empty():
+		_open_prompt(problem)
+		return
+	Settings.key_works = true
+	_show_cards()
+
+
 func _check(key: String) -> void:
 	use_button.disabled = true
 	key_box.editable = false
@@ -90,6 +102,7 @@ func _check(key: String) -> void:
 		return
 
 	Settings.key = key
+	Settings.worker = ""   # until the next visit, which tries the Worker again
 	Settings.key_works = true
 	Settings.key_problem = ""
 	Settings.save()
