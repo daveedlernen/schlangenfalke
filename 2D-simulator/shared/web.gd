@@ -144,6 +144,17 @@ func save_text(storage: String, item: String, text: String) -> void:
 		JavaScriptBridge.get_interface(storage).setItem(item, text)
 
 
+# What's after the # in the address, like "#worker=...&password=...". It's taken out of the
+# address, so it isn't there when you copy the address or show somebody the screen.
+func take_from_address() -> Dictionary:
+	var parts: Dictionary = {}
+	for part: String in str(JavaScriptBridge.get_interface("location").hash).trim_prefix("#").split("&", false):
+		parts[part.get_slice("=", 0)] = part.get_slice("=", 1).uri_decode()
+	if not parts.is_empty():
+		JavaScriptBridge.eval("history.replaceState(null, '', location.pathname + location.search)")
+	return parts
+
+
 # The folder the page is in, like "/schlangenfalke/dev/".
 func folder() -> String:
 	return str(JavaScriptBridge.get_interface("location").pathname).get_base_dir()

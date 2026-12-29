@@ -55,7 +55,12 @@ var letters: float = 1
 # Which tips in Heimatlos you've already had, in any life, see needs_tip() in run.gd.
 var tips: PackedStringArray = []
 var key: String = ""
-# True once OpenRouter has accepted the key, false again if it's ever refused.
+# The address of the Worker that has the keys, and the password for it, see worker/README.md.
+# With these the game doesn't need a key. The Worker's page opens the game with both.
+var worker: String = ""
+var password: String = ""
+# True once OpenRouter has accepted the key or the Worker the password, false again if it's
+# ever refused.
 var key_works: bool = false
 # Why the key stopped working in the middle of a scene. The main menu shows it.
 var key_problem: String = ""
@@ -75,6 +80,7 @@ func _ready() -> void:
 		letters = _known_letters(Web.load_text("localStorage", "2d_letters"))
 		tips = Web.load_text("localStorage", "2d_tips").split(" ", false)
 		key = Web.load_text("sessionStorage", SAVED_KEY_NAME)
+		_load_worker()
 		return
 
 	var file: ConfigFile = ConfigFile.new()
@@ -121,6 +127,17 @@ func save() -> void:
 	file.set_value("text", "tips", " ".join(tips))
 	file.set_value("auth", "api_key", key)
 	file.save(SAVED_FILE)
+
+
+# Local storage keeps it for every tab and every branch's page, so it's once per browser.
+func _load_worker() -> void:
+	var link: Dictionary = Web.take_from_address()
+	var address: String = link.get("worker", "")
+	if address.begins_with("https://") or address.begins_with("http://localhost:"):
+		Web.save_text("localStorage", "2d_worker", address)
+		Web.save_text("localStorage", "2d_worker_password", link.get("password", ""))
+	worker = Web.load_text("localStorage", "2d_worker")
+	password = Web.load_text("localStorage", "2d_worker_password")
 
 
 func _known(language: String, otherwise: String) -> String:
