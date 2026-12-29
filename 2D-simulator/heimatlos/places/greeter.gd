@@ -11,8 +11,10 @@ extends "res://heimatlos/places/work.gd"
 # with the same customer going, and what they thought of your words. Then you go on to the
 # next customer. The time doesn't wait for that.
 #
-# The first customer after a new rule doesn't go until you've got it right. From your first
-# wrong sentence to them until then, the time stands still.
+# The first customer after a new rule doesn't go until you've got it right. The very first time,
+# that's a tutorial: you read what to say, and only that is right. The time stands still until
+# you've said it, and after that you read what else you could say. In a later life you can say
+# anything that fits, and the time stands still from your first wrong sentence.
 #
 # What you have to say gets harder from shift to shift, see rules.gd. When there's a new rule in
 # the middle of a shift, everything stops until you've read it.
@@ -40,6 +42,8 @@ const ALONE: float = 1.5
 const EXACT_WORDS: Array[String] = ["rule_words", "other_greeting"]
 # How likely it is that someone wears a hat or, once there is one, the one thing.
 const WITH_SPECIAL: float = 0.5
+# And how likely each of the things is that no rule asks about.
+const WITH_BACKGROUND: float = 0.35
 # What everyone who leaves has.
 const BAG: String = "shopping_bag"
 
@@ -58,6 +62,8 @@ var _is_in_door: bool = false
 var _is_first: bool = false
 # You're reading how your words went, and the customer is still there.
 var _is_missed: bool = false
+# What you read once you've got a tutorial right, or "".
+var _other_ways: String = ""
 # Whoever comes next wears this, a hat or the one thing. "" is neither.
 var _special: String = ""
 # How many seconds ago the clock went further.
@@ -110,13 +116,23 @@ func _in_words(rule: Dictionary) -> String:
 	return "§ %d  %s" % [rule["number"], rule["text"]]
 
 
-# Also everything someone can wear, not only what the rules ask for.
+# From the level with a new rule on, there's also how to say that.
+func phrases() -> Array[Dictionary]:
+	var result: Array[Dictionary] = super()
+	if _is_serving() and Rules.has_things():
+		result.append(_phrase("Compliment a hat", Rules.HAT_WAYS))
+	if _is_serving() and Rules.has_item():
+		result.append(_phrase("Compliment a %s" % Person.THINGS[Rules.item()]["noun"], Rules.ways(Rules.item())))
+	return result
+
+
+# Also every compliment there is, not only the ones for the rules you have.
 func expected() -> PackedStringArray:
 	var result: PackedStringArray = super()
 	if _is_serving():
-		result.append(Rules.SUPER)
-		for thing: String in Person.THINGS:
-			result.append_array(Rules.nice(thing))
+		result.append_array(Rules.HAT_WAYS)
+		for thing: String in Rules.ITEMS:
+			result.append_array(Rules.ways(thing))
 	return result
 
 
@@ -143,6 +159,8 @@ func _next_person() -> void:
 	super()
 	if _is_first:
 		Run.life["person"]["is_first"] = true
+		if Run.needs_tip(_tip_now()):
+			Run.life["person"]["tutorial"] = Rules.tutorial()
 	_is_in_door = _is_coming("arrives")
 	_play_one_of(footstep_sounds, $FootstepSound)
 	if _is_in_door:
@@ -157,8 +175,8 @@ func _coming() -> Array:
 	return ["arrives"] if Rules.level() == 1 else super()
 
 
-# Once hats matter, whoever wears one has nothing else on, apart from the bag of someone who
-# leaves, and the same goes for the one thing. So their text can't say anything about that
+# Once hats matter, whoever wears one has nothing else on, apart from the BACKGROUND and the bag of
+# someone who leaves, and the same goes for the one thing. So their text can't say anything about that
 # either. Nobody else wears these. The first customer on a level wears what's new on it.
 func _texts(kind: String) -> Array:
 	_special = ""
@@ -180,31 +198,59 @@ func _is_special(thing: String) -> bool:
 
 
 func _roll(kind: String, scene: String) -> Dictionary:
-	var person: Dictionary = super(kind, scene)
+	var person: Dictionary = _dress(kind, scene)
+	for thing: String in Rules.BACKGROUND:
+		if randf() < WITH_BACKGROUND:
+			person["wears"].push_front(thing)   # so that a headscarf covers the earrings
+	return person
+
+
+func _dress(kind: String, scene: String) -> Dictionary:
+	var told: Array = PEOPLE[kind]["scene"][scene]
+	var person: Dictionary = Person.roll(told, who_is(scene), Rules.HATS + Rules.ITEMS)
 	if _special == "hat":
 		var hats: Array = Rules.HATS.filter(func(hat: String) -> bool:
 			return Person._can_wear(hat, person["gender"]))
-		person["wears"] = PEOPLE[kind]["scene"][scene] + [hats.pick_random()]
+		person["wears"] = told + [hats.pick_random()]
 	elif _special == "item":
 		while not Person._can_wear(Rules.item(), person["gender"]):
-			person = super(kind, scene)
-		person["wears"] = PEOPLE[kind]["scene"][scene] + [Rules.item()]
+			person = Person.roll(told, who_is(scene), Rules.HATS + Rules.ITEMS)
+		person["wears"] = told + [Rules.item()]
 	else:
 		person["wears"] = person["wears"].filter(func(thing: String) -> bool: return not _is_special(thing))
 	return person
 
 
-# The words the customer in front of you has to hear exactly, or "".
-func _wanted() -> String:
-	return Rules.phrase_for(Run.life["person"])
+# The compliments that are right for the customer in front of you, or none.
+func _wanted() -> Array:
+	return Rules.ways_for(Run.life["person"])
+
+
+# What you learn from the customer in front of you, see tutorial() in rules.gd, or {}.
+func _tutorial() -> Dictionary:
+	return Run.life["person"].get("tutorial", {})
+
+
+# Whether only certain words are right for the customer in front of you.
+func _is_exact() -> bool:
+	return _is_serving() and not (_wanted().is_empty() and _tutorial().is_empty())
+
+
+# In a tutorial, a hello or a goodbye can have more around it, like "Hallo, guten Tag!"
+func _are_right_words(sentence: String) -> bool:
+	if _tutorial().is_empty():
+		return Rules.says(sentence, _wanted())
+	if _wanted().is_empty():
+		return Rules.has_word(sentence, _tutorial()["says"])
+	return Rules.says(sentence, [_tutorial()["says"]])
 
 
 func _words() -> Array:
-	return super() if _wanted().is_empty() else EXACT_WORDS
+	return EXACT_WORDS if _is_exact() else super()
 
 
 func right_words() -> Array:
-	return super() if _wanted().is_empty() else ["rule_words"]
+	return ["rule_words"] if _is_exact() else super()
 
 
 # For the first customer after a new rule, the rule that's for them is marked.
@@ -213,7 +259,7 @@ func rulebook() -> Array[Dictionary]:
 	if _is_new_rule_for_them():
 		for part: Dictionary in parts:
 			for rule: Dictionary in part["rules"]:
-				rule["is_marked"] = rule["text"] == _wanted()
+				rule["is_marked"] = rule["detail"] == _wanted()[0]
 	return parts
 
 
@@ -229,18 +275,22 @@ func read_rulebook() -> void:
 
 
 func tip() -> Dictionary:
+	if _is_serving() and _is_going and not _other_ways.is_empty():
+		return { "text": _other_ways, "says": "" }
 	if not _is_serving() or is_feedback() or Run.life["person"].is_empty():
 		return {}
-	if Rules.level() == 1 and Run.needs_tip("greeting"):
-		return { "text": "A customer is coming in. Say:", "says": "Hallo!" }
+	if not _tutorial().is_empty():
+		return _tutorial()
 	if _is_new_rule_for_them() and not Run.life["person"].get("has_read", false):
 		return { "text": "Check the rulebook to see what to say.", "says": "" }
 	return {}
 
 
+func _tip_now() -> String:
+	return "level_%d" % Rules.level()
+
+
 func start_turn() -> void:
-	if Rules.level() == 1:
-		Run.drop_tip("greeting")
 	_is_in_door = false
 	_draw_now()
 
@@ -280,6 +330,7 @@ func pass_time(seconds: float) -> void:
 func _stop() -> void:
 	_since_step = 0
 	_is_going = false
+	_other_ways = ""
 	Run.life["person"] = {}
 	Run.save()
 	_draw_now()
@@ -287,6 +338,7 @@ func _stop() -> void:
 
 func finish_turn() -> void:
 	_is_missed = false
+	_other_ways = ""
 	if _is_serving():
 		_is_free = true
 	super()
@@ -327,14 +379,14 @@ func what_is_next() -> String:
 # For whoever has to hear certain words, only the game decides whether that's what you said.
 # The LLM would let any thing you name count.
 func understand(sentence: String, changes: Array) -> Array:
-	if _is_serving() and not _wanted().is_empty():
-		return [{ "node": "customer", "to": "rule_words" if Rules.says(sentence, _wanted()) else "other_greeting" }]
+	if _is_exact():
+		return [{ "node": "customer", "to": "rule_words" if _are_right_words(sentence) else "other_greeting" }]
 	return changes
 
 
 # The right words are never a mistake, however they're punctuated.
 func forgives(sentence: String) -> bool:
-	return _is_serving() and not _wanted().is_empty() and Rules.says(sentence, _wanted())
+	return _is_exact() and _are_right_words(sentence)
 
 
 func apply(changes: Array) -> Dictionary:
@@ -357,6 +409,10 @@ func _let_go(was_right: bool) -> void:
 		Run.life["person"]["is_missed"] = true
 		_is_missed = true
 	else:
+		if not _tutorial().is_empty():
+			_other_ways = _tutorial()["others"]
+			Run.drop_tip(_tip_now())
+			Run.life["person"].erase("tutorial")
 		Run.life["person"].erase("is_missed")
 		_is_going = true
 	Run.save()
@@ -368,10 +424,12 @@ func is_clock_stopped() -> bool:
 
 
 func _stays() -> bool:
-	return Run.life["person"].get("is_missed", false)
+	return Run.life["person"].get("is_missed", false) or not _tutorial().is_empty()
 
 
 func _confusion() -> String:
+	if not _tutorial().is_empty():
+		return "The customer is still waiting."
 	return "The customer looks confused." if Run.life["person"].get("is_first", false) else super()
 
 

@@ -334,7 +334,7 @@ func earn() -> void:
 	life["today"]["earned"] += wage
 
 
-# "greeting", see tip() in places/greeter.gd.
+# "level_1" to "level_4", see _first_person() in places/greeter.gd.
 func needs_tip(tip: String) -> bool:
 	return not tip in life["tips"]
 
@@ -470,8 +470,8 @@ func _update_old_life() -> void:
 		life["shifts"] = 1 if life["today"]["worked"] else 0
 		life["rules"] = Rules.roll()
 		life["tips"] = Array(Settings.tips)
-	# Another version of the greeter had no thing of its own.
-	if not life["rules"].has("item"):
+	# Another version of the greeter had no thing of its own, or one that isn't there anymore.
+	if not life["rules"].get("item", "") in Rules.ITEMS:
 		life["rules"] = Rules.roll()
 	if life["pan"] is int:
 		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}

@@ -13,10 +13,8 @@ const PEOPLE: Dictionary = {
 		"expects": ["hello", "good_morning", "good_day"],
 		"scene": {
 			"A customer comes in.": [],
-			"An old man comes in out of the rain.": ["flat_cap", "umbrella"],
-			"A woman with a handbag comes in.": ["handbag"],
+			"An old man comes in.": ["flat_cap"],
 			"A customer comes in and looks at you.": [],
-			"A student comes in with headphones on.": ["headphones", "backpack"],
 		},
 		"thanks": ["The greeting comes right back to you.", "The customer smiles and goes in.", "You get a nod and a smile."],
 	},
@@ -202,7 +200,7 @@ func _stays() -> bool:
 	return false
 
 
-# "male" for "An old man comes in out of the rain.", or "" if the text doesn't say.
+# "male" for "An old man comes in.", or "" if the text doesn't say.
 static func who_is(scene: String) -> String:
 	for word: String in scene.split(" "):
 		if WHO.has(word):
