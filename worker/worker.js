@@ -7,7 +7,7 @@
 //                  characters. Deleting it locks out only that person. PASSWORD alone works too
 //   LLM_KEY        for checking and writing sentences
 //   STT_KEY        for speech to text
-//   TTS_KEY        for text to speech. The game doesn't have that yet, so it can be missing
+//   TTS_KEY        for text to speech. Without it the game has no voice
 
 const OPENROUTER = "https://openrouter.ai/api/v1";
 const PAGES = "https://daveedlernen.github.io";
@@ -73,6 +73,11 @@ async function answer(pathname, request, env) {
 		return pass(reply, reply.body);
 	}
 	const text = await reply.text();
+	// With little credit, OpenRouter also sends a 402 when two requests overlap. The key is fine
+	// then, so the game gets the status for "busy".
+	if (text.includes("in_flight_budget_exhausted")) {
+		return pass(new Response(null, { status: 429 }), text);
+	}
 	const wrong = whatsWrong(name, reply.status, text);
 	return wrong ? problem(502, wrong) : pass(reply, text);
 }

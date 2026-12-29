@@ -9,7 +9,7 @@ It fits in Cloudflare's free plan.
 | `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 16 characters. `PASSWORD` alone works too |
 | `LLM_KEY` | Checking and writing sentences |
 | `STT_KEY` | Speech to text |
-| `TTS_KEY` | Text to speech. The game doesn't have that yet, so it can be missing |
+| `TTS_KEY` | Text to speech. Without it the game has no voice |
 
 The keys and the passwords are only in Cloudflare, never in this repository. The game's page is
 public, and so is the Worker's address. The passwords keep strangers out, and a credit limit on
@@ -17,7 +17,7 @@ each key caps the damage if it ever leaks.
 
 ## Setup
 
-1. On [OpenRouter](https://openrouter.ai/settings/keys), a key each for the LLM and STT, with a credit limit.
+1. On [OpenRouter](https://openrouter.ai/settings/keys), a key each for the LLM, STT and TTS, with a credit limit.
 2. In the [Cloudflare dashboard](https://dash.cloudflare.com), Compute > Workers & Pages > Create application > Start with Hello World! > Deploy.
 3. In that Worker, Edit code: all of `worker.js` in place of what's there, then Deploy.
 4. Settings > Variables and Secrets > Add: the secrets from the table, each with the type Secret, then Deploy.
