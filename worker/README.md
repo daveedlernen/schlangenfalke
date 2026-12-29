@@ -6,7 +6,7 @@ It fits in Cloudflare's free plan.
 
 | Secret | What it's for |
 | --- | --- |
-| `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 16 characters. `PASSWORD` alone works too |
+| `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. `PASSWORD` alone works too |
 | `LLM_KEY` | Checking and writing sentences |
 | `STT_KEY` | Speech to text |
 | `TTS_KEY` | Text to speech. Without it the game has no voice |
