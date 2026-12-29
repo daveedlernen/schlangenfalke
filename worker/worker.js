@@ -3,8 +3,8 @@
 // the right key. README.md says how to set it up.
 //
 // The keys and the password are secrets in the Worker's settings. They never go in this file:
-//   PASSWORD_...   what the game sends, one for each person, like PASSWORD_ANNA. Deleting
-//                  it locks out only that person. PASSWORD alone works too
+//   PASSWORD_...   what the game sends, one for each person, like PASSWORD_ANNA. At least 12
+//                  characters. Deleting it locks out only that person. PASSWORD alone works too
 //   LLM_KEY        for checking and writing sentences
 //   STT_KEY        for speech to text
 //   TTS_KEY        for text to speech. Without it the game has no voice
@@ -20,6 +20,7 @@ const KEYS = {
 	"/audio/speech": "TTS_KEY",
 };
 const CAN_BE_MISSING = ["TTS_KEY"];
+const SHORTEST_PASSWORD = 12;
 
 export default {
 	async fetch(request, env) {
@@ -88,7 +89,14 @@ async function checkPassword(sent, env) {
 		return problem(500, "The Worker has no password yet.");
 	}
 	const matches = await Promise.all(names.map((name) => same(sent, env[name].trim())));
-	return matches.includes(true) ? null : problem(401, "The Worker doesn't accept this password.");
+	const name = names[matches.indexOf(true)];
+	if (!name) {
+		return problem(401, "The Worker doesn't accept this password.");
+	}
+	if (env[name].trim().length < SHORTEST_PASSWORD) {
+		return problem(500, `${name} is shorter than ${SHORTEST_PASSWORD} characters, so the Worker doesn't accept it.`);
+	}
+	return null;
 }
 
 function pass(reply, body) {
