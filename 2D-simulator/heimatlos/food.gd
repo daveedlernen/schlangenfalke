@@ -12,7 +12,6 @@ const ALL: Dictionary = {
 	"mushroom": { "article": "der", "noun": "Pilz", "price": 2, "fills": 1, "one": "a mushroom", "many": "%d mushrooms" },
 	"strawberry": { "article": "die", "noun": "Erdbeere", "price": 2, "fills": 1, "one": "a strawberry", "many": "%d strawberries" },
 	"cookie": { "article": "der", "noun": "Keks", "price": 2, "fills": 1, "one": "a cookie", "many": "%d cookies" },
-	"water": { "article": "das", "noun": "Wasser", "price": 2, "fills": 1, "one": "a bottle of water", "many": "%d bottles of water" },
 	"tea": { "article": "der", "noun": "Tee", "price": 2, "fills": 1, "one": "a cup of tea", "many": "%d cups of tea" },
 	"coffee": { "article": "der", "noun": "Kaffee", "price": 2, "fills": 1, "one": "a cup of coffee", "many": "%d cups of coffee" },
 
@@ -32,12 +31,10 @@ const ALL: Dictionary = {
 	"egg": { "article": "das", "noun": "Ei", "raw": true, "price": 2, "fills": 2, "one": "an egg", "many": "%d eggs" },
 	"roll": { "article": "das", "noun": "Brötchen", "price": 2, "fills": 2, "one": "a roll", "many": "%d rolls" },
 	"pretzel": { "article": "die", "noun": "Brezel", "price": 2, "fills": 2, "one": "a pretzel", "many": "%d pretzels" },
-	"croissant": { "article": "das", "noun": "Croissant", "price": 2, "fills": 2, "one": "a croissant", "many": "%d croissants" },
 	"ice_cream": { "article": "das", "noun": "Eis", "price": 2, "fills": 2, "one": "an ice cream", "many": "%d ice creams" },
 	"juice": { "article": "der", "noun": "Saft", "price": 2, "fills": 2, "one": "a carton of juice", "many": "%d cartons of juice" },
 
 	# Something bigger
-	"tuna": { "article": "der", "noun": "Thunfisch", "price": 4, "fills": 3, "one": "a can of tuna", "many": "%d cans of tuna" },
 	"bread": { "article": "das", "noun": "Brot", "price": 4, "fills": 3, "one": "a loaf of bread", "many": "%d loaves of bread" },
 	"cheese": { "article": "der", "noun": "Käse", "price": 4, "fills": 3, "one": "a piece of cheese", "many": "%d pieces of cheese" },
 	"butter": { "article": "die", "noun": "Butter", "price": 3, "fills": 2, "one": "a pack of butter", "many": "%d packs of butter" },
@@ -45,7 +42,6 @@ const ALL: Dictionary = {
 	"grapes": { "article": "die", "noun": "Trauben", "plural": true, "price": 3, "fills": 2, "one": "a bunch of grapes", "many": "%d bunches of grapes" },
 	"cabbage": { "article": "der", "noun": "Kohl", "price": 3, "fills": 2, "one": "a cabbage", "many": "%d cabbages" },
 	"canned_soup": { "article": "die", "noun": "Suppe", "price": 4, "fills": 3, "one": "a can of soup", "many": "%d cans of soup" },
-	"muesli": { "article": "das", "noun": "Müsli", "price": 4, "fills": 3, "one": "a box of muesli", "many": "%d boxes of muesli" },
 	"noodles": { "article": "die", "noun": "Nudeln", "plural": true, "raw": true, "price": 3, "fills": 3, "one": "a pack of noodles", "many": "%d packs of noodles" },
 	"rice": { "article": "der", "noun": "Reis", "raw": true, "price": 3, "fills": 3, "one": "a bag of rice", "many": "%d bags of rice" },
 	"jam": { "article": "die", "noun": "Marmelade", "price": 3, "fills": 2, "one": "a jar of jam", "many": "%d jars of jam" },
@@ -57,7 +53,6 @@ const ALL: Dictionary = {
 
 	# A whole meal
 	"sausage": { "article": "die", "noun": "Wurst", "raw": true, "price": 6, "fills": 5, "one": "a sausage", "many": "%d sausages" },
-	"meat": { "article": "das", "noun": "Fleisch", "raw": true, "price": 7, "fills": 6, "one": "a piece of meat", "many": "%d pieces of meat" },
 	"fish": { "article": "der", "noun": "Fisch", "raw": true, "price": 6, "fills": 5, "one": "a fish", "many": "%d fish" },
 	"eggs": { "article": "die", "noun": "Eier", "plural": true, "raw": true, "price": 5, "fills": 4, "one": "a box of eggs", "many": "%d boxes of eggs" },
 	"ham": { "article": "der", "noun": "Schinken", "price": 5, "fills": 4, "one": "a ham", "many": "%d hams" },
@@ -70,8 +65,8 @@ const ALL: Dictionary = {
 # What some food looks like in the pan. The rest looks the same.
 const COOKED: Dictionary = { "egg": "fried_egg", "eggs": "fried_egg", "noodles": "cooked_noodles", "rice": "cooked_rice" }
 const GENDERS: Dictionary = { "der": "masculine", "die": "feminine", "das": "neuter" }
-const DRINKS: Array[String] = ["water", "tea", "coffee", "juice", "milk"]
-const CAT_LIKES: Array[String] = ["tuna", "fish", "ham", "milk"]
+const DRINKS: Array[String] = ["tea", "coffee", "juice", "milk"]
+const CAT_LIKES: Array[String] = ["fish", "ham", "milk"]
 
 # The store has different food every day, but always this many of each size.
 const STOCK: Dictionary = { "small": 1, "light": 3, "big": 2, "meal": 2 }

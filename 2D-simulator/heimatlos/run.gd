@@ -475,6 +475,12 @@ func _update_old_life() -> void:
 		life["rules"] = Rules.roll()
 	if life["pan"] is int:
 		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
+	# Some food isn't in the game anymore.
+	for food: Dictionary in [life["fridge"], life["pan"], life["basket"], life["today"]["bought"]]:
+		for item: String in food.keys():
+			if not Food.ALL.has(item):
+				food.erase(item)
+	life["stock"] = life["stock"].filter(func(item: String) -> bool: return Food.ALL.has(item))
 	if life["person"].has("scene"):
 		life["person"]["scene"] = life["person"]["scene"].replace("€", "$")
 
