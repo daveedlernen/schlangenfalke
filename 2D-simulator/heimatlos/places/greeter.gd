@@ -12,8 +12,8 @@ extends "res://heimatlos/places/work.gd"
 # next customer. The time doesn't wait for that.
 #
 # The first customer after a new rule doesn't go until you've got it right. The very first time,
-# that's a tutorial: you read what to say, and only that is right. The time stands still until
-# you've said it, and after that you read what else you could say. In a later life you can say
+# that's a tutorial: you read what to say, and that or one of the other ways in the list with the
+# phrases is right. The time stands still until then, and after that you read about that list. In a later life you can say
 # anything that fits, and the time stands still from your first wrong sentence.
 #
 # What you have to say gets harder from shift to shift, see rules.gd. When there's a new rule in
@@ -62,7 +62,7 @@ var _is_in_door: bool = false
 var _is_first: bool = false
 # You're reading how your words went, and the customer is still there.
 var _is_missed: bool = false
-# What you read once you've got a tutorial right, or "".
+# What you read once you've got a tutorial right, or "": that there are other ways to say it.
 var _other_ways: String = ""
 # Whoever comes next wears this, a hat or the one thing. "" is neither.
 var _special: String = ""
@@ -238,11 +238,9 @@ func _is_exact() -> bool:
 
 # In a tutorial, a hello or a goodbye can have more around it, like "Hallo, guten Tag!"
 func _are_right_words(sentence: String) -> bool:
-	if _tutorial().is_empty():
+	if not _wanted().is_empty():
 		return Rules.says(sentence, _wanted())
-	if _wanted().is_empty():
-		return Rules.has_word(sentence, _tutorial()["says"])
-	return Rules.says(sentence, [_tutorial()["says"]])
+	return Rules.has_one_of(sentence, PHRASES["Say hello" if _is_coming("arrives") else "Say goodbye"])
 
 
 func _words() -> Array:

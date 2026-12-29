@@ -110,9 +110,10 @@ static func says(sentence: String, phrases: Array) -> bool:
 	return phrases.any(func(phrase: String) -> bool: return _letters(phrase) == _letters(sentence))
 
 
-# Whether a word is somewhere in a sentence.
-static func has_word(sentence: String, word: String) -> bool:
-	return _letters(word) in _letters(sentence).split(" ")
+# Whether one of these phrases is somewhere in a sentence.
+static func has_one_of(sentence: String, phrases: Array) -> bool:
+	return phrases.any(func(phrase: String) -> bool:
+		return (" %s " % _letters(phrase)) in (" %s " % _letters(sentence)))
 
 
 # Just the words, in lowercase. The voice input writes its own punctuation. Not everyone has an
@@ -129,28 +130,28 @@ static func _letters(sentence: String) -> String:
 
 # What you learn with the first customer on a level:
 #   text    who it's about
-#   says    what you have to say to them
-#   others  the other ways, for after that
+#   says    what you can say to them
+#   others  that there are other ways, for after that
 static func tutorial() -> Dictionary:
 	match level():
 		1:
 			return {
 				"text": "A customer is coming in. Say:", "says": "Hallo!",
-				"others": "There are other ways to say hello, like \"Guten Tag!\" and \"Herzlich willkommen!\"",
+				"others": "There are other ways to say hello. Check Phrases.",
 			}
 		2:
 			return {
 				"text": "A customer is leaving. Say:", "says": "Tschüss!",
-				"others": "There are other ways to say goodbye, like \"Auf Wiedersehen!\" and \"Schönen Tag noch!\"",
+				"others": "There are other ways to say goodbye. Check Phrases.",
 			}
 		3:
 			return {
 				"text": "This customer has a hat. Say:", "says": HAT_WAYS[0],
-				"others": "There are other ways to say it, like \"%s\" and \"%s\"" % [HAT_WAYS[1], HAT_WAYS[2]],
+				"others": "There are other ways to say it. Check Phrases.",
 			}
 	return {
 		"text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0],
-		"others": "There's another way to say it: \"%s\"" % ways(item())[1],
+		"others": "There's another way to say it. Check Phrases.",
 	}
 
 

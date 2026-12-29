@@ -580,38 +580,48 @@ func _ways() -> Array:
 func _test_tips() -> void:
 	var settings: Node = root.get_node("Settings")
 	var levels: Array = [
-		["Hallo!", ["Guten Tag!", "Hallo, guten Tag!"], "Herzlich willkommen!"],
-		["Tschüss!", ["Auf Wiedersehen!", "Tschüs!"], "Schönen Tag noch!"],
-		["Super Hut!", ["Toller Hut!", "super hut"], "Ich liebe deinen Hut!"],
-		["Schönes Halstuch!", ["Ich liebe dein Halstuch!", "Schoenes Halstuch"], "Ich liebe dein Halstuch!"],
+		{
+			"wrong": "Tschüss!", "after": "There are other ways to say hello. Check Phrases.",
+			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
+		},
+		{
+			"wrong": "Hallo!", "after": "There are other ways to say goodbye. Check Phrases.",
+			"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
+		},
+		{
+			"wrong": "Guten Tag!", "after": "There are other ways to say it. Check Phrases.",
+			"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
+		},
+		{
+			"wrong": "Super Hut!", "after": "There's another way to say it. Check Phrases.",
+			"right": ["Schönes Halstuch!", "Ich liebe dein Halstuch!", "Schoenes Halstuch"],
+		},
 	]
 	for level: int in range(1, 5):
-		settings.tips = []
-		_new_life()
-		run.life["rules"]["item"] = "neckerchief"
-		run.life["shifts"] = (level - 1) / 2
-		run.life["block"] = run.MIDDAY
-		run.life["used"] = 0 if level % 2 == 1 else 4
-		_do("player", "goes_work")
-		var words: Array = levels[level - 1]
+		var words: Dictionary = levels[level - 1]
+		_start_tutorial(level)
 		var name: String = "tutorial %d: " % level
 		var money: int = run.life["money"]
-		_check(name + "you read what to say", place.tip().get("says"), words[0])
+		_check(name + "you read what to say", place.tip().get("says"), words["right"][0])
 		place.pass_time(20)
 		_check(name + "the time stands still", [place.seconds_left(), place.is_clock_stopped()], [60.0, true])
-		_say(words[1][0])
-		_check(name + "another way isn't enough yet", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
+		_say(words["wrong"])
+		_check(name + "something else isn't enough", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
 		var before: Dictionary = run.life["person"]
 		place.finish_turn()
-		_check(name + "they're still there, with the tip", [run.life["person"] == before, place.tip().get("says")], [true, words[0]])
+		_check(name + "they're still there, with the tip", [run.life["person"] == before, place.tip().get("says")], [true, words["right"][0]])
 		place.apply_mistake()
 		place.finish_turn()
-		_check(name + "also after a mistake", [run.life["person"] == before, place.tip().get("says")], [true, words[0]])
-		_say(words[1][1])
+		_check(name + "also after a mistake", [run.life["person"] == before, place.tip().get("says")], [true, words["right"][0]])
+		_say(words["right"][0])
 		_check(name + "the right words count", [run.life["money"] - money, place.is_clock_stopped()], [1, false])
-		_check(name + "then you read the other ways", place.tip().get("text", "").contains(words[2]), true)
+		_check(name + "then you read that there are other ways", place.tip().get("text"), words["after"])
 		place.finish_turn()
 		_check(name + "and the next one comes", [run.life["person"] == before, run.life["person"].has("tutorial"), run.needs_tip("level_%d" % level)], [false, false, false])
+		for way: String in words["right"].slice(1):
+			_start_tutorial(level)
+			_say(way)
+			_check(name + way, [run.life["money"] - money, place.tip().get("text")], [1, words["after"]])
 
 	settings.tips = ALL_TIPS
 	_start_shift(1)
@@ -624,6 +634,16 @@ func _test_tips() -> void:
 	run.start_made_up_life("greeter")
 	_check("the debug list still shows them", run.needs_tip("level_1"), true)
 	run.back_to_your_life()
+
+
+func _start_tutorial(level: int) -> void:
+	root.get_node("Settings").tips = []
+	_new_life()
+	run.life["rules"]["item"] = "neckerchief"
+	run.life["shifts"] = (level - 1) / 2
+	run.life["block"] = run.MIDDAY
+	run.life["used"] = 0 if level % 2 == 1 else 4
+	_do("player", "goes_work")
 
 
 # Something you type, without the LLM.
