@@ -6,6 +6,8 @@ extends SceneTree
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
 # PACE=8 lets them take 8 seconds for each customer as a greeter.
 
+const ALL_TIPS: PackedStringArray = ["level_1", "level_2", "level_3", "level_4"]
+
 var run: Node
 var place: Node = null
 var total: int = 0
@@ -28,6 +30,8 @@ func _start() -> void:
 	await process_frame
 	run = root.get_node("Run")
 	run.saves = false
+	# The tutorials have a test of their own, and are over for all the others.
+	root.get_node("Settings").tips = ALL_TIPS
 	_test_two_sides_of_the_coin()
 	_test_food()
 	_test_time()
@@ -36,6 +40,7 @@ func _start() -> void:
 	_test_rules()
 	_test_levels()
 	_test_tips()
+	_test_clothes()
 	_test_debug()
 	_test_sounds()
 	_test_typewriters()
@@ -136,6 +141,10 @@ func _is_at(where: String) -> bool:
 
 # What the customer in front of you needs.
 func _serve() -> void:
+	# These players don't try again with the first customer after a new rule, or the ones who
+	# never get it right would stand there forever.
+	run.life["person"].erase("is_first")
+	run.life["person"].erase("tutorial")
 	if randf() < skill:
 		var expected: Array = place.right_words()
 		if run.life["person"]["kind"] == "pays":
@@ -427,27 +436,27 @@ func _test_rules() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
 	var person: GDScript = load("res://heimatlos/person.gd")
 	_check("every hat is for the head", rules.HATS.all(func(hat: String) -> bool: return person.THINGS[hat]["row"] == "head"), true)
-	_check("a helmet isn't one", ["bike_helmet", "hard_hat", "headscarf"].any(func(thing: String) -> bool: return thing in rules.HATS), false)
+	_check("a headscarf isn't one", ["headscarf", "headband", "hair_bow"].any(func(thing: String) -> bool: return thing in rules.HATS), false)
 
 
 # What comes up, from the first shift to the third.
 func _test_levels() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
-	var things: Dictionary = { "things": ["straw_hat"], "item": "scarf" }
+	var things: Dictionary = { "things": ["bowler"], "item": "choker" }
 	var said: Array = []
 	_start_shift(1)
 	run.life["rules"] = things.duplicate(true)
 	place.stopped.connect(func() -> void: said.append("stopped"))
 	_check("the first shift starts with level 1", [rules.level(), place.seconds_left(), place.introduction()["title"]], [1, 60.0, "Your shift as a greeter"])
 	_check("where everyone comes in", _kinds(40), ["arrives"])
-	_check("and any hello is right", _money_for(["good_day"], ["straw_hat"]), 1)
+	_check("and any hello is right", _money_for(["good_day"], ["bowler"]), 1)
 	place.pass_time(60)
 	_check("then it stops for level 2", [rules.level(), place.seconds_left(), said], [2, 60.0, ["stopped"]])
 	_check("with a new rule", [place.introduction()["title"], place.introduction()["button"]], ["A new rule", "Continue"])
 	place._first_person()
 	_check("and first someone who leaves", run.life["person"]["kind"], "leaves")
 	_check("after that there are both", _kinds(40), ["arrives", "leaves"])
-	_check("the rulebook has both rules", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves."])
+	_check("the rulebook has both rules", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves."])
 	place.pass_time(60)
 	_check("then it's lunch", [place.is_timed(), place.what_is_next()], [false, "It's your lunch break. You can go to the cafeteria."])
 
@@ -457,42 +466,43 @@ func _test_levels() -> void:
 	_do("player", "goes_work")
 	_check("the second shift starts with level 3", [rules.level(), place.seconds_left(), place.introduction()["title"]], [3, 60.0, "Your second day as a greeter"])
 	_check("first someone it's about", [run.life["person"]["kind"], rules.has_hat(run.life["person"])], ["arrives", true])
-	_check("with the third rule", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves.", "Super, Hut!"])
-	_check("the phrases are the same as before", _ways(), [place.PHRASES["Say hello"], place.PHRASES["Say goodbye"]])
+	_check("with the third rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat."])
+	_check("the list also has how to say that", _ways(), [place.PHRASES["Say hello"], place.PHRASES["Say goodbye"], ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]])
 	_check("some who come in wear it", _outfits_with(rules.HATS), [false, true])
-	_check("Super for them, whatever the hat", _right_for("arrives", ["straw_hat"]) + _right_for("arrives", ["top_hat"]), ["rule_words", "rule_words"])
-	_check("but not for a helmet", "hello" in _right_for("arrives", ["bike_helmet"]), true)
-	_check("a hello isn't enough", _money_for(["hello"], ["straw_hat"]), 0)
-	_check("but Super is", _money_for(["rule_words"], ["straw_hat"]), 1)
+	_check("Super for them, whatever the hat", _right_for("arrives", ["bowler"]) + _right_for("arrives", ["beret"]), ["rule_words", "rule_words"])
+	_check("but not for a headscarf", "hello" in _right_for("arrives", ["headscarf"]), true)
+	_check("a hello isn't enough", _money_for(["hello"], ["bowler"]), 0)
+	_check("but Super is", _money_for(["rule_words"], ["bowler"]), 1)
 	_check("any hello for everyone else", _money_for(["hello"], []), 1)
 	var from_llm: Array = [{ "node": "customer", "to": "rule_words" }]
 	run.life["person"] = _customer("arrives")
-	run.life["person"]["wears"] = ["straw_hat"]
-	var understood: Array = ["Super, Hut!", "super hut", "Super Strohhut!", "Hallo, super Hut!"].map(func(sentence: String) -> String:
+	run.life["person"]["wears"] = ["bowler"]
+	var understood: Array = ["Super, Hut!", "toller hut", "Ich liebe deinen Hut.", "Super Melone!", "Hallo, super Hut!"].map(func(sentence: String) -> String:
 		return place.understand(sentence, from_llm)[0]["to"])
-	_check("the game decides what's the right thing", understood, ["rule_words", "rule_words", "other_greeting", "other_greeting"])
+	_check("the game decides what's the right thing", understood, ["rule_words", "rule_words", "rule_words", "other_greeting", "other_greeting"])
 	_check("however it's punctuated", ["Super, Hut.", "Super. Hut!", "super hut?"].map(place.forgives), [true, true, true])
-	_check("but not with other words", place.forgives("Super, Schal."), false)
+	_check("but not with other words", place.forgives("Super, Choker."), false)
 	run.life["person"] = _customer("leaves")
-	run.life["person"]["wears"] = ["shopping_bag", "straw_hat"]
+	run.life["person"]["wears"] = ["shopping_bag", "bowler"]
 	_check("Super for whoever leaves with a hat too", place.right_words(), ["rule_words"])
 	run.life["person"]["wears"] = ["shopping_bag"]
 	_check("and a goodbye without one", "goodbye" in place.right_words(), true)
 	_check("some who leave have a hat", _leaving_with(rules.HATS), [false, true])
-	_check("the one thing doesn't count yet", "hello" in _right_for("arrives", ["scarf"]), true)
+	_check("the one thing doesn't count yet", "hello" in _right_for("arrives", ["choker"]), true)
 	place.pass_time(60)
 	_check("then comes level 4", [rules.level(), place.introduction()["title"], place.introduction()["button"]], [4, "A new rule", "Continue"])
-	_check("with its rule", _rulebook(), ["", "Say hello to everyone who comes in.", "Say goodbye to everyone who leaves.", "Super, Hut!", "Schöner Schal!"])
+	_check("with its rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat.", "Compliment people on their Choker."])
 	place._is_first = true
 	place._next_person()
 	place._is_first = false
-	_check("first someone with the thing", run.life["person"]["wears"].has("scarf"), true)
-	_check("some wear it", _outfits_with(["scarf"]), [false, true])
-	_check("nice for it, coming in and leaving", _right_for("arrives", ["scarf"]) + _right_for("leaves", ["shopping_bag", "scarf"]), ["rule_words", "rule_words"])
-	_check("hats still count", _right_for("arrives", ["top_hat"]), ["rule_words"])
+	_check("first someone with the thing", run.life["person"]["wears"].has("choker"), true)
+	_check("some wear it", _outfits_with(["choker"]), [false, true])
+	_check("nice for it, coming in and leaving", _right_for("arrives", ["choker"]) + _right_for("leaves", ["shopping_bag", "choker"]), ["rule_words", "rule_words"])
+	_check("hats still count", _right_for("arrives", ["beret"]), ["rule_words"])
 	run.life["person"] = _customer("arrives")
-	run.life["person"]["wears"] = ["scarf"]
-	_check("the right words, however punctuated", ["Schöner Schal!", "schöner, schal.", "Schöne Schal!", "Super, Hut!"].map(place.forgives), [true, true, false, false])
+	run.life["person"]["wears"] = ["choker"]
+	_check("the right words, however punctuated", ["Schöner Choker!", "ich liebe, deinen choker.", "Schoener Choker", "Schöne Choker!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
+	_check("they're in the list too", _ways()[-1], ["Schöner Choker!", "Ich liebe deinen Choker!"])
 
 	_start_shift(3)
 	_check("the third shift is level 4 for two minutes", [rules.level(), place.seconds_left(), place.introduction().has("rules")], [4, 120.0, false])
@@ -500,7 +510,7 @@ func _test_levels() -> void:
 	for i: int in 2000:
 		var item: String = rules.roll()["item"]
 		is_fair[load("res://heimatlos/person.gd").THINGS[item]["article"]] = not item in rules.HATS
-	_check("the thing is never a hat and can be of any gender", [is_fair.size(), false in is_fair.values()], [4, false])
+	_check("the thing is never a hat and can be of any gender", [is_fair.size(), false in is_fair.values()], [3, false])
 
 
 # Whether people who leave come up with and without one of these.
@@ -569,28 +579,117 @@ func _ways() -> Array:
 # Each one is there once ever, and not once in every life.
 func _test_tips() -> void:
 	var settings: Node = root.get_node("Settings")
-	var yours: PackedStringArray = settings.tips
-	settings.tips = []
+	var levels: Array = [
+		{
+			"wrong": "Tschüss!", "after": "There are other ways to say hello. Check Phrases.",
+			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
+		},
+		{
+			"wrong": "Hallo!", "after": "There are other ways to say goodbye. Check Phrases.",
+			"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
+		},
+		{
+			"wrong": "Guten Tag!", "after": "There are other ways to say it. Check Phrases.",
+			"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
+		},
+		{
+			"wrong": "Super Hut!", "after": "There's another way to say it. Check Phrases.",
+			"right": ["Schönes Halstuch!", "Ich liebe dein Halstuch!", "Schoenes Halstuch"],
+		},
+	]
+	for level: int in range(1, 5):
+		var words: Dictionary = levels[level - 1]
+		_start_tutorial(level)
+		var name: String = "tutorial %d: " % level
+		var money: int = run.life["money"]
+		_check(name + "you read what to say", place.tip().get("says"), words["right"][0])
+		place.pass_time(20)
+		_check(name + "the time stands still", [place.seconds_left(), place.is_clock_stopped()], [60.0, true])
+		_say(words["wrong"])
+		_check(name + "something else isn't enough", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
+		var before: Dictionary = run.life["person"]
+		place.finish_turn()
+		_check(name + "they're still there, with the tip", [run.life["person"] == before, place.tip().get("says")], [true, words["right"][0]])
+		place.apply_mistake()
+		place.finish_turn()
+		_check(name + "also after a mistake", [run.life["person"] == before, place.tip().get("says")], [true, words["right"][0]])
+		_say(words["right"][0])
+		_check(name + "the right words count", [run.life["money"] - money, place.is_clock_stopped()], [1, false])
+		_check(name + "then you read that there are other ways", place.tip().get("text"), words["after"])
+		place.finish_turn()
+		_check(name + "and the next one comes", [run.life["person"] == before, run.life["person"].has("tutorial"), run.needs_tip("level_%d" % level)], [false, false, false])
+		for way: String in words["right"].slice(1):
+			_start_tutorial(level)
+			_say(way)
+			_check(name + way, [run.life["money"] - money, place.tip().get("text")], [1, words["after"]])
+
+	settings.tips = ALL_TIPS
 	_start_shift(1)
-	_check("the first customer ever comes with a tip", place.tip().get("says"), "Hallo!")
-	place.start_turn()
-	_check("until you say something", place.tip(), {})
+	_check("in the next life you know that", [place.tip(), "good_day" in place.right_words()], [{}, true])
 	_start_shift(2)
-	run.life["person"] = _customer("arrives")
-	run.life["person"]["wears"] = run.life["rules"]["things"].duplicate()
-	_check("level 3 has one for the rulebook", place.tip().get("text"), "Check the rulebook to see what to say.")
+	_check("but the rulebook still has a tip for a new rule", place.tip().get("text"), "Check the rulebook to see what to say.")
+	_check("which is marked there", place.rulebook()[0]["rules"].map(func(rule: Dictionary) -> bool: return rule.get("is_marked", false)), [false, false, true])
 	place.read_rulebook()
 	_check("until you open it", place.tip(), {})
-	settings.tips = ["greeting", "rulebook"]
-	var tips: Array = []
-	for shift: int in [1, 2]:
-		_start_shift(shift)
-		tips.append(place.tip())
-	_check("in the next life you know that", tips, [{}, {}])
 	run.start_made_up_life("greeter")
-	_check("the debug list still shows them", run.needs_tip("greeting"), true)
+	_check("the debug list still shows them", run.needs_tip("level_1"), true)
 	run.back_to_your_life()
-	settings.tips = yours
+
+
+func _start_tutorial(level: int) -> void:
+	root.get_node("Settings").tips = []
+	_new_life()
+	run.life["rules"]["item"] = "neckerchief"
+	run.life["shifts"] = (level - 1) / 2
+	run.life["block"] = run.MIDDAY
+	run.life["used"] = 0 if level % 2 == 1 else 4
+	_do("player", "goes_work")
+
+
+# Something you type, without the LLM.
+func _say(sentence: String) -> void:
+	place.start_turn()
+	place.apply(place.understand(sentence, []))
+
+
+# What the greeter's customers wear, and that it's only for them.
+func _test_clothes() -> void:
+	var rules: GDScript = load("res://heimatlos/rules.gd")
+	var person: GDScript = load("res://heimatlos/person.gd")
+	var allowed: Array = rules.HATS + rules.ITEMS + rules.BACKGROUND + ["shopping_bag"]
+	for shift: int in [1, 2, 3]:
+		_start_shift(shift, true)
+		run.life["rules"]["item"] = "choker"
+		var worn: Dictionary = {}
+		var many: int = 3000
+		var hats: int = 0
+		var hats_with: Dictionary = { "round_glasses": 0, "earrings": 0 }
+		for i: int in many:
+			place._next_person()
+			var wears: Array = run.life["person"]["wears"]
+			var has_hat: bool = rules.has_hat(run.life["person"])
+			hats += 1 if has_hat else 0
+			for thing: String in wears:
+				worn[thing] = worn.get(thing, 0) + 1
+				if has_hat and thing in hats_with:
+					hats_with[thing] += 1
+		var found: Array = worn.keys()
+		found.sort()
+		allowed.sort()
+		_check("shift %d: they wear what's on the list, and nothing else" % shift, found, allowed)
+		for thing: String in rules.BACKGROUND:
+			_check_near("shift %d: %s, whoever it is" % [shift, thing], worn[thing], many * place.WITH_BACKGROUND)
+			_check_near("shift %d: %s, also with a hat" % [shift, thing], hats_with[thing], hats * place.WITH_BACKGROUND)
+	var by_others: Dictionary = {}
+	for i: int in 3000:
+		for thing: String in person.roll()["wears"]:
+			by_others[thing] = true
+	_check("everyone else has everything but the choker and the bag", by_others.size(), person.THINGS.size() - 2)
+
+	_new_life()
+	run.life["rules"] = { "things": ["straw_hat"], "item": "scarf" }
+	run._update_old_life()
+	_check("a saved life gets one of the new things", run.life["rules"]["item"] in rules.ITEMS, true)
 
 
 func _test_debug() -> void:
@@ -814,6 +913,7 @@ func _test_pictures() -> void:
 		if not ResourceLoader.exists("res://heimatlos/images/people/%s.png" % thing):
 			missing.append(thing)
 		if (thing == person.EMPTY_HANDS or person.THINGS[thing]["row"] in ["head", "eyes", "neck"]) \
+				and not thing in person.NEVER_BY_CHANCE \
 				and not ResourceLoader.exists("res://heimatlos/images/people/front/%s.png" % thing):
 			missing.append(thing + " from the front")
 	_check("everything has a picture", missing, [])
@@ -887,7 +987,7 @@ func _test_people() -> void:
 	_check_near("few hats are rare ones", rare, rows["head"] * person.RARE)
 	_check("nobody has two things in the same place", is_doubled, false)
 
-	var by_chance: Array = person.THINGS.keys().filter(func(thing: String) -> bool: return thing != "shopping_bag")
+	var by_chance: Array = person.THINGS.keys().filter(func(thing: String) -> bool: return not thing in person.NEVER_BY_CHANCE)
 	for gender: String in worn:
 		var can_have: Array = by_chance.filter(func(thing: String) -> bool:
 			return gender == "nonbinary" or person.THINGS[thing].get("who", gender) == gender)
@@ -909,7 +1009,7 @@ func _test_people() -> void:
 	_check("everyone is the same when they're dead", bone.call(5, 5, "dead"), ["000000", "000000"])
 
 	var work: GDScript = load("res://heimatlos/places/work.gd")
-	for text: Array in [["An old man comes in out of the rain.", "male"], ["A woman with a handbag comes in.", "female"],
+	for text: Array in [["An old man comes in.", "male"], ["An old woman is on her way out.", "female"],
 			["A boy runs through the door.", "male"], ["A customer comes in.", ""]]:
 		_check("who it is: " + text[0], work.who_is(text[0]), text[1])
 	var wrong_people: Array = []
@@ -939,7 +1039,7 @@ func _test_colors() -> void:
 			["original", ["960018", "5f0a1c"], ["620654", "3a0333", "620654", "3a0333"], "00663a", "e82630"],
 			["color_blind", ["ff3333", "b02430"], ["4d33ff", "8f80ff", "33ffeb", "1faa9e"], "33ffeb", "db5142"]]:
 		palette.use(test[0])
-		_check("%s: die Melone" % test[0], in_words.call(person.colors_of("bowler")), test[1])
+		_check("%s: die Blume" % test[0], in_words.call(person.colors_of("flower")), test[1])
 		_check("%s: der/das Joghurt" % test[0], in_words.call(person.colors_of("yogurt")), test[2])
 		_check("%s: the price tag of das Wasser" % test[0], food.color("water").to_html(false), test[3])
 		_check("%s: the pictures are drawn in the original colors" % test[0], [painted.call("drawn")[0], painted.call("drawn")[10]], ["003153", "e82630"])
@@ -1007,11 +1107,11 @@ func _test_key_terms() -> void:
 	_new_life()
 	_do("player", "goes_work")
 	var terms: PackedStringArray = llm.key_terms(place.expected())
-	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super, Hut", "Schöne Brille", "Schöner Schal", "Schönes Halstuch", "Schöne Handschuhe", "Schöner Kaugummi", "Schönes Kaugummi"]:
+	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super Hut", "Toller Hut", "Ich liebe deinen Hut", "Schöner Choker", "Ich liebe deine Blume", "Schönes Halstuch"]:
 		_check("the greeter's list has " + term, terms.has(term), true)
 	var things: Dictionary = load("res://heimatlos/person.gd").THINGS
-	_check("and everything else to wear", things.values().all(func(about: Dictionary) -> bool:
-		return Array(terms).any(func(term: String) -> bool: return term.ends_with(" " + about["noun"]))), true)
+	_check("and everything else the rules can ask for", load("res://heimatlos/rules.gd").ITEMS.all(func(thing: String) -> bool:
+		return Array(terms).any(func(term: String) -> bool: return term.ends_with(" " + things[thing]["noun"]))), true)
 	run.life["person"] = _customer("leaves")
 	_check("the same for every customer", llm.key_terms(place.expected()), terms)
 

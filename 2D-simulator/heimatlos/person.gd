@@ -49,14 +49,14 @@ const HEALTH: Dictionary = {
 # up so high that there's no room for something in the mouth.
 const THINGS: Dictionary = {
 	"beanie": { "row": "head", "article": "die", "noun": "Mütze" },
-	"baseball_cap": { "row": "head", "article": "die", "noun": "Baseballkappe" },
-	"beret": { "row": "head", "article": "die", "noun": "Baskenmütze" },
+	"baseball_cap": { "row": "head", "article": "der", "noun": "Hut" },
+	"beret": { "row": "head", "article": "der", "noun": "Hut" },
 	"fur_hat": { "row": "head", "article": "die", "noun": "Pelzmütze" },
 	"straw_hat": { "row": "head", "article": "der", "noun": "Strohhut" },
 	"bike_helmet": { "row": "head", "article": "der", "noun": "Fahrradhelm" },
 	"headphones": { "row": "head", "article": "der", "noun": "Kopfhörer" },
-	"bowler": { "row": "head", "article": "die", "noun": "Melone", "who": "male" },
-	"flat_cap": { "row": "head", "article": "die", "noun": "Schiebermütze", "who": "male" },
+	"bowler": { "row": "head", "article": "der", "noun": "Hut", "who": "male" },
+	"flat_cap": { "row": "head", "article": "der", "noun": "Hut", "who": "male" },
 	"headscarf": { "row": "head", "article": "das", "noun": "Kopftuch", "who": "female" },
 	"sun_hat": { "row": "head", "article": "der", "noun": "Sonnenhut", "who": "female" },
 	"hair_bow": { "row": "head", "article": "die", "noun": "Haarschleife", "who": "female" },
@@ -85,6 +85,7 @@ const THINGS: Dictionary = {
 	"scarf": { "row": "neck", "article": "der", "noun": "Schal" },
 	"neckerchief": { "row": "neck", "article": "das", "noun": "Halstuch" },
 	"apron": { "row": "neck", "article": "die", "noun": "Schürze" },
+	"choker": { "row": "neck", "article": "der", "noun": "Choker" },
 	"tie": { "row": "neck", "article": "die", "noun": "Krawatte", "who": "male" },
 	"bow_tie": { "row": "neck", "article": "die", "noun": "Fliege", "who": "male" },
 	"necklace": { "row": "neck", "article": "die", "noun": "Halskette", "who": "female" },
@@ -115,8 +116,9 @@ const THINGS: Dictionary = {
 # The mouth is last because of what's "at_mouth".
 const CHANCES: Dictionary = { "head": 0.65, "eyes": 0.35, "neck": 0.35, "hand": 0.4, "mouth": 0.3 }
 const RARE: float = 0.15
-# A full shopping bag always means that someone is leaving, so nobody has one by chance.
-const NEVER_BY_CHANCE: Array[String] = ["shopping_bag"]
+# A full shopping bag always means that someone is leaving, so nobody has one by chance. The
+# choker is only for the greeter's customers, and has no picture from the front.
+const NEVER_BY_CHANCE: Array[String] = ["shopping_bag", "choker"]
 
 # The pictures of the new look are images/people/<name>.png. A person is 24 pixels wide and 32
 # tall and looks to the left, and there's more room around them for things that stick out.
@@ -141,13 +143,14 @@ const SKELETON: Vector2 = Vector2(19, 20)
 
 # Someone new. If a text already says who it is or what they have on, that stays, and only
 # the rest is by chance. "eyes" is 50 or 100, and "bone" is the two steps for bone_colors().
-static func roll(wears: Array = [], gender: String = "") -> Dictionary:
+# "from" is all there is to wear by chance, if that isn't everything.
+static func roll(wears: Array = [], gender: String = "", from: Array = []) -> Dictionary:
 	var who: String = _pick_gender() if gender.is_empty() else gender
 	return {
 		"gender": who,
 		"eyes": 100 if _pick_height(who) >= TALL else 50,
 		"bone": [_pick_step(), _pick_step()],
-		"wears": _pick_clothes(wears, who, not gender.is_empty()),
+		"wears": _pick_clothes(wears, who, not gender.is_empty(), from),
 	}
 
 
@@ -240,17 +243,21 @@ static func _pick_step() -> int:
 
 
 # If a text says who it is, like a boy or an old woman, they don't smoke by chance.
-static func _pick_clothes(wears: Array, gender: String, is_told: bool) -> Array:
+static func _pick_clothes(wears: Array, gender: String, is_told: bool, from: Array) -> Array:
 	var result: Array = wears.duplicate()
+	var things: Array = from
+	if things.is_empty():
+		things = THINGS.keys().filter(func(thing: String) -> bool: return not thing in NEVER_BY_CHANCE)
+	var has_rare: bool = things.any(func(thing: String) -> bool: return THINGS[thing].has("rare"))
 	for row: String in CHANCES:
 		var is_taken: bool = result.any(func(thing: String) -> bool:
 			return THINGS[thing]["row"] == row or row == "mouth" and THINGS[thing].has("at_mouth"))
 		if is_taken or randf() >= CHANCES[row]:
 			continue
-		var is_rare: bool = row == "head" and randf() < RARE
-		var options: Array = THINGS.keys().filter(func(thing: String) -> bool:
+		var is_rare: bool = has_rare and row == "head" and randf() < RARE
+		var options: Array = things.filter(func(thing: String) -> bool:
 			return THINGS[thing]["row"] == row and THINGS[thing].has("rare") == is_rare \
-					and not thing in NEVER_BY_CHANCE and _can_wear(thing, gender) \
+					and _can_wear(thing, gender) \
 					and not (THINGS[thing].has("smokes") and (is_told or not wears.is_empty())))
 		if not options.is_empty():
 			result.append(options.pick_random())

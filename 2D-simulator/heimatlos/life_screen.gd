@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 	var has_room_for_tip: bool = rulebook.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
 	tip.show_tip(scene.tip() if has_room_for_tip else {})
 	timer.visible = scene.seconds_left() > 0 and not popup.visible
-	timer.show_running(not busy)
+	timer.show_running(not busy and not scene.is_clock_stopped())
 	if not timer.visible or busy:
 		return
 	var clock: String = Run.clock()

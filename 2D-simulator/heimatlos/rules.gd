@@ -2,10 +2,10 @@ class_name Rules
 # The rules for the greeter. They get harder from level 1 to level 4:
 #   1  hello to everyone who comes in
 #   2  and goodbye to everyone who leaves
-#   3  and "Super, Hut!" for whoever wears a hat, coming in or leaving
-#   4  and "nice" with its name for whoever wears one certain thing, like "Schöne Brille!"
-# Any hello and any goodbye is right. Only what the rules put in quotes has to be said in
-# those words.
+#   3  and a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
+#   4  and one for whoever wears one certain thing, like "Schöner Choker!"
+# Any hello and any goodbye is right. A compliment has to be one of the ways() to say it, in
+# exactly those words.
 #
 # Which thing that is, is by chance, and it stays the same for a whole life, see roll(). So
 # this file has no rules for a life itself. Run.life["rules"] has them.
@@ -19,31 +19,32 @@ const SHIFTS: Array[Array] = [[1, 2], [3, 4]]
 const FIRST_WITH_THINGS: int = 3
 # And from this one on, there's also the one thing.
 const FIRST_WITH_ITEM: int = 4
-# "nice" for each gender.
-const NICE: Dictionary = { "der": "Schöner", "die": "Schöne", "das": "Schönes", "plural": "Schöne" }
-# The one thing can be worn here. Not what's in the hand, because everyone who leaves has a
-# full bag in their arms.
-const ITEM_ROWS: Array[String] = ["head", "eyes", "neck"]
 
+# What the greeter's customers wear: hats, the things that can be the one thing, and what no rule
+# ever asks about. Nobody has anything in the hand, because everyone who leaves has a full bag in
+# their arms.
+const HATS: Array[String] = ["baseball_cap", "beret", "bowler", "flat_cap"]
+const ITEMS: Array[String] = ["choker", "hair_bow", "flower", "tie", "headscarf", "headband", "neckerchief"]
+const BACKGROUND: Array[String] = ["round_glasses", "earrings"]
+# What the rulebook shows for all hats.
+const HAT_PICTURE: String = "bowler"
 
-# Caps count as hats. Helmets, headscarves and what's only in someone's hair don't.
-const HATS: Array[String] = [
-	"beanie", "baseball_cap", "beret", "fur_hat", "straw_hat", "sun_hat", "bowler", "flat_cap",
-	"cowboy_hat", "party_hat", "chef_hat", "top_hat", "tirol_hat",
-]
-# What the rulebook shows for all of them.
-const HAT_PICTURE: String = "straw_hat"
-const SUPER: String = "Super, Hut!"
+# The compliments. The first one is the one you learn first, see tutorial().
+const HAT_WAYS: Array[String] = ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]
+const ITEM_WAYS: Dictionary = {
+	"der": ["Schöner %s!", "Ich liebe deinen %s!"],
+	"die": ["Schöne %s!", "Ich liebe deine %s!"],
+	"das": ["Schönes %s!", "Ich liebe dein %s!"],
+}
 
 
 # The rules for a new life. No gender is special: first the gender of the one thing is picked,
 # each as likely as the others, and then the thing. Other versions of the greeter look for
 # "things".
 static func roll() -> Dictionary:
-	var gender: String = NICE.keys().pick_random()
-	var item: String = Person.THINGS.keys().filter(func(thing: String) -> bool:
-		var about: Dictionary = Person.THINGS[thing]
-		return about["article"] == gender and about["row"] in ITEM_ROWS and not thing in HATS).pick_random()
+	var gender: String = ITEM_WAYS.keys().pick_random()
+	var item: String = ITEMS.filter(func(thing: String) -> bool:
+		return Person.THINGS[thing]["article"] == gender).pick_random()
 	return { "things": [HAT_PICTURE], "item": item }
 
 
@@ -87,54 +88,87 @@ static func item() -> String:
 	return Run.life["rules"]["item"]
 
 
-static func item_phrase() -> String:
-	return nice(item())[0]
-
-
-# "Schöner Schal!", and both ways for something like "der/das Kaugummi".
-static func nice(thing: String) -> PackedStringArray:
+# How to compliment a hat or one of the ITEMS.
+static func ways(thing: String) -> Array:
+	if thing in HATS:
+		return HAT_WAYS
 	var about: Dictionary = Person.THINGS[thing]
-	var result: PackedStringArray = []
-	for article: String in about["article"].split("/"):
-		result.append("%s %s!" % [NICE[article], about["noun"]])
-	return result
+	return ITEM_WAYS[about["article"]].map(func(way: String) -> String: return way % about["noun"])
 
 
-# The words someone has to hear exactly, or "" if any hello or goodbye will do.
-static func phrase_for(person: Dictionary) -> String:
+# The compliments for someone, or none if any hello or goodbye will do.
+static func ways_for(person: Dictionary) -> Array:
 	if has_things() and has_hat(person):
-		return SUPER
+		return HAT_WAYS
 	if has_item() and item() in person.get("wears", []):
-		return item_phrase()
-	return ""
+		return ways(item())
+	return []
 
 
-# Whether a sentence is those words and nothing more.
-static func says(sentence: String, phrase: String) -> bool:
-	return _letters(phrase) == _letters(sentence)
+# Whether a sentence is one of these phrases and nothing more.
+static func says(sentence: String, phrases: Array) -> bool:
+	return phrases.any(func(phrase: String) -> bool: return _letters(phrase) == _letters(sentence))
 
 
-# Just the words, in lowercase. The voice input writes its own punctuation.
+# Whether one of these phrases is somewhere in a sentence.
+static func has_one_of(sentence: String, phrases: Array) -> bool:
+	return phrases.any(func(phrase: String) -> bool:
+		return (" %s " % _letters(phrase)) in (" %s " % _letters(sentence)))
+
+
+# Just the words, in lowercase. The voice input writes its own punctuation. Not everyone has an
+# "ü" to type, and "Tschüs" is right too.
 static func _letters(sentence: String) -> String:
 	for mark: String in [",", ".", "!", "?"]:
 		sentence = sentence.replace(mark, " ")
-	return " ".join(sentence.to_lower().split(" ", false))
+	sentence = sentence.to_lower()
+	for letter: Array in [["ä", "ae"], ["ö", "oe"], ["ü", "ue"], ["ß", "ss"]]:
+		sentence = sentence.replace(letter[0], letter[1])
+	return " ".join(Array(sentence.split(" ", false)).map(func(word: String) -> String:
+		return "tschuess" if word == "tschues" else word))
+
+
+# What you learn with the first customer on a level:
+#   text    who it's about
+#   says    what you can say to them
+#   others  that there are other ways, for after that
+static func tutorial() -> Dictionary:
+	match level():
+		1:
+			return {
+				"text": "A customer is coming in. Say:", "says": "Hallo!",
+				"others": "There are other ways to say hello. Check Phrases.",
+			}
+		2:
+			return {
+				"text": "A customer is leaving. Say:", "says": "Tschüss!",
+				"others": "There are other ways to say goodbye. Check Phrases.",
+			}
+		3:
+			return {
+				"text": "This customer has a hat. Say:", "says": HAT_WAYS[0],
+				"others": "There are other ways to say it. Check Phrases.",
+			}
+	return {
+		"text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0],
+		"others": "There's another way to say it. Check Phrases.",
+	}
 
 
 # The rulebook, as a list of parts: { "title", "rules" }. Each rule has:
 #   number    the one after the §
 #   picture   something to wear, or "arrives" or "leaves" for everyone who does that
 #   text      what to do or to say
-#   detail    who that's for, or ""
+#   detail    the words for that, or ""
 static func rulebook() -> Array[Dictionary]:
 	var rules: Array = [
-		_rule("arrives", "Say hello to everyone who comes in."),
-		_rule("leaves", "Say goodbye to everyone who leaves."),
+		_rule("arrives", "Greet everyone who comes in."),
+		_rule("leaves", "Say farewell to everyone who leaves."),
 	]
 	if has_things():
-		rules.append(_rule(HAT_PICTURE, SUPER, "Any hat"))
+		rules.append(_rule(HAT_PICTURE, "Compliment people on their hat.", HAT_WAYS[0]))
 	if has_item():
-		rules.append(_rule(item(), item_phrase(), Person.THINGS[item()]["noun"]))
+		rules.append(_rule(item(), "Compliment people on their %s." % Person.THINGS[item()]["noun"], ways(item())[0]))
 	rules = rules.slice(0, level())
 	for i: int in rules.size():
 		rules[i]["number"] = i + 1
