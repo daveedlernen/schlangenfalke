@@ -18,7 +18,7 @@ each key caps the damage if it ever leaks.
 ## Setup
 
 1. On [OpenRouter](https://openrouter.ai/settings/keys), a key each for the LLM and STT, with a credit limit.
-2. In the [Cloudflare dashboard](https://dash.cloudflare.com), Workers & Pages > Create application > Create Worker > Deploy.
+2. In the [Cloudflare dashboard](https://dash.cloudflare.com), Compute > Workers & Pages > Create application > Start with Hello World! > Deploy.
 3. In that Worker, Edit code: all of `worker.js` in place of what's there, then Deploy.
 4. Settings > Variables and Secrets > Add: the secrets from the table, each with the type Secret, then Deploy.
 
