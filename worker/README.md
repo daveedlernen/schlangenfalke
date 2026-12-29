@@ -6,7 +6,7 @@ It fits in Cloudflare's free plan.
 
 | Secret | What it's for |
 | --- | --- |
-| `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 12 characters. `PASSWORD` alone works too |
+| `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 10 characters. `PASSWORD` alone works too |
 | `LLM_KEY` | Checking and writing sentences |
 | `STT_KEY` | Speech to text |
 | `TTS_KEY` | Text to speech. Without it the game has no voice |
@@ -24,9 +24,10 @@ each key caps the damage if it ever leaks.
 
 ## In each browser, once
 
-The Worker's own address (`https://….workers.dev`) asks for the password. It shows what each key
-has used, and "Open the game" opens dev with the password. The game remembers it for all the
-branches that have this code. `?branch=ui` at the end of the address opens another branch.
+The Worker's own address (`https://….workers.dev`) asks for the password. It says when
+something's wrong with a key, and "Open the game" opens dev with the password. The game remembers
+it for all the branches that have this code. `?branch=ui` at the end of the address opens another
+branch.
 
 Deleting or changing somebody's password locks out only that person. The keys are shared, so
 OpenRouter shows what everybody used together.
