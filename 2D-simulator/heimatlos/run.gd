@@ -348,6 +348,17 @@ func drop_tip(tip: String) -> void:
 		Settings.save()
 
 
+# As if you'd never had any, for trying them out. The rest of your life stays as it is.
+func clear_tips() -> void:
+	back_to_your_life()
+	Settings.tips = []
+	if not life.is_empty():
+		life["tips"] = []
+	if saves:
+		Settings.save()
+		save()
+
+
 # The evening
 
 func be_with_cat() -> void:

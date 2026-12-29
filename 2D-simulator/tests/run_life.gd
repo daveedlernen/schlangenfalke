@@ -636,6 +636,23 @@ func _test_tips() -> void:
 	_check("the debug list still shows them", run.needs_tip("level_1"), true)
 	run.back_to_your_life()
 
+	_new_life()
+	run.life["money"] = 77
+	var expected: Dictionary = run.life.duplicate(true)
+	expected["tips"] = []
+	_check("before you clear them, you know them all", run.life["tips"], Array(ALL_TIPS))
+	run.clear_tips()
+	_check("clearing them changes nothing else in your life", run.life, expected)
+	run.life["block"] = run.MIDDAY
+	_do("player", "goes_work")
+	_check("then they come back in your life", place.tip().get("says"), "Hallo!")
+	_new_life()
+	_check("and in a new one", range(1, 5).all(func(level: int) -> bool: return run.needs_tip("level_%d" % level)), true)
+	run.life = {}
+	run.clear_tips()
+	_check("you don't need a life for that", run.life, {})
+	settings.tips = ALL_TIPS
+
 
 func _start_tutorial(level: int) -> void:
 	root.get_node("Settings").tips = []
