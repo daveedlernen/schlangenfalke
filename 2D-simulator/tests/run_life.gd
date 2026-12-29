@@ -52,6 +52,7 @@ func _start() -> void:
 	_test_saving()
 	_test_accents()
 	_test_key_terms()
+	_test_voices()
 	if OS.has_environment("PACE"):
 		pace = OS.get_environment("PACE").to_float()
 	if OS.has_environment("LIVES"):
@@ -1034,6 +1035,53 @@ func _test_key_terms() -> void:
 	run.has_cashier = false
 	_check("no term is too long for Scribe", too_long, [])
 	_check("every place with phrases has a list", without, [])
+
+
+# Who says what out loud.
+func _test_voices() -> void:
+	var voices: Node = root.get_node("Voices")
+	_check("what's in quotes is said", voices.spoken("You get a bowl of soup.\n„Bist du neu hier?“ asks the person next to you."), PackedStringArray(["Bist du neu hier?"]))
+	_check("with a period if there's nothing", voices.spoken("„Gut“, says the manager. „Ja, gern,“ says the other one."), PackedStringArray(["Gut.", "Ja, gern."]))
+	_check("and other quotes at the end", voices.spoken("„Ich auch!” says the person."), PackedStringArray(["Ich auch!"]))
+	_check("nothing without words", voices.spoken("„…“ You nod. „ “"), PackedStringArray())
+
+	_check("a man has a man's voice", voices.speaker({ "gender": "male", "bone": [1, 2] }, "")["voice"] in voices.MEN, true)
+	var women: Dictionary = {}
+	for warm: int in range(-5, 6):
+		for light: int in range(-5, 6):
+			women[voices.speaker({ "gender": "female", "bone": [warm, light] }, "")["voice"]] = true
+	_check("women have all the women's voices", women.size() == voices.WOMEN.size() and women.keys().all(func(voice: String) -> bool: return voice in voices.WOMEN), true)
+
+	_new_life()
+	_check("nobody reads your phone to you", place.speaker(), {})
+	run.life["place"] = "cafeteria"
+	run.life["block"] = run.MIDDAY
+	_open_place()
+	var question: PackedStringArray = place.next_lines()
+	_check("the neighbor's question gets ready", question.size(), 1)
+	_check("the soup comes with it", _do("soup", "ordered"), "")
+	_check("and that's what they ask", voices.spoken(place.what_is_next() if place._neighbour_asks else "„%s“" % place._question()), question)
+	_check("after that there's nothing to get ready", place.next_lines(), PackedStringArray())
+	var saved: Dictionary = place.speaker()
+	_open_place()
+	_check("they keep their voice", place.speaker(), saved)
+
+	run.has_cashier = true
+	_new_life(true, "cashier")
+	_do("player", "goes_work")
+	run.life["person"] = _customer("thanks")
+	run.life["person"].merge({ "gender": "male", "scene": "You hold the door for someone. „Danke schön!“" }, true)
+	_check("a customer thanks the cashier", voices.spoken(place.what_is_next()), PackedStringArray(["Danke schön!"]))
+	_check("with their own voice", place.speaker()["voice"] in voices.MEN, true)
+	_new_life()
+	run.life["place"] = "interview"
+	run.life["applied"] = true
+	_open_place()
+	_check("the manager asks the first question", voices.spoken(place.opening()).size(), 1)
+	var next: String = place.next_lines()[0]
+	place.apply([{ "node": "question", "to": "answered" }])
+	_check("and the second one is ready by then", voices.spoken(place.what_is_next())[0], next)
+	run.has_cashier = false
 
 
 func _test_better_job() -> void:

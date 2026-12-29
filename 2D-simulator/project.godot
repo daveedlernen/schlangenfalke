@@ -20,6 +20,7 @@ Web="*res://shared/web.gd"
 Settings="*res://shared/settings.gd"
 Typewriter="*res://heimatlos/typewriter.gd"
 Llm="*res://shared/llm.gd"
+Voices="*res://heimatlos/voices.gd"
 Mic="*res://2d_simulator/mic.gd"
 Run="*res://heimatlos/run.gd"
 

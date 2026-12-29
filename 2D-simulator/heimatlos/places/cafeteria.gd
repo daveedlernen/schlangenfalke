@@ -17,6 +17,8 @@ const SEATS: Array[Vector2] = [
 	Vector2(-42, 21), Vector2(-22, 21), Vector2(-2, 21), Vector2(18, 21),
 	Vector2(58, 21), Vector2(78, 21), Vector2(98, 21), Vector2(118, 21),
 ]
+# Which one of them talks to you.
+const NEIGHBOUR: int = 4
 const BOWL_AT: Vector2 = Vector2(4, 22)
 # What a phone shows: you and the ones next to you.
 const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
@@ -90,6 +92,14 @@ func line(result: Dictionary, had_mistake: bool) -> String:
 		var thin: Array[String] = ["", " It's thinner than last week.", " It's mostly water.", " It's water with a carrot in it."]
 		return "You get a bowl of soup.%s" % (thin[mini(Run.weeks(), 3)])
 	return ""
+
+
+func speaker() -> Dictionary:
+	return Voices.speaker(Run.life["today"]["table"][NEIGHBOUR], Voices.CURIOUS)
+
+
+func next_lines() -> PackedStringArray:
+	return [_question()] if _is_open() and not Run.life["today"]["soup"] else []
 
 
 func opening() -> String:

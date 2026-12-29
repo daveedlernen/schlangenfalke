@@ -46,6 +46,8 @@ var speech_model: String = "voxtral"
 # Whether Heimatlos has one big button that you hold while you talk, and no text box. You can
 # only turn this on where there's debug.
 var voice_mode: bool = false
+# Whether the people in Heimatlos say their lines out loud, see voices.gd.
+var voices: bool = true
 # One of the versions in palette.gd.
 var colors: String = "muted"
 # One of the names in typewriter.gd.
@@ -75,6 +77,7 @@ func _ready() -> void:
 		if Web.has_debug():   # all the pages share what's saved
 			speech_model = _known_speech_model(Web.load_text("localStorage", SAVED_SPEECH_MODEL))
 			voice_mode = Web.load_text("localStorage", "2d_voice_mode") == "on"
+		voices = Web.load_text("localStorage", "2d_voices") != "off"
 		typewriter = _known_typewriter(Web.load_text("localStorage", "2d_typewriter"))
 		colors = _known_colors(Web.load_text("localStorage", "2d_colors"))
 		letters = _known_letters(Web.load_text("localStorage", "2d_letters"))
@@ -91,6 +94,7 @@ func _ready() -> void:
 		silence = _known_silence(str(file.get_value("speech", "silence", "")))
 		speech_model = _known_speech_model(str(file.get_value("speech", SAVED_SPEECH_MODEL, "")))
 		voice_mode = file.get_value("speech", "voice_mode", false) == true
+		voices = file.get_value("sounds", "voices", true) == true
 		typewriter = _known_typewriter(str(file.get_value("sounds", "typewriter", "")))
 		colors = _known_colors(str(file.get_value("pictures", "colors", "")))
 		letters = _known_letters(str(file.get_value("text", "letters", "")))
@@ -107,6 +111,7 @@ func save() -> void:
 		if Web.has_debug():
 			Web.save_text("localStorage", SAVED_SPEECH_MODEL, speech_model)
 			Web.save_text("localStorage", "2d_voice_mode", "on" if voice_mode else "")
+		Web.save_text("localStorage", "2d_voices", "" if voices else "off")
 		Web.save_text("localStorage", "2d_typewriter", typewriter)
 		Web.save_text("localStorage", "2d_colors", colors)
 		Web.save_text("localStorage", "2d_letters", str(letters))
@@ -121,6 +126,7 @@ func save() -> void:
 	file.set_value("speech", "silence", silence)
 	file.set_value("speech", SAVED_SPEECH_MODEL, speech_model)
 	file.set_value("speech", "voice_mode", voice_mode)
+	file.set_value("sounds", "voices", voices)
 	file.set_value("sounds", "typewriter", typewriter)
 	file.set_value("pictures", "colors", colors)
 	file.set_value("text", "letters", letters)

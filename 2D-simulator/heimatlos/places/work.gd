@@ -316,6 +316,10 @@ func finish_turn() -> void:
 	_draw_now()
 
 
+func speaker() -> Dictionary:
+	return Voices.speaker(Run.life["person"], Voices.GRATEFUL)
+
+
 func opening() -> String:
 	if not _is_serving():
 		return what_is_next()

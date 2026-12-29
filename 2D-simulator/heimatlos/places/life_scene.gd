@@ -122,6 +122,16 @@ func expected() -> PackedStringArray:
 	return result
 
 
+# Who says what's in „…“ in the text here, see speaker() in voices.gd. If it isn't anybody, it's {}.
+func speaker() -> Dictionary:
+	return {}
+
+
+# What they'll say soon, as far as that's certain, so that their voice doesn't come late.
+func next_lines() -> PackedStringArray:
+	return []
+
+
 # What you read when you get there, and when you continue a saved life there.
 func opening() -> String:
 	return ""

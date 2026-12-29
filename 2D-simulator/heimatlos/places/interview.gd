@@ -18,6 +18,9 @@ const QUESTIONS: Dictionary = {
 const BOTH_OF_YOU: Rect2 = Rect2(13, -5, 73, 69)
 const SEAT_AT: Dictionary = { true: 4, false: 12 }
 
+# What the manager can say to a good answer.
+const PRAISE: Array[String] = ["„Gut“, says the manager.", "„Sehr schön“, says the manager."]
+
 var _text: String = ""
 
 
@@ -49,7 +52,7 @@ func _question() -> String:
 
 
 func _answer() -> String:
-	_text = ["The manager nods and writes something down.", "„Gut“, says the manager.", "The manager smiles.", "„Sehr schön“, says the manager."].pick_random()
+	_text = (["The manager nods and writes something down.", "The manager smiles."] + PRAISE).pick_random()
 	_finish(true)
 	return ""
 
@@ -84,6 +87,17 @@ func _finish(was_right: bool) -> void:
 
 func line(result: Dictionary, _had_mistake: bool) -> String:
 	return _text if not _text.is_empty() else result["refused"]
+
+
+func speaker() -> Dictionary:
+	return { "voice": Voices.MANAGER, "how": Voices.STRICT }
+
+
+func next_lines() -> PackedStringArray:
+	if _is_over():
+		return []
+	var left: Array = QUESTIONS.keys().slice(Run.life["asked"] + 1, Run.QUESTIONS)
+	return PackedStringArray(left.slice(0, 1)) + Voices.spoken(" ".join(PRAISE))
 
 
 func opening() -> String:

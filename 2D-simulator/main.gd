@@ -32,6 +32,7 @@ const SCENE_SCREEN: PackedScene = preload("res://2d_simulator/scene_screen.tscn"
 @onready var silence_row: Button = $Area/MenuPanel/Rows/Silence
 @onready var speech_model_row: Button = $Area/MenuPanel/Rows/SpeechModel
 @onready var voice_mode_row: Button = $Area/MenuPanel/Rows/VoiceMode
+@onready var voices_row: Button = $Area/MenuPanel/Rows/Voices
 @onready var colors_row: Button = $Area/MenuPanel/Rows/Colors
 @onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
 @onready var debug_row: Button = $Area/MenuPanel/Rows/Debug
@@ -57,6 +58,7 @@ func _ready() -> void:
 	silence_row.pressed.connect(_toggle_picker.bind(silence_row))
 	speech_model_row.pressed.connect(_toggle_picker.bind(speech_model_row))
 	voice_mode_row.pressed.connect(_toggle_voice_mode)
+	voices_row.pressed.connect(_toggle_voices)
 	colors_row.pressed.connect(_toggle_picker.bind(colors_row))
 	typewriter_row.pressed.connect(_open_typewriters)
 	typewriter_page.closed.connect(_show_picked)
@@ -226,6 +228,7 @@ func _show(new_screen: Control, look: Theme, bar: bool) -> void:
 	silence_row.visible = send_speech_row.visible
 	speech_model_row.visible = send_speech_row.visible and Web.has_debug()
 	voice_mode_row.visible = look == HEIMATLOS_THEME and Web.has_debug()
+	voices_row.visible = look == HEIMATLOS_THEME
 	colors_row.visible = look == HEIMATLOS_THEME
 	typewriter_row.visible = look == HEIMATLOS_THEME
 	debug_row.visible = current is Schlangenfalke and Web.has_debug()
@@ -251,11 +254,15 @@ func _layout() -> void:
 	var top: float = 19 if wide else 12 if has_bar else 8
 	menu_button.position = Vector2(area.size.x - edge - menu_button.size.x, top)
 
-	for row: Button in menu_panel.get_node("Rows").get_children():
-		row.custom_minimum_size.y = 60 if wide else 54
+	var panel_top: float = 64 if not wide or area.size.y < 500 else 80
+	var rows: Array = menu_panel.get_node("Rows").get_children()
+	var shown: int = rows.filter(func(row: Button) -> bool: return row.visible).size()
+	for row: Button in rows:
+		# Lower on a phone held sideways, so that all of them fit.
+		row.custom_minimum_size.y = clampf(floorf((area.size.y - panel_top - 8) / shown), 32, 60 if wide else 54)
 	var panel_width: float = 350 if wide else area.size.x - 32
 	menu_panel.size = Vector2(panel_width, 0)
-	menu_panel.position = Vector2(area.size.x - (edge if wide else 16.0) - panel_width, 80 if wide else 64)
+	menu_panel.position = Vector2(area.size.x - (edge if wide else 16.0) - panel_width, panel_top)
 	_place_picker()
 
 	if current != null:
@@ -377,6 +384,15 @@ func _toggle_voice_mode() -> void:
 	_layout()
 
 
+func _toggle_voices() -> void:
+	Settings.voices = not Settings.voices
+	Settings.save()
+	if not Settings.voices:
+		Voices.hush()
+	_show_picked()
+	_close_picker()
+
+
 func _show_picked() -> void:
 	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
 	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
@@ -384,6 +400,7 @@ func _show_picked() -> void:
 	silence_row.get_node("Picked").text = _seconds(Settings.silence)
 	speech_model_row.get_node("Picked").text = Settings.SPEECH_MODELS[Settings.speech_model]["name"]
 	voice_mode_row.get_node("Picked").text = "On" if Settings.voice_mode else "Off"
+	voices_row.get_node("Picked").text = "On" if Settings.voices else "Off"
 	colors_row.get_node("Picked").text = Palette.ALL[Settings.colors]["name"]
 	typewriter_row.get_node("Picked").text = Typewriter.NAMES[Settings.typewriter]
 

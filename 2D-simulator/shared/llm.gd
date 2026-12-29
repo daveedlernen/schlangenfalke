@@ -3,6 +3,7 @@ extends Node
 #   check_key         does this key work?
 #   check_worker      does the Worker work, if there is one?
 #   transcribe        what you said into the mic, as text
+#   speak             a line that somebody says, as sound
 #   chat              the next answer in a conversation. The text games use this one
 # And for the games with pictures:
 #   check_sentence    the correction and the change, together
@@ -14,6 +15,8 @@ const CHAT: String = "/chat/completions"
 const KEY_INFO: String = "/key"
 const MODEL: String = "google/gemma-4-26b-a4b-it"
 const TRANSCRIBE: String = "/audio/transcriptions"
+const SPEAK: String = "/audio/speech"
+const VOICE_MODEL: String = "qwen/qwen-audio-3.1-tts-flash"
 # How many words Scribe takes in one key term.
 const MOST_WORDS: int = 5
 
@@ -72,6 +75,25 @@ func transcribe(wav: String, language: String = Settings.input_language, expecte
 	if text.is_empty():
 		return { "error": "Didn't hear any words." }
 	return { "error": "", "text": without_foreign_accents(text, language) }
+
+
+# "voice" is one of the model's voices, and "how" says in English how to talk.
+# Returns { "error", "mp3" }.
+func speak(text: String, language: String, voice: String, how: String) -> Dictionary:
+	var reply: Dictionary = await _request_with_saved_key(SPEAK, JSON.stringify({
+		"model": VOICE_MODEL,
+		"input": text,
+		"voice": voice,
+		"instructions": how,
+		"response_format": "mp3",
+		# Without this it guesses, and most of the voices also speak other languages.
+		"provider": { "options": { "alibaba": { "language_hints": [language] } } },
+	}))
+	if not reply["error"].is_empty():
+		return reply
+	if not reply["body"].has("sound"):
+		return { "error": "The voice sent back something unusable." }
+	return { "error": "", "mp3": reply["body"]["sound"] }
 
 
 # The sentences the way the speech models take them: at most 5 words in each, and without the
@@ -264,10 +286,11 @@ func chat(messages: Array, schema_name: String, schema: Dictionary, temperature:
 
 
 # Drops the request that's still going, if there is one. Whatever was waiting for
-# its answer stops there.
+# its answer stops there. Voices still get theirs, because voices.gd waits for one at a time.
 func cancel() -> void:
 	for http: Node in get_children():
-		http.queue_free()
+		if not http.is_in_group(SPEAK):
+			http.queue_free()
 
 
 # "path" is what to ask OpenRouter for, like CHAT. The Worker has the same paths.
@@ -288,7 +311,7 @@ func _request_with_saved_key(path: String, body: String) -> Dictionary:
 	return reply
 
 
-# Returns { "error", "body" }.
+# Returns { "error", "body" }. If it's sound and not JSON, the body is { "sound" }.
 func _request(url: String, key: String, method: HTTPClient.Method, body: String) -> Dictionary:
 	var headers: PackedStringArray = ["Authorization: Bearer " + key]
 	if not body.is_empty():
@@ -299,6 +322,8 @@ func _request(url: String, key: String, method: HTTPClient.Method, body: String)
 	if Web.in_browser:
 		# The browser unzips replies itself, and Godot fails when it tries again.
 		http.accept_gzip = false
+	if url.ends_with(SPEAK):
+		http.add_to_group(SPEAK)
 	add_child(http)
 	if http.request(url, headers, method, body) != OK:
 		http.queue_free()
@@ -310,12 +335,17 @@ func _request(url: String, key: String, method: HTTPClient.Method, body: String)
 	var code: int = reply[1]
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return { "error": UNREACHABLE }
+	# In a browser there's no space after the colon.
+	if code == 200 and "\n".join(reply[2]).to_lower().replace(" ", "").contains("content-type:audio/"):
+		return { "error": "", "body": { "sound": reply[3] } }
 
 	var parsed: Variant = JSON.parse_string((reply[3] as PackedByteArray).get_string_from_utf8())
 	if code == 401:   # from the Worker it's about the password
 		return { "error": KEY_REFUSED }
 	if parsed is Dictionary and parsed.has("worker"):
 		return { "error": str(parsed["worker"]) }
+	if "in_flight_budget_exhausted" in str(parsed):   # also a 402, but it's only about two requests at once
+		return { "error": "OpenRouter is busy right now." }
 	if code == 402:
 		return { "error": "This key is out of credits." }
 	if code == 429:

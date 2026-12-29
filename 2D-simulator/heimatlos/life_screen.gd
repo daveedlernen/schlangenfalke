@@ -88,6 +88,7 @@ func _ready() -> void:
 	box.editing_toggled.connect(_on_box_opened)
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
 	popup.started.connect(_start)
+	Voices.failed.connect(_on_voice_failed)
 	rulebook.opened.connect(func() -> void: scene.read_rulebook())
 	Web.hold_keyboard(true)
 	_open_place()
@@ -97,6 +98,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Voices.hush()
 	Mic.keep_open(false)
 	Llm.cancel()
 	Web.hold_keyboard(false)
@@ -206,6 +208,7 @@ func _send() -> void:
 	if busy or sentence.is_empty() or not scene.can_talk():
 		return
 	var is_timed: bool = scene.is_timed()
+	Voices.hush()
 	_set_busy(true)
 	_set_box("")
 	has_talked = true
@@ -258,6 +261,7 @@ func _send() -> void:
 
 func _on_talking(status: String) -> void:
 	if talk_status.is_empty():
+		Voices.hush()
 		text_before_talking = box.text
 		_set_box("")
 	talk_status = status
@@ -312,6 +316,7 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 			return
 		line = written["text"]
 	text.show_text(output, line)
+	Voices.say(line, scene.speaker())
 
 
 # Your sentence took you somewhere else. You read what it's like there.
@@ -321,7 +326,9 @@ func _leave_place(output: RichTextLabel) -> void:
 		day_over.emit()
 		return
 	_open_place()
-	text.show_text(output, scene.opening())
+	var opening: String = scene.opening()
+	text.show_text(output, opening)
+	Voices.say(opening, scene.speaker())
 	output.visible = not output.text.is_empty()
 	_show_life()
 	layout(wide)
@@ -346,6 +353,12 @@ func _finish_turn(turn: VBoxContainer) -> void:
 func _add_next(turn: VBoxContainer, next: String) -> void:
 	if not next.is_empty():
 		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
+		Voices.say(next, scene.speaker())
+
+
+# You can still read what they say, so this only adds why you don't hear it.
+func _on_voice_failed(problem: String) -> void:
+	text.show_problem(text.add_line(text.turns.get_child(-1), "", TurnList.GREY, TurnList.TYPED_SIZE), problem)
 
 
 # You've read the popup and hit Start.
@@ -433,6 +446,7 @@ func _show_life() -> void:
 	phrase_menu.visible = not is_bedtime
 	phrase_menu.show_phrases(scene.phrases())
 	talk_button.expected = scene.expected()
+	Voices.get_ready(scene.next_lines(), scene.speaker())
 	rulebook.show_rules(scene.rulebook())
 	_show_tags()
 
