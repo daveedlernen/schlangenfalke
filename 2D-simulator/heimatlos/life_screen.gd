@@ -29,8 +29,6 @@ const BIG_BUTTON_SIZE: float = 143
 const BIG_BUTTON_GAP: float = 8
 # How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
 const LETTER_STEP: float = 0.1
-# How long you still see your last shift when your life is over.
-const READ_SECONDS: float = 1.5
 # The letters on a label in a dark color, and how small the ones on any label can get.
 const TAG_LETTERS: Color = Color("fbf0d2")
 const SMALLEST_TAG: int = 10
@@ -429,7 +427,6 @@ func _show_result(result: Dictionary) -> void:
 	status.show_shift(result["earned"], not Run.has_hunger)
 	await status.finished
 	if Run.is_over():
-		await get_tree().create_timer(READ_SECONDS).timeout
 		day_over.emit()
 	elif scene == its_scene and turn == text.turns.get_child(-1):   # you haven't said anything yet
 		_add_next(turn, scene.what_is_next())
