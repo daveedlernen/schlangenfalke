@@ -173,3 +173,10 @@ Bastian, Heike, man: Ich liebe deine Krawatte!
 Jannik, Birgit, man: Ich liebe dein Kopftuch!
 Tobias, Johanna, woman: Ich liebe dein Stirnband!
 Reinhard, Annika, woman: Ich liebe dein Halstuch!
+Bastian, Franziska, woman: Tolles Stirnband!
+Josef, Miriam, woman: Toller Choker!
+Florian, Heidi, man: Tolle Haarschleife!
+Josef, Franziska, man: Tolle Blume!
+Fabian, Miriam, man: Tolle Krawatte!
+Tobias, Johanna, woman: Tolles Kopftuch!
+Hendrik, Birgit, man: Tolles Halstuch!

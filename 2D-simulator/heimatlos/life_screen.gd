@@ -52,6 +52,7 @@ const SMALLEST_TAG: int = 10
 @onready var popup: Control = $Popup
 @onready var bubble: Control = $SpeechBubble
 @onready var timer: Control = $Timer
+@onready var spotlight: ColorRect = $Spotlight
 
 var scene: LifeScene
 var wide: bool = true
@@ -71,6 +72,8 @@ var talk_status: String = ""
 var sends_what_you_say: bool = false
 # In voice mode, you've brought the box back to type a sentence.
 var is_typing: bool = false
+# What you have to hit before anything else works, see tip() in places/life_scene.gd, or "".
+var needs: String = ""
 
 
 func _ready() -> void:
@@ -89,6 +92,7 @@ func _ready() -> void:
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
 	popup.started.connect(_start)
 	rulebook.opened.connect(func() -> void: scene.read_rulebook())
+	phrase_menu.opened.connect(func() -> void: scene.read_phrases())
 	Web.hold_keyboard(true)
 	_open_place()
 	_add_next(text.new_turn(), scene.opening())
@@ -137,10 +141,12 @@ func _resize_text(event: InputEventMouseButton) -> void:
 func _process(delta: float) -> void:
 	stats_menu.visible = scene.is_timed() and not popup.visible
 	rulebook.visible = stats_menu.visible
-	var has_room_for_tip: bool = rulebook.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
-	tip.show_tip(scene.tip() if has_room_for_tip else {})
-	timer.visible = scene.seconds_left() > 0 and not popup.visible
-	timer.show_running(not busy and not scene.is_clock_stopped())
+	var has_room_for_tip: bool = not popup.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
+	var help: Dictionary = scene.tip() if has_room_for_tip else {}
+	tip.show_tip(help)
+	_set_needs(help.get("needs", ""))
+	timer.visible = scene.seconds_left() > 0 and not scene.is_timer_hidden() and not popup.visible
+	timer.show_running(not busy and not scene.is_clock_stopped() or needs == "next")
 	if not timer.visible or busy:
 		return
 	var clock: String = Run.clock()
@@ -154,10 +160,26 @@ func _process(delta: float) -> void:
 		_stop_talking("")
 
 
+func _set_needs(now: String) -> void:
+	if now == needs:
+		return
+	needs = now
+	phrase_menu.mark(needs == "phrases")
+	match needs:
+		"phrases":
+			_close_keyboard()
+			spotlight.show_only([phrase_menu, tip], phrase_menu.button, false)
+		"next":
+			spotlight.show_only([timer, tip, send_button], send_button, true)
+		_:
+			spotlight.show_only([], null, false)
+	_show_whether_you_can_type()
+
+
 # Against the clock you can't, from when you hit Send until what comes next. You also can't
-# while you talk.
+# while you talk, or while everything is dark.
 func _can_type() -> bool:
-	return not talk_button.is_talking and not scene.is_feedback() and not (busy and scene.is_timed())
+	return not talk_button.is_talking and not scene.is_feedback() and not (busy and scene.is_timed()) and needs.is_empty()
 
 
 # Voice mode, unless you've brought the box back.
@@ -245,7 +267,7 @@ func _send() -> void:
 		before = before.slice(-3)
 
 	if Run.life["place"] != place:
-		_leave_place(output)
+		_leave_place()
 	else:
 		await _write(output, sentence, had_mistake, result)
 		if scene.is_feedback():
@@ -268,7 +290,7 @@ func _on_talking(status: String) -> void:
 
 func _on_heard(said: String) -> void:
 	var sends_now: bool = sends_what_you_say or Settings.send_speech or _has_big_button()
-	_stop_talking(said)
+	_stop_talking(scene.heard(said))
 	if sends_now:
 		_send()
 
@@ -294,13 +316,17 @@ func _stop_talking(new_text: String) -> void:
 func _new_turn(sentence: String) -> VBoxContainer:
 	var turn: VBoxContainer = text.new_turn()
 	text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
-	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
+	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText").name = "Typed"
 	return turn
 
 
-# You've read the feedback.
+# You've read the feedback, or whatever else there was.
 func _next() -> void:
-	_finish_turn(text.new_turn())
+	if scene.go_on():
+		_show_life()
+		layout(wide)
+	else:
+		_finish_turn(text.new_turn())
 
 
 # The text for what happened. A place has some of it ready.
@@ -315,20 +341,21 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 	text.show_text(output, line)
 
 
-# Your sentence took you somewhere else. You read what it's like there.
-func _leave_place(output: RichTextLabel) -> void:
+# Your sentence took you somewhere else. You read what it's like there, and nothing from before.
+func _leave_place() -> void:
 	scene.finish_turn()
 	if Run.life["place"] == "bed":
 		day_over.emit()
 		return
 	_open_place()
-	text.show_text(output, scene.opening())
-	output.visible = not output.text.is_empty()
+	text.clear()
+	_add_next(text.new_turn(), scene.opening())
 	_show_life()
 	layout(wide)
 
 
-# Time passes, and that can end the evening or close the place you're in.
+# Time passes, and that can end the evening or close the place you're in. Then you're somewhere
+# else, and you still read what happened with your sentence, but not the sentence.
 func _finish_turn(turn: VBoxContainer) -> void:
 	var place: String = Run.life["place"]
 	scene.finish_turn()
@@ -338,14 +365,19 @@ func _finish_turn(turn: VBoxContainer) -> void:
 		is_bedtime = true
 	elif Run.life["place"] != place:
 		_open_place()
+		text.clear(turn)
+		if turn.has_node("Typed"):
+			turn.get_node("Typed").hide()
 		next = scene.opening()
 	_add_next(turn, next)
 	_show_life()
 	layout(wide)
 
 
+# If you've just read the same, it isn't there twice.
 func _add_next(turn: VBoxContainer, next: String) -> void:
-	if not next.is_empty():
+	var is_there: bool = turn.get_child_count() > 0 and turn.get_child(0).text == next
+	if not next.is_empty() and not is_there:
 		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
 
 
@@ -432,7 +464,7 @@ func _show_stats() -> void:
 func _show_life() -> void:
 	_show_stats()
 	phrase_menu.visible = not is_bedtime
-	phrase_menu.show_phrases(scene.phrases())
+	phrase_menu.show_phrases(scene.phrases(), scene.new_phrase())
 	talk_button.expected = scene.expected()
 	rulebook.show_rules(scene.rulebook())
 	_show_tags()
@@ -491,6 +523,9 @@ func _set_busy(now_busy: bool) -> void:
 func _show_whether_you_can_type() -> void:
 	box.theme_type_variation = &"" if _can_type() else &"InertBox"
 	paste_button.set_active(_can_type())
+	# A tap would open the phone's keyboard. If that's already open, it stays open for what comes next.
+	var ignores_taps: bool = not _can_type() and DisplayServer.is_touchscreen_available()
+	box.mouse_filter = MOUSE_FILTER_IGNORE if ignores_taps else MOUSE_FILTER_STOP
 	# Words for nobody would wait in the box, but with the big button there isn't one.
 	var is_heard: bool = scene.can_talk() or not _has_big_button()
 	talk_button.set_active(_can_type() and not busy and is_heard)
@@ -516,7 +551,7 @@ func layout(is_wide: bool) -> void:
 	var is_feedback: bool = scene.is_feedback()
 	send_button.text = "Go to bed" if is_bedtime else "Next" if is_feedback else "Send" if wide or is_timed else "↑"
 	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
-	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed else 24)
+	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed or is_feedback else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
 	is_typing = is_typing and Settings.voice_mode
 	Mic.keep_open(Settings.voice_mode)
@@ -574,7 +609,7 @@ func layout(is_wide: bool) -> void:
 		var top: float = text.position.y + text_height
 		_layout_bottom(Rect2(0, top, size.x, size.y - top))
 	else:
-		var send_width: float = 74 if is_timed else 46
+		var send_width: float = 74 if is_timed or is_feedback else 46
 		var room: float = size.y - status_height - 60
 		var picture_height: float = minf(size.x * 400 / 390, room - minf(TEXT_HEIGHT, room * 0.4))
 		var text_height: float = room - picture_height
@@ -602,7 +637,10 @@ func layout(is_wide: bool) -> void:
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
 	rulebook.layout(wide, phrases, size.y)
-	tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
+	if is_timed:
+		tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
+	else:   # there's no button with the rulebook, and nobody to read about
+		tip.layout(Rect2(rulebook.button.position - Vector2(tip.GAP, 0), Vector2.ZERO), picture.size, picture.size.y)
 	if wide:
 		timer.layout(0, picture.size.x, phrases)
 	else:
@@ -633,7 +671,7 @@ func _layout_bottom(part: Rect2) -> void:
 	var middle: Vector2 = part.get_center() - Vector2(0, 5)
 	var button_size: float = minf(BIG_BUTTON_SIZE, part.size.y - BIG_BUTTON_GAP * 2)
 	for other: Control in [equalizer, keyboard_button, send_button]:
-		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed():
+		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed() and not scene.is_feedback():
 			continue
 		var nearest: Vector2 = middle.clamp(other.position, other.position + other.size)
 		button_size = minf(button_size, (middle.distance_to(nearest) - BIG_BUTTON_GAP) * 2)

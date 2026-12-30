@@ -325,6 +325,10 @@ anti_aliasing = false
 bg_color = Color(0.2902, 0.1647, 0.1333, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="phrase_new"]
+bg_color = Color(0.8118, 0.5608, 0.1098, 1)
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="phrase_header_hover"]
 bg_color = Color(0.3725, 0.2196, 0.1725, 1)
 anti_aliasing = false
@@ -487,6 +491,11 @@ BigTalkButton/styles/pressed = SubResource("nothing")
 BigTalkButton/styles/hover_pressed = SubResource("nothing")
 BigTalkButton/styles/disabled = SubResource("nothing")
 BigTalkButton/styles/focus = SubResource("nothing")
+GoldButton/base_type = &"Button"
+GoldButton/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
+GoldButton/colors/font_hover_color = Color(0.07059, 0.04314, 0.0549, 1)
+GoldButton/styles/normal = SubResource("dark_on")
+GoldButton/styles/hover = SubResource("dark_on")
 NextButton/base_type = &"SendButton"
 NextButton/colors/font_color = Color(0.07059, 0.04314, 0.0549, 1)
 NextButton/colors/font_hover_color = Color(0.07059, 0.04314, 0.0549, 1)
@@ -586,6 +595,8 @@ PhraseRow/styles/hover = SubResource("phrase_on")
 PhraseRow/styles/pressed = SubResource("phrase_on")
 PhraseRow/styles/hover_pressed = SubResource("phrase_on")
 PhraseRow/styles/disabled = SubResource("phrase")
+NewPhraseRow/base_type = &"PhraseRow"
+NewPhraseRow/styles/normal = SubResource("phrase_new")
 GermanRow/base_type = &"PhraseRow"
 GermanRow/styles/hover = SubResource("row_hover")
 GermanRow/styles/pressed = SubResource("row_on")

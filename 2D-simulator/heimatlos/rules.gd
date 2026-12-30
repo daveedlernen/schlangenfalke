@@ -32,9 +32,9 @@ const HAT_PICTURE: String = "bowler"
 # The compliments. The first one is the one you learn first, see tutorial().
 const HAT_WAYS: Array[String] = ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]
 const ITEM_WAYS: Dictionary = {
-	"der": ["Schöner %s!", "Ich liebe deinen %s!"],
-	"die": ["Schöne %s!", "Ich liebe deine %s!"],
-	"das": ["Schönes %s!", "Ich liebe dein %s!"],
+	"der": ["Schöner %s!", "Toller %s!", "Ich liebe deinen %s!"],
+	"die": ["Schöne %s!", "Tolle %s!", "Ich liebe deine %s!"],
+	"das": ["Schönes %s!", "Tolles %s!", "Ich liebe dein %s!"],
 }
 
 
@@ -128,31 +128,32 @@ static func _letters(sentence: String) -> String:
 		return "tschuess" if word == "tschues" else word))
 
 
-# What you learn with the first customer on a level:
-#   text    who it's about
-#   says    what you can say to them
-#   others  that there are other ways, for after that
-static func tutorial() -> Dictionary:
+# What you learn on a level, with one customer after the other. Until it's over there's no timer,
+# and everyone who comes is someone the new rule is about. For each customer there's a tip, see
+# tip() in places/life_scene.gd, and it can also have the "phrase" that's marked in the list.
+static func tutorial() -> Array[Dictionary]:
 	match level():
 		1:
-			return {
-				"text": "A customer is coming in. Say:", "says": "Hallo!",
-				"others": "There are other ways to say hello. Check Phrases.",
-			}
+			return [
+				{ "text": "A customer is coming in. Say:", "says": "Hallo!" },
+				_look_up("There are other ways to say hello.", "Say hello"),
+				{ "text": "You have 1 minute to say hello to as many customers as you can.", "says": "", "needs": "next" },
+			]
 		2:
-			return {
-				"text": "A customer is leaving. Say:", "says": "Tschüss!",
-				"others": "There are other ways to say goodbye. Check Phrases.",
-			}
+			return [
+				{ "text": "A customer is leaving. Say:", "says": "Tschüss!" },
+				_look_up("There are other ways to say goodbye.", "Say goodbye"),
+			]
 		3:
-			return {
-				"text": "This customer has a hat. Say:", "says": HAT_WAYS[0],
-				"others": "There are other ways to say it. Check Phrases.",
-			}
-	return {
-		"text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0],
-		"others": "There's another way to say it. Check Phrases.",
-	}
+			return [
+				{ "text": "This customer has a hat. Say:", "says": HAT_WAYS[0] },
+				{ "text": "Remember, you can find other ways to say it in the phrasebook.", "says": "" },
+			]
+	return [{ "text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0] }]
+
+
+static func _look_up(text: String, phrase: String) -> Dictionary:
+	return { "text": text + " Check the phrasebook. Try them out!", "says": "", "needs": "phrases", "phrase": phrase }
 
 
 # The rulebook, as a list of parts: { "title", "rules" }. Each rule has:

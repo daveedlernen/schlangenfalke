@@ -10,6 +10,8 @@ var wide_size: Vector2 = Vector2.ZERO
 var name_columns: int = 1
 # The card above all the others, or null.
 var big_card: MenuCard = null
+# The small button below all the cards, or null.
+var small_button: Button = null
 
 @onready var bar: TitleBar = $Bar
 @onready var cards: GridContainer = $Cards
@@ -55,6 +57,15 @@ func add_big_card(card_name: String, picture: Texture2D, picked: Callable) -> vo
 	add_child(big_card)
 
 
+# A button that doesn't open anything, so it looks like the ones in the games and not like a card.
+func add_small_button(text: String, picked: Callable) -> void:
+	small_button = Button.new()
+	small_button.text = text
+	small_button.focus_mode = Control.FOCUS_NONE
+	small_button.pressed.connect(picked)
+	add_child(small_button)
+
+
 func _new_card(card_name: String, picked: Callable, type: StringName) -> MenuCard:
 	var card: MenuCard = CARD.instantiate()
 	card.theme_type_variation = type
@@ -90,14 +101,21 @@ func layout(wide: bool) -> void:
 # The cards below each other, with the name next to the picture.
 func _show_rows(wide: bool, card_height: float, gap: float, font_size: int, columns: int = 1) -> void:
 	var rows: int = ceili(cards.get_child_count() / float(columns))
+	# Closer together in a low window, so that there's room for the names above the small button.
+	var is_tight: bool = small_button != null and size.y < (800 if wide else 700)
+	if is_tight:
+		gap = 10 if wide else 8
 	var gaps: float = gap * (rows - 1)
 	var big_height: float = 0
 	if big_card != null:
 		big_height = minf(125, size.y * 0.2)
 		big_card.show_as_row(big_height, 23, 18)
 		gaps += gap
+	var button_room: float = 0
+	if small_button != null:
+		button_room = 120 if wide and not is_tight else 80
 	# Smaller on a phone held sideways, so every card fits.
-	card_height = minf(card_height, (size.y - bar.size.y - big_height - gaps - 40) / rows)
+	card_height = minf(card_height, (size.y - bar.size.y - big_height - gaps - 40 - button_room) / rows)
 	for card: MenuCard in cards.get_children():
 		card.show_as_row(card_height, font_size, 32 if wide and columns == 1 else 18)
 	_place_cards(columns, gap, Vector2(minf(760, size.x - 64) if wide else size.x - 32, big_height + rows * card_height + gaps))
@@ -108,6 +126,10 @@ func _show_rows(wide: bool, card_height: float, gap: float, font_size: int, colu
 		big_card.size = Vector2(cards.size.x, big_height)
 		cards.position.y += big_height + gap
 		cards.size.y -= big_height + gap
+	if small_button != null:
+		small_button.add_theme_font_size_override("font_size", 18 if wide else 16)
+		small_button.size = Vector2(210, 46) if wide else Vector2(184, 44)
+		small_button.position = Vector2((size.x - small_button.size.x) / 2, cards.position.y + cards.size.y + (18 if is_tight else 34 if wide else 30))
 
 
 # Two cards next to each other, with the wide pictures. One without a picture is as low as

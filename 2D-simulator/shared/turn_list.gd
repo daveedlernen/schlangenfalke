@@ -42,6 +42,14 @@ func new_turn() -> VBoxContainer:
 	return turn
 
 
+# Takes away all turns, or all but this one.
+func clear(but: VBoxContainer = null) -> void:
+	for old: Control in turns.get_children():
+		if old != but:
+			turns.remove_child(old)
+			old.queue_free()
+
+
 # "line" can have BBCode in it. For anything that was typed or written, use plain().
 func add_line(turn: VBoxContainer, line: String, color: Color, sizes: Array[int], type: StringName = &"") -> RichTextLabel:
 	var label: RichTextLabel = RichTextLabel.new()

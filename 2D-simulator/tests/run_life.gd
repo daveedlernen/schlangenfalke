@@ -6,7 +6,7 @@ extends SceneTree
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
 # PACE=8 lets them take 8 seconds for each customer as a greeter.
 
-const ALL_TIPS: PackedStringArray = ["level_1", "level_2", "level_3", "level_4"]
+const ALL_TIPS: PackedStringArray = ["kitchen", "lunch", "level_1", "level_2", "level_3", "level_4"]
 
 var run: Node
 var place: Node = null
@@ -40,6 +40,9 @@ func _start() -> void:
 	_test_rules()
 	_test_levels()
 	_test_tips()
+	_test_kitchen()
+	_test_lunch()
+	_test_joker()
 	_test_clothes()
 	_test_debug()
 	_test_sounds()
@@ -98,7 +101,8 @@ func _open_place() -> void:
 		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
 		root.add_child(place)
 		if not place.can_talk():
-			place._first_person()   # the greeter is alone until Start and a moment after
+			place.begin()   # the greeter is alone until Start and a moment after
+			place._first_person()
 
 
 func _customer(kind: String) -> Dictionary:
@@ -162,6 +166,7 @@ func _serve() -> void:
 func _pass_time(seconds: float) -> void:
 	place.pass_time(seconds)
 	if not place.can_talk():
+		place.begin()
 		place._first_person()
 
 
@@ -358,6 +363,7 @@ func _test_greeter() -> void:
 	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
 	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
 	_check("the screen holds still during the shift", place.is_timed(), true)
+	place.begin()
 	place._first_person()
 	_check("the LLM doesn't know what time it is", "\n".join(place.describe()).contains(run.clock()), false)
 	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
@@ -454,9 +460,11 @@ func _test_levels() -> void:
 	place.pass_time(60)
 	_check("then it stops for level 2", [rules.level(), place.seconds_left(), said], [2, 60.0, ["stopped"]])
 	_check("with a new rule", [place.introduction()["title"], place.introduction()["button"]], ["A new rule", "Continue"])
+	place.begin()
 	place._first_person()
 	_check("and first someone who leaves", run.life["person"]["kind"], "leaves")
 	_check("after that there are both", _kinds(40), ["arrives", "leaves"])
+	_check("in any order, also two who leave", _pairs(100), [["arrives", "arrives"], ["arrives", "leaves"], ["leaves", "arrives"], ["leaves", "leaves"]])
 	_check("the rulebook has both rules", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves."])
 	place.pass_time(60)
 	_check("then it's lunch", [place.is_timed(), place.what_is_next()], [false, "It's your lunch break. You can go to the cafeteria."])
@@ -503,7 +511,14 @@ func _test_levels() -> void:
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = ["choker"]
 	_check("the right words, however punctuated", ["Schöner Choker!", "ich liebe, deinen choker.", "Schoener Choker", "Schöne Choker!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
-	_check("they're in the list too", _ways()[-1], ["Schöner Choker!", "Ich liebe deinen Choker!"])
+	_check("they're in the list too", _ways()[-1], ["Schöner Choker!", "Toller Choker!", "Ich liebe deinen Choker!"])
+	var others: Dictionary = {}
+	for thing: String in rules.ITEMS:
+		others[thing] = rules.ways(thing)[1]
+	_check("the second one goes with each noun", others, {
+		"choker": "Toller Choker!", "hair_bow": "Tolle Haarschleife!", "flower": "Tolle Blume!", "tie": "Tolle Krawatte!",
+		"headscarf": "Tolles Kopftuch!", "headband": "Tolles Stirnband!", "neckerchief": "Tolles Halstuch!",
+	})
 
 	_start_shift(3)
 	_check("the third shift is level 4 for two minutes", [rules.level(), place.seconds_left(), place.introduction().has("rules")], [4, 120.0, false])
@@ -549,6 +564,18 @@ func _kinds(tries: int) -> Array:
 	return result
 
 
+# Who comes after whom.
+func _pairs(tries: int) -> Array:
+	var pairs: Dictionary = {}
+	for i: int in tries:
+		var before: String = run.life["person"]["kind"]
+		place._next_person()
+		pairs[[before, run.life["person"]["kind"]]] = true
+	var result: Array = pairs.keys()
+	result.sort()
+	return result
+
+
 func _right_for(kind: String, wears: Array) -> Array:
 	run.life["person"] = _customer(kind)
 	run.life["person"]["wears"] = wears
@@ -582,59 +609,218 @@ func _test_tips() -> void:
 	var settings: Node = root.get_node("Settings")
 	var levels: Array = [
 		{
-			"wrong": "Tschüss!", "after": "There are other ways to say hello. Check Phrases.",
+			"wrong": "Tschüss!", "kind": "arrives", "phrase": "Say hello",
 			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
+			"then": "There are other ways to say hello. Check the phrasebook. Try them out!",
 		},
 		{
-			"wrong": "Hallo!", "after": "There are other ways to say goodbye. Check Phrases.",
+			"wrong": "Hallo!", "kind": "leaves", "phrase": "Say goodbye",
 			"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
+			"then": "There are other ways to say goodbye. Check the phrasebook. Try them out!",
 		},
 		{
-			"wrong": "Guten Tag!", "after": "There are other ways to say it. Check Phrases.",
+			"wrong": "Guten Tag!", "kind": "arrives", "phrase": "",
 			"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
+			"then": "Remember, you can find other ways to say it in the phrasebook.",
 		},
 		{
-			"wrong": "Super Hut!", "after": "There's another way to say it. Check Phrases.",
-			"right": ["Schönes Halstuch!", "Ich liebe dein Halstuch!", "Schoenes Halstuch"],
+			"wrong": "Super Hut!", "kind": "leaves", "phrase": "",
+			"right": ["Schönes Halstuch!", "Tolles Halstuch!", "Ich liebe dein Halstuch!", "Schoenes Halstuch"],
+			"then": "",
 		},
 	]
 	for level: int in range(1, 5):
 		var words: Dictionary = levels[level - 1]
+		var tip_name: String = "level_%d" % level
 		_start_tutorial(level)
 		var name: String = "tutorial %d: " % level
-		var money: int = run.life["money"]
-		_check(name + "you read what to say", place.tip().get("says"), words["right"][0])
-		place.pass_time(20)
-		_check(name + "the time stands still", [place.seconds_left(), place.is_clock_stopped()], [60.0, true])
-		_say(words["wrong"])
-		_check(name + "something else isn't enough", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
-		var before: Dictionary = run.life["person"]
-		place.finish_turn()
-		_check(name + "they're still there, with the tip", [run.life["person"] == before, place.tip().get("says")], [true, words["right"][0]])
-		place.apply_mistake()
-		place.finish_turn()
-		_check(name + "also after a mistake", [run.life["person"] == before, place.tip().get("says")], [true, words["right"][0]])
-		_say(words["right"][0])
-		_check(name + "the right words count", [run.life["money"] - money, place.is_clock_stopped()], [1, false])
-		_check(name + "then you read that there are other ways", place.tip().get("text"), words["after"])
-		place.finish_turn()
-		_check(name + "and the next one comes", [run.life["person"] == before, run.life["person"].has("tutorial"), run.needs_tip("level_%d" % level)], [false, false, false])
+		_check(name + "you read what to say", [place.tip().get("says"), place.tip().has("needs"), place.new_phrase()], [words["right"][0], false, ""])
+		_check_lesson(name, words, 0)
+		if words["then"].is_empty():
+			_check(name + "after that it's over", [place.tip(), run.needs_tip(tip_name)], [{}, false])
+		else:
+			_check(name + "the next one is there for the other ways", place.tip().get("text"), words["then"])
+			var is_dark: bool = not words["phrase"].is_empty()
+			_check(name + "and you have to look them up, or not", [place.tip().get("needs", "") == "phrases", place.new_phrase()], [is_dark, words["phrase"]])
+			_check(name + "it isn't over yet", run.needs_tip(tip_name), true)
+			place.read_phrases()
+			_check(name + "once you've looked, you can just talk", place.tip().is_empty(), is_dark)
+			_check_lesson(name, words, 1)
+		if level == 1:
+			var before: Dictionary = run.life["person"]
+			_check(name + "the third one shows you the timer", [place.tip().get("needs"), place.is_timer_hidden(), place.is_clock_stopped(), place.is_feedback()], ["next", false, true, true])
+			_check(name + "with a text", place.tip().get("text"), "You have 1 minute to say hello to as many customers as you can.")
+			_check(name + "it still isn't over", run.needs_tip(tip_name), true)
+			_check(name + "Next is only for that", [place.go_on(), run.life["person"] == before, place.is_feedback(), place.tip()], [true, true, false, {}])
+		_check(name + "then there's a timer, and the time starts", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [false, false, 60.0])
+		_check(name + "you know it for good", run.needs_tip(tip_name), false)
+		place.pass_time(1)
+		_check(name + "the time goes by", place.seconds_left(), 59.0)
+		_check(name + "the next Next is a normal one", place.go_on(), false)
 		for way: String in words["right"].slice(1):
 			_start_tutorial(level)
+			var money: int = run.life["money"]
 			_say(way)
-			_check(name + way, [run.life["money"] - money, place.tip().get("text")], [1, words["after"]])
+			_check(name + way, [run.life["money"] - money, place.is_feedback()], [1, true])
+
+	_start_tutorial(1)
+	_say("Hallo!")
+	place.finish_turn()
+	_open_place()
+	_check("if you come back in the middle, it starts over", [place.tip().get("says"), place.is_timer_hidden()], ["Hallo!", true])
+	place._get_ready()
+	place.begin()
+	_check("there's no timer before the first customer either", [place.is_timer_hidden(), place.is_clock_stopped(), place.tip()], [true, true, {}])
 
 	settings.tips = ALL_TIPS
 	_start_shift(1)
-	_check("in the next life you know that", [place.tip(), "good_day" in place.right_words()], [{}, true])
+	_check("in the next life you know that", [place.tip(), "good_day" in place.right_words(), place.is_timer_hidden()], [{}, true, false])
 	_start_shift(2)
 	_check("but the rulebook still has a tip for a new rule", place.tip().get("text"), "Check the rulebook to see what to say.")
+	_check("and nothing goes dark", place.tip().has("needs"), false)
+	_check("you see the timer right away", [place.is_timer_hidden(), place.is_clock_stopped()], [false, false])
 	_check("which is marked there", place.rulebook()[0]["rules"].map(func(rule: Dictionary) -> bool: return rule.get("is_marked", false)), [false, false, true])
 	place.read_rulebook()
 	_check("until you open it", place.tip(), {})
 	run.start_made_up_life("greeter")
 	_check("the debug list still shows them", run.needs_tip("level_1"), true)
 	run.back_to_your_life()
+
+	_new_life()
+	run.life["money"] = 77
+	var expected: Dictionary = run.life.duplicate(true)
+	expected["tips"] = []
+	_check("before you clear them, you know them all", run.life["tips"], Array(ALL_TIPS))
+	run.clear_tips()
+	_check("clearing them changes nothing else in your life", run.life, expected)
+	run.life["block"] = run.MIDDAY
+	_do("player", "goes_work")
+	_check("then they come back in your life", place.tip().get("says"), "Hallo!")
+	_new_life()
+	_check("and in a new one", Array(ALL_TIPS).all(run.needs_tip), true)
+	run.life = {}
+	run.clear_tips()
+	_check("you don't need a life for that", run.life, {})
+	settings.tips = ALL_TIPS
+
+
+# One customer of a tutorial, who gets something wrong first, then a mistake, and then one of the
+# right ways.
+func _check_lesson(name: String, words: Dictionary, which: int) -> void:
+	var tip: Dictionary = place.tip()
+	var money: int = run.life["money"]
+	var before: Dictionary = run.life["person"]
+	name += "customer %d: " % (which + 1)
+	_check(name + "it's someone the rule is about", before["kind"], words["kind"])
+	place.pass_time(20)
+	_check(name + "there's no timer, and the time stands still", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [true, true, 60.0])
+	_say(words["wrong"])
+	_check(name + "something else isn't enough", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
+	place.finish_turn()
+	_check(name + "they're still there, with the tip", [run.life["person"] == before, place.tip()], [true, tip])
+	place.apply_mistake()
+	place.finish_turn()
+	_check(name + "also after a mistake", [run.life["person"] == before, place.tip()], [true, tip])
+	_say(words["right"][which])
+	_check(name + "the right words count", run.life["money"] - money, 1)
+	_check(name + "you read how it went, still without a timer", [place.is_feedback(), place.tip(), place.is_timer_hidden(), place.is_clock_stopped()], [true, {}, true, true])
+	_check(name + "and Next brings the next one", place.go_on(), false)
+	place.finish_turn()
+	_check(name + "who is someone else", run.life["person"] == before, false)
+
+
+# Your very first morning.
+func _test_kitchen() -> void:
+	var settings: Node = root.get_node("Settings")
+	settings.tips = []
+	_new_life()
+	_check("the kitchen: first there's only something to read", [place.is_feedback(), place.tip(), place.opening()], [true, {}, "The house is empty, and you're hungry. There's one apple in the fridge."])
+	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Say:", "says": "Ich esse den Apfel." }])
+	for change: Dictionary in [{ "node": "player", "to": "goes_work" }, { "node": "apple", "to": "given_to_cat" }, { "node": "fridge", "to": "closed" }]:
+		var result: Dictionary = place.apply([change])
+		_check("the kitchen: not %s" % change["to"], [place.line(result, false), run.life["place"], run.life["fridge_open"]], ["The apple is still in the fridge.", "home", true])
+		place.finish_turn()
+	place.line(place.apply_mistake(), true)
+	place.finish_turn()
+	_check("the kitchen: that takes no time", [run.clock(), place.tip().get("says")], ["06:00", "Ich esse den Apfel."])
+	var eaten: Dictionary = place.apply([{ "node": "apple", "to": "eaten" }])
+	_check("the kitchen: only eating the apple counts", [place.line(eaten, false), run.life["fridge"]], ["You eat the apple. You are full now.", {}])
+	_check("the kitchen: and that's true", place._how_hungry(), "full")
+	place.finish_turn()
+	_check("the kitchen: you read that", [place.is_feedback(), place.tip(), run.clock()], [true, {}, "06:24"])
+	_check("the kitchen: then you have to look up how to get to work", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }])
+	_check("the kitchen: which is marked", [place.new_phrase(), _list().any(func(phrase: String) -> bool: return phrase.begins_with(place.new_phrase()))], ["Go to work", true])
+	_open_place()
+	_check("the kitchen: also if you come back", [place.tip().get("needs"), run.needs_tip("kitchen")], ["phrases", true])
+	place.read_phrases()
+	_check("the kitchen: once you've looked, it's over", [place.tip(), place.is_feedback(), run.needs_tip("kitchen")], [{}, false, false])
+	_do("book", "read")
+	_check("the kitchen: and you can do what you want", [run.life["today"]["book"], place.new_phrase()], [true, ""])
+	settings.tips = ALL_TIPS
+	_new_life()
+	_check("the kitchen: in the next life you know that", [place.is_feedback(), place.tip()], [false, {}])
+	run.start_made_up_life("greeter")
+	_open_place()
+	_check("the kitchen: the debug list still shows it", place.is_feedback(), true)
+	run.back_to_your_life()
+	settings.tips = []
+	_new_life()
+	run.life["day"] = 2
+	_open_place()
+	_check("the kitchen: it's only on the first day", [place.is_feedback(), place.tip()], [false, {}])
+	settings.tips = ALL_TIPS
+
+
+# Your very first lunch break.
+func _test_lunch() -> void:
+	const LUNCH: String = "It's your lunch break. You can go to the cafeteria."
+	const REMINDER: String = "Remember, the phrasebook shows you where you can go and what you can do there."
+	var settings: Node = root.get_node("Settings")
+	for job: String in ["greeter", "guard"]:
+		settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+		_new_life()
+		run.life["job"] = job
+		_do("player", "goes_work")
+		var name: String = "the first lunch break as a %s: " % job
+		_check(name + "there's no reminder during the shift", place.tip().get("text") == REMINDER, false)
+		while place._is_serving():
+			_serve()
+		var clock: String = run.clock()
+		_check(name + "what you read", [place.what_is_next(), place.tip()], [LUNCH, { "text": REMINDER, "says": "" }])
+		_check(name + "there's only the cafeteria", [_list(), place.deeds().size()], [["Go to the cafeteria"], 1])
+		for change: Dictionary in [{ "node": "player", "to": "goes_home" }, { "node": "not_listed", "to": "not_listed" }]:
+			_check(name + "nothing else works", place.line(place.apply([change]), false), LUNCH)
+			place.finish_turn()
+		_check(name + "also not with a mistake", place.line(place.apply_mistake(), true), LUNCH)
+		place.finish_turn()
+		_check(name + "and the clock stands still", [run.life["place"], run.clock(), run.needs_tip("lunch")], ["work", clock, true])
+		_open_place()
+		_check(name + "also when you come back", [place.opening(), place.tip().get("text")], [LUNCH, REMINDER])
+		_do("player", "goes_cafeteria")
+		_check(name + "then you're in the cafeteria", [run.life["place"], run.clock(), run.needs_tip("lunch"), place.tip()], ["cafeteria", clock, false, {}])
+		_check(name + "where you can do what you want", _list(), ["Ask for the soup", "Go shopping (1 energy)", "Go home"])
+	settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+	_new_life()
+	run.life["day"] = 2
+	_do("player", "goes_work")
+	while place._is_serving():
+		_serve()
+	_check("on the second day, the lunch break is a normal one", [_list().size(), place.tip()], [3, {}])
+	settings.tips = ALL_TIPS
+
+
+# What the speech model takes the Choker for.
+func _test_joker() -> void:
+	for level: int in [3, 4]:
+		for item: String in ["choker", "tie"]:
+			_start_tutorial(level)
+			run.life["rules"]["item"] = item
+			var is_choker: bool = level == 4 and item == "choker"
+			_check("\"Joker\" on level %d with the %s" % [level, item], [place.heard("Toller Joker!"), place.heard("Ich liebe deinen joker.")],
+				["Toller Choker!", "Ich liebe deinen Choker."] if is_choker else ["Toller Joker!", "Ich liebe deinen joker."])
+	_new_life()
+	_check("\"Joker\" at home", place.heard("Joker"), "Joker")
+	root.get_node("Settings").tips = ALL_TIPS
 
 
 func _start_tutorial(level: int) -> void:
@@ -1263,6 +1449,17 @@ func _test_saying_phrases() -> void:
 	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
 	menu.button.button_pressed = true
 
+	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }, { "name": "Go home", "detail": "", "says": [] }] as Array[Dictionary], "Go home")
+	menu._pick("")
+	var types: Array = menu.rows.find_children("*", "Button", true, false).map(func(row: Button) -> StringName: return row.theme_type_variation)
+	_check("a new phrase is gold in the list", types, [&"PhraseRow", &"NewPhraseRow"])
+	menu.show_phrases([{ "name": "Ask for the soup", "detail": "", "says": says }] as Array[Dictionary])
+
+	menu.mark(true)
+	_check("a text can turn the button gold", menu.button.theme_type_variation, &"GoldButton")
+	menu.mark(false)
+	_check("and it turns brown again", menu.button.theme_type_variation, &"")
+
 	settings.voice_mode = false
 	_tap_german(menu, 0)
 	_check("a tap copies", [menu.copied, menu.said], [says[0], ""])
@@ -1276,6 +1473,9 @@ func _test_saying_phrases() -> void:
 	_tap_german(menu, 1)
 	_check("a woman hears a woman", [menu.said_by, menu.voice.stream], [women[1], voices.recording(says[1], women[1])])
 	_check("and they're recordings", [menu.voice.stream != null, llm.get_child_count()], [true, 0])
+	menu.voice.finished.emit()
+	_check("once the voice is done, no speaker is dark", menu.said, "")
+	_tap_german(menu, 1)
 	menu.hush()
 	_check("the mic stops it", [menu.said, menu.voice.playing], ["", false])
 

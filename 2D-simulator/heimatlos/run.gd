@@ -334,7 +334,7 @@ func earn() -> void:
 	life["today"]["earned"] += wage
 
 
-# "level_1" to "level_4", see _first_person() in places/greeter.gd.
+# "level_1" to "level_4", see begin() in places/greeter.gd.
 func needs_tip(tip: String) -> bool:
 	return not tip in life["tips"]
 
@@ -346,6 +346,17 @@ func drop_tip(tip: String) -> void:
 	if saves and not is_made_up:
 		Settings.tips = PackedStringArray(life["tips"])
 		Settings.save()
+
+
+# As if you'd never had any, for trying them out. The rest of your life stays as it is.
+func clear_tips() -> void:
+	back_to_your_life()
+	Settings.tips = []
+	if not life.is_empty():
+		life["tips"] = []
+	if saves:
+		Settings.save()
+		save()
 
 
 # The evening

@@ -22,6 +22,9 @@ const LINE: Color = Color("c4a562")
 const BROWN: Color = Color("6b4a2a")
 const ARTICLE: Color = Color("7e1830")
 
+# You've opened it.
+signal opened
+
 @onready var button: Button = $Button
 @onready var bubble: Control = $Button/Bubble
 @onready var panel: PanelContainer = $Panel
@@ -35,14 +38,22 @@ static var heard: Dictionary = {}
 
 # See phrases() in places/life_scene.gd.
 var phrases: Array[Dictionary] = []
+# The name of the one that's gold in the list because it's new, or "".
+var new_phrase: String = ""
 # The name of the one you're looking at in German, or "" for the list.
 var picked: String = ""
 # The German you've copied since you picked it, or "". It has a check mark.
 var copied: String = ""
-# The German you've tapped in voice mode, or "" once you do something else.
-var said: String = ""
+# The German you've tapped in voice mode, or "" once the voice is done or you do something else.
+# Its speaker is dark.
+var said: String = "":
+	set(value):
+		said = value
+		_redraw_rows()
 # The name of the voice that says it.
 var said_by: String = ""
+# Whether the button is gold while the list is closed too, because a text tells you about it.
+var is_marked: bool = false
 var size_now: int = 0   # 0 on a phone, 1 on a wide screen
 var room: float = 0     # how tall the panel can get
 
@@ -50,6 +61,7 @@ var room: float = 0     # how tall the panel can get
 func _ready() -> void:
 	button.toggled.connect(_on_toggled)
 	bubble.draw.connect(_draw_bubble)
+	voice.finished.connect(func() -> void: said = "")
 	rows.minimum_size_changed.connect(_fit)
 	scroll.get_v_scroll_bar().modulate = LINE
 
@@ -72,8 +84,17 @@ func close() -> void:
 	button.button_pressed = false
 
 
-func show_phrases(now: Array[Dictionary]) -> void:
+func mark(on: bool) -> void:
+	if on == is_marked:
+		return
+	is_marked = on
+	button.theme_type_variation = &"GoldButton" if on else &""
+	bubble.queue_redraw()
+
+
+func show_phrases(now: Array[Dictionary], new_one: String = "") -> void:
 	phrases = now
+	new_phrase = new_one
 	if is_open():
 		_show_rows()
 
@@ -100,6 +121,7 @@ func _on_toggled(open: bool) -> void:
 	bubble.queue_redraw()
 	if open:
 		_show_rows()
+		opened.emit()
 
 
 func _pick(phrase_name: String) -> void:
@@ -111,6 +133,10 @@ func _pick(phrase_name: String) -> void:
 func _copy(says: String) -> void:
 	DisplayServer.clipboard_set(says)
 	copied = says
+	_redraw_rows()
+
+
+func _redraw_rows() -> void:
 	for area: Button in rows.find_children("*", "Button", true, false):
 		area.queue_redraw()
 
@@ -226,7 +252,8 @@ func _add_label(lines: VBoxContainer, type: StringName, label_text: String, font
 
 
 func _add_english(phrase: Dictionary) -> void:
-	var lines: VBoxContainer = _add_row(&"PhraseRow", ROW_HEIGHT[size_now], _pick.bind(phrase["name"]))
+	var is_new: bool = phrase["name"] == new_phrase
+	var lines: VBoxContainer = _add_row(&"NewPhraseRow" if is_new else &"PhraseRow", ROW_HEIGHT[size_now], _pick.bind(phrase["name"]))
 	var area: Button = lines.get_parent().get_parent().get_child(0)
 	var labels: Array[Label] = [_add_label(lines, &"PhraseName", phrase["name"], [17, 19][size_now])]
 	if not phrase["detail"].is_empty():
@@ -235,11 +262,11 @@ func _add_english(phrase: Dictionary) -> void:
 	var normal: Array[int] = [BaseButton.DRAW_NORMAL]
 	if DisplayServer.is_touchscreen_available():
 		normal.append(BaseButton.DRAW_HOVER)
-		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"PhraseRow"))
+		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal"))
 	area.draw.connect(func() -> void:
 		var is_dark: bool = not area.get_draw_mode() in normal
 		for i: int in labels.size():
-			labels[i].add_theme_color_override("font_color", PALE if is_dark else [INK, BROWN][i]))
+			labels[i].add_theme_color_override("font_color", PALE if is_dark else INK if is_new else [INK, BROWN][i]))
 
 
 func _add_header(phrase_name: String) -> void:
@@ -259,7 +286,7 @@ func _add_german(says: String) -> void:
 	var area: Button = margin.get_parent().get_child(0)
 	if DisplayServer.is_touchscreen_available():
 		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"GermanRow"))
-	area.draw.connect(_draw_speaker.bind(area) if Settings.voice_mode else _draw_copy.bind(area, says))
+	area.draw.connect(_draw_speaker.bind(area, says) if Settings.voice_mode else _draw_copy.bind(area, says))
 	var label: RichTextLabel = RichTextLabel.new()
 	label.theme_type_variation = &"PhraseText"
 	label.bbcode_enabled = true
@@ -295,16 +322,18 @@ func _draw_copy(area: Button, says: String) -> void:
 		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
 
 
-func _draw_speaker(area: Button) -> void:
+# Dark until the voice is done.
+func _draw_speaker(area: Button, says: String) -> void:
 	var at: Vector2 = Vector2(area.size.x - 32, roundf(area.size.y / 2) - 8)
 	for part: Rect2 in [Rect2(0, 5, 4, 6), Rect2(4, 3, 2, 10), Rect2(6, 1, 2, 14), Rect2(11, 5, 2, 6),
 			Rect2(14, 2, 2, 2), Rect2(16, 4, 2, 8), Rect2(14, 12, 2, 2)]:
-		area.draw_rect(Rect2(at + part.position, part.size), BROWN)
+		area.draw_rect(Rect2(at + part.position, part.size), INK if says == said else BROWN)
 
 
 func _draw_bubble() -> void:
-	var color: Color = INK if is_open() else PALE
+	var is_gold: bool = is_open() or is_marked
+	var color: Color = INK if is_gold else PALE
 	for part: Rect2 in [Rect2(1, 0, 17, 13), Rect2(0, 1, 19, 11), Rect2(5, 13, 4, 2), Rect2(5, 15, 2, 2)]:
 		bubble.draw_rect(part, color)
 	for line: Rect2 in [Rect2(4, 4, 11, 2), Rect2(4, 8, 7, 2)]:
-		bubble.draw_rect(line, GOLD if is_open() else DARK)
+		bubble.draw_rect(line, GOLD if is_gold else DARK)
