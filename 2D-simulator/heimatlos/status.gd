@@ -19,12 +19,11 @@ const MARGIN: float = 16
 
 const LOST: Color = Color("e3c12f")
 # In seconds: how long you see it as it was, each step of the blinking, each dollar, and what
-# comes after that. A lot of dollars go faster.
+# comes after that.
 const BEFORE: float = 0.6
 const BLINK: float = 0.2
 const BLINKS: int = 3
 const DOLLAR: float = 0.16
-const ALL_DOLLARS: float = 2.5
 const AFTER: float = 0.5
 
 @onready var time: Label = $Time
@@ -62,9 +61,8 @@ func show_shift(earned: int, lost_health: bool) -> void:
 	missing = earned
 	if lost_health:
 		_blink(Run.life["health"], HEALTH, LOST, EMPTY)
-	var pause: float = minf(DOLLAR, ALL_DOLLARS / maxi(earned, 1))
 	for i: int in earned:
-		_tween.tween_interval(pause)
+		_tween.tween_interval(DOLLAR)
 		_tween.tween_callback(func() -> void:
 			missing -= 1
 			if Run.exists():
