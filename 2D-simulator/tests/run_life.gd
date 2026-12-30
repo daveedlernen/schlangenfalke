@@ -833,9 +833,9 @@ func _test_clothes() -> void:
 			_start_shift(shift, true)
 			run.life["rules"]["item"] = item
 			var name: String = "shift %d with the %s: " % [shift, item]
-			var allowed: Array = rules.HATS + rules.BACKGROUND + [rules.WITH_ANYTHING, "shopping_bag"]
-			if shift > 1:   # level 4
-				allowed.append(item)
+			var allowed: Array = rules.BACKGROUND + [rules.WITH_ANYTHING, "shopping_bag"]
+			if shift > 1:   # level 4, and before that it's level 2, without hats
+				allowed += rules.HATS + [item]
 			var worn: Dictionary = {}
 			var many: int = 3000
 			var hats: int = 0
@@ -862,7 +862,8 @@ func _test_clothes() -> void:
 			_check(name + "never two things in the same place", clashes, [])
 			for thing: String in hats_with:
 				_check_near(name + "%s, whoever it is" % thing, worn[thing], many * place.WITH_EARRINGS)
-				_check_near(name + "%s, also with a hat" % thing, hats_with[thing], hats * place.WITH_EARRINGS)
+				if shift > 1:
+					_check_near(name + "%s, also with a hat" % thing, hats_with[thing], hats * place.WITH_EARRINGS)
 	_start_shift(3)
 	run.life["person"] = _customer("leaves")
 	run.life["person"]["wears"] = ["shopping_bag", "skateboard"]
