@@ -185,7 +185,7 @@ func _eat(item: String) -> String:
 	if why_not.is_empty():
 		Run.eat(item)
 		_at = "stove" if Food.is_raw(item) else "fridge"
-		_tell("The player has the %s and is %s now." % [Food.english(item), _how_hungry()])
+		_tell("The player has the %s and %s." % [Food.english(item), _how_you_feel()])
 	return why_not
 
 
@@ -310,7 +310,7 @@ func apply(changes: Array) -> Dictionary:
 	if eats.is_empty():
 		return apply_mistake()
 	_lesson = "eaten"
-	_ready_text = "You eat the apple. You are full now."
+	_ready_text = "You eat the apple. %s" % ("You are full now." if Run.has_hunger else "You feel better now.")
 	return super(eats.slice(0, 1))
 
 
@@ -379,7 +379,7 @@ func opening() -> String:
 			if Run.life["used"] > 0:
 				return "It's %s. %s" % [Run.clock(), _whats_in_fridge()]
 			if Run.life["day"] == 1 and Run.has("apple"):
-				return "The house is empty, and you're hungry. There's one apple in the fridge."
+				return "The house is empty, and %s. There's one apple in the fridge." % ("you're hungry" if Run.has_hunger else "you don't feel well")
 			return "It's a new day. %s" % _whats_in_fridge()
 		Run.EVENING:
 			return "You're home, and it's getting dark. %s" % _where_is_cat()

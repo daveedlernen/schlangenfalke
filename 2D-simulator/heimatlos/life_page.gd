@@ -31,8 +31,12 @@ var wide: bool = true
 # What the next life starts with. All of it is rolled, and you can change it.
 var gender: String = GENDERS.keys().pick_random()
 var eyes: int = Person.eyes_of_heimatlos(gender)
-var job: String = JOBS.keys().pick_random()
+var job: String = _roll_job()
 var stipend: bool = [true, false].pick_random()
+
+
+func _roll_job() -> String:
+	return JOBS.keys().pick_random() if Run.has_guard else "greeter"
 
 
 func show_new_life() -> void:
@@ -68,9 +72,10 @@ func _show_eyes() -> void:
 func show_release() -> void:
 	_start_page(OFFICE, "Release form", &"PageTitle")
 	var card: VBoxContainer = _add_card()
-	_add_row(card, "Job", JOBS[job], func() -> void:
+	var change_job: Callable = func() -> void:
 		job = "guard" if job == "greeter" else "greeter"
-		show_release())
+		show_release()
+	_add_row(card, "Job", JOBS[job], change_job if Run.has_guard else Callable())
 	_add_row(card, "Shift", "10:00 to 14:00")
 	_add_row(card, "Stipend", "$%d a day" % Run.STIPEND if stipend else "None", func() -> void:
 		stipend = not stipend
@@ -100,7 +105,8 @@ func show_day_over() -> void:
 	_add_row(money, "Money now", "$%d" % life["money"])
 
 	var night: VBoxContainer = _add_card()
-	_add_row(night, "Hunger", "%d of %d" % [life["hunger"], Run.MAX_HUNGER])
+	if Run.has_hunger:
+		_add_row(night, "Hunger", "%d of %d" % [life["hunger"], Run.MAX_HUNGER])
 	if Run.is_hungry_night():
 		_add_row(night, "You go to bed hungry", "− 1 Gesundheit")
 	else:
@@ -122,7 +128,7 @@ func show_life_over(days: int = Run.life["day"]) -> void:
 	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"], &"StoryTitle")
 	_add_button("New life", func() -> void:
 		_pick_gender(GENDERS.keys().pick_random())
-		job = JOBS.keys().pick_random()
+		job = _roll_job()
 		stipend = [true, false].pick_random()
 		show_new_life())
 

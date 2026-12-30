@@ -32,6 +32,10 @@ func _start() -> void:
 	run.saves = false
 	# The tutorials have a test of their own, and are over for all the others.
 	root.get_node("Settings").tips = ALL_TIPS
+	_test_health()
+	await _test_strip()
+	run.has_energy = true
+	run.has_hunger = true
 	_test_schedule()
 	_test_second_shift()
 	# All the others are about what the schedule switches off, too.
@@ -263,10 +267,92 @@ func _switch_all(on: bool) -> void:
 	run.has_schedule = not on
 	run.has_weekly_prices = on
 	run.has_comfort = on
+	run.has_energy = on
+	run.has_hunger = on
+	run.has_guard = on
 
 
 func _list_of_places() -> Array:
 	return _list().filter(func(phrase: String) -> bool: return phrase.begins_with("Go "))
+
+
+# Without energy and hunger there's only Gesundheit: a shift takes 1, and eating gives 1.
+func _test_health() -> void:
+	_new_life()
+	_check("nothing costs energy", [_list().any(func(phrase: String) -> bool: return "energy" in phrase), run.cost("work")], [false, 0])
+	_check("nobody is hungry", ["hungry" in "\n".join(place.describe()), "hungry" in place.opening()], [false, false])
+	_check("you start with 3", run.life["health"], 3)
+	_do("apple", "eaten")
+	_check("the apple gives 1", run.life["health"], 4)
+	_do("player", "goes_work")
+	for i: int in 3:
+		run.life["person"] = _customer("arrives")
+		_do("customer", "hello")
+	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [4, 3])
+	_pass_time(60)
+	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [4, 3, {}])
+	_pass_time(60)
+	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [3, 4, 0])
+	_check("you read how it went", place.take_result(), { "text": "Heimatlos greeted 3 customers successfully and earned $3.", "earned": 3 })
+	_check("only once", place.take_result(), {})
+	_do("player", "goes_cafeteria")
+	_do("soup", "ordered")
+	_check("the soup gives 1", run.life["health"], 4)
+	run.life["health"] = 5
+	run.life["fridge"] = { "apple": 1 }
+	run.eat("apple")
+	_check("5 is the most", run.life["health"], 5)
+	run.sleep()
+	_check("a night takes nothing", run.life["health"], 5)
+
+	_new_life()
+	run.life["day"] = 4
+	run.life["health"] = 1
+	_do("player", "goes_work")
+	for i: int in 2:
+		_pass_time(60)
+	_check("one customer or none", place.take_result()["text"], "Heimatlos greeted 0 customers successfully and earned $0.")
+	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
+	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
+
+	var page: Control = load("res://heimatlos/life_page.tscn").instantiate()
+	_check("everyone is a greeter", range(20).all(func(_i: int) -> bool: return page._roll_job() == "greeter"), true)
+	page.free()
+	_check("the guard is grey in the debug list", load("res://heimatlos/debug.gd").is_on("Security guard"), false)
+	for used: int in [3, 8]:
+		_new_life(true, "guard")
+		_do("player", "goes_work")
+		run.life["shifts"] = 6
+		run.life["used"] = used
+		run._update_old_life()
+		_open_place()
+		_check("a saved guard is a greeter, %d customers into a shift" % used, [run.life["job"], place._is_serving(), run.life["shifts"]], ["greeter", used == 3, 1 if used == 3 else 0])
+
+
+# What the strip shows while a shift ends and after you've eaten.
+func _test_strip() -> void:
+	_new_life()
+	run.life["money"] = 8
+	run.life["health"] = 3
+	var strip: Control = load("res://heimatlos/status.tscn").instantiate()
+	root.add_child(strip)
+	strip.size = Vector2(390, 78)
+	_check("only Gesundheit has a bar, over the whole width", [strip.meters.map(func(meter: Label) -> bool: return meter.visible), strip._meter(2).size.x], [[false, false, true], 358.0])
+	Engine.time_scale = 10
+	strip.show_shift(7, true)
+	_check("first it's as it was", [strip.money.text, strip.blinking, strip.blink_color], ["$1", 3, strip.HEALTH])
+	var colors: Array = []
+	while strip._tween.is_running():
+		if colors.is_empty() or colors[-1] != strip.blink_color:
+			colors.append(strip.blink_color)
+		await process_frame
+	_check("then it blinks yellow and is gone", colors, [strip.HEALTH, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY])
+	_check("and the money is there", strip.money.text, "$8")
+	strip.show_new_health()
+	await create_timer(3).timeout
+	_check("a new part blinks and stays", [strip.blinking, strip.blink_color], [2, strip.HEALTH])
+	Engine.time_scale = 1
+	strip.free()
 
 
 # Every day is the same, and the clock only goes on with the scene.

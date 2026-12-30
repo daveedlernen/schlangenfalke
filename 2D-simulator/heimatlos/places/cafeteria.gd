@@ -82,7 +82,7 @@ func _order() -> String:
 		return "There's one bowl of soup for everyone, and the player has had it."
 	Run.eat_soup()
 	_neighbour_asks = true
-	_tell("The player gets a bowl of soup and is %s now." % _how_hungry())
+	_tell("The player gets a bowl of soup and %s." % _how_you_feel())
 	return ""
 
 

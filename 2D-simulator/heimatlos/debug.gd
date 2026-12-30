@@ -14,7 +14,8 @@ const FEATURED: String = "Greeter, level 1"
 #   goes     where you go after that, see go() in run.gd
 #   page     one of the pages in life_page.gd
 #   picture  every one can have it, but only the big card shows it
-#   is_placeholder   it's grey in the list while the cashier is off, see has_cashier in run.gd
+#   is_placeholder   it's grey in the list while the cashier is off, see has_cashier in run.gd.
+#                    The guard is grey while has_guard is off
 const SCENES: Dictionary = {
 	"Prison": { "page": "show_new_life", "picture": "small" },
 	"Release form": { "page": "show_release" },
@@ -54,6 +55,8 @@ static func start(scene_name: String) -> String:
 
 
 static func is_on(scene_name: String) -> bool:
+	if SCENES[scene_name].get("job", "") == "guard":
+		return Run.has_guard
 	return Run.has_cashier or not SCENES[scene_name].has("is_placeholder")
 
 

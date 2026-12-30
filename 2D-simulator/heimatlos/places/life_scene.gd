@@ -250,6 +250,12 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
+# Something is over that you see on the strip with your money and your Gesundheit: { "text",
+# "earned" }. Otherwise it's {}, and it's only there once.
+func take_result() -> Dictionary:
+	return {}
+
+
 # What you read after that, like the next customer coming in.
 func what_is_next() -> String:
 	return ""
@@ -407,8 +413,13 @@ func describe() -> PackedStringArray:
 	var gender: String = "non-binary" if life["gender"] == "nonbinary" else life["gender"]
 	return PackedStringArray([
 		"It's %s in the %s on day %d of the player's new life." % [Run.clock(), Run.BLOCKS[life["block"]], life["day"]],
-		"The player is %s and %s, has $%d and works as a %s." % [gender, _how_hungry(), life["money"], life["job"]],
+		"The player is %s, has $%d and works as a %s." % [gender + (" and " + _how_hungry() if Run.has_hunger else ""), life["money"], life["job"]],
 	])
+
+
+# After eating, for the LLM.
+func _how_you_feel() -> String:
+	return "is %s now" % _how_hungry() if Run.has_hunger else "feels better now"
 
 
 func _how_hungry() -> String:
