@@ -21,8 +21,12 @@ const SCENES: Dictionary = {
 	"Home, morning": { "picture": "small_home" },
 	"Greeter, level 1": { "goes": "work", "picture": "small_greeter" },
 	"Greeter, level 2": { "life": { "block": 1, "used": 4 }, "goes": "work" },
-	"Greeter, level 3": { "life": { "day": 2, "shifts": 1 }, "goes": "work" },
-	"Greeter, level 4": { "life": { "day": 2, "shifts": 1, "block": 1, "used": 4 }, "goes": "work" },
+	"Greeter, level 3": {
+		"life": { "shifts": 1, "block": 1, "place": "cafeteria" }, "today": { "worked": true, "soup": true }, "goes": "work",
+	},
+	"Greeter, level 4": {
+		"life": { "shifts": 1, "block": 1, "used": 4, "place": "cafeteria" }, "today": { "worked": true, "soup": true }, "goes": "work",
+	},
 	"Security guard": { "job": "guard", "goes": "work" },
 	"Cashier": { "job": "cashier", "goes": "work", "is_placeholder": true },
 	"Cafeteria": { "life": { "block": 1, "used": 8, "hunger": 7 }, "goes": "cafeteria" },

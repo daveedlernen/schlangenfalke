@@ -103,8 +103,8 @@ func introduction() -> Dictionary:
 			}
 		3:
 			return {
-				"title": "Your second day as a greeter",
-				"text": "From today, it matters what people wear.",
+				"title": "Your second shift as a greeter",
+				"text": "From now on, it matters what people wear.",
 				"rules": parts,
 			}
 	var newest: Array[Dictionary] = [{ "title": "", "rules": [parts[0]["rules"][-1]] }]

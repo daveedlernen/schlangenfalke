@@ -164,7 +164,7 @@ func _is_serving() -> bool:
 
 
 func _is_lunch() -> bool:
-	return Run.life["block"] == Run.MIDDAY and not _is_serving()
+	return Run.life["block"] == Run.MIDDAY and not _is_serving() and not Run.has_second_shift()
 
 
 # On your first day, your first lunch break is a tutorial: the time stands still until you go to

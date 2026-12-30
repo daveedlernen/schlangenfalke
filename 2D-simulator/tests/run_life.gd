@@ -33,6 +33,7 @@ func _start() -> void:
 	# The tutorials have a test of their own, and are over for all the others.
 	root.get_node("Settings").tips = ALL_TIPS
 	_test_schedule()
+	_test_second_shift()
 	# All the others are about what the schedule switches off, too.
 	_switch_all(true)
 	_test_two_sides_of_the_coin()
@@ -186,6 +187,9 @@ func _play_day(goes_to_work: bool) -> int:
 	if run.life["block"] <= run.MIDDAY and run.why_not_go("cafeteria").is_empty():
 		_do("player", "goes_cafeteria")
 		_try("soup", "ordered")
+	if _is_at("cafeteria") and run.has_schedule and run.next_place() == "work":
+		_do("player", "goes_work")
+		_do_shift()
 	if run.life["block"] < run.EVENING and run.why_not_go("store").is_empty():
 		_do("player", "goes_store")
 		_shop()
@@ -275,6 +279,7 @@ func _test_schedule() -> void:
 		for i: int in 30:
 			_make_mistake()
 		var steps: Array = []
+		run.life["day"] = 2   # the first day is in _test_second_shift()
 		for next: String in ["work", "cafeteria", "store", "home", "bed"]:
 			steps.append([run.life["place"], run.clock(), _list_of_places().size()])
 			for other: String in ["work", "cafeteria", "store", "home", "bed"]:
@@ -296,7 +301,7 @@ func _test_schedule() -> void:
 		_check(name + "a day makes you as hungry as before", [run.life["place"], run.life["hunger"]], ["bed", mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER)])
 		run.sleep()
 		_open_place()
-		_check(name + "then it's morning again", [run.life["day"], run.life["place"], run.clock()], [2, "home", "06:00"])
+		_check(name + "then it's morning again", [run.life["day"], run.life["place"], run.clock()], [3, "home", "06:00"])
 
 	_new_life()
 	run.life["day"] = 15
@@ -331,6 +336,87 @@ func _test_schedule() -> void:
 	_check("after the apple you can come back to the tutorial", [run.clock(), place.tip().get("needs"), place.opening()], ["06:00", "phrases", "It's a new day. The fridge is empty."])
 	settings.tips = ALL_TIPS
 	_check("every sentence right: alive after 14 days", _all_lives(true, true, 14), [14])
+
+
+# On the first day the greeter goes back to work after the cafeteria.
+func _test_second_shift() -> void:
+	var rules: GDScript = load("res://heimatlos/rules.gd")
+	var settings: Node = root.get_node("Settings")
+	settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+	_new_life()
+	var steps: Array = []
+	var levels: Array = []
+	var energy: Array = []
+	for next: String in ["work", "cafeteria", "work", "store", "home", "bed"]:
+		_check("the first day: only %s is next" % next, [_list_of_places().size(), run.next_place()], [1, next])
+		if _is_at("cafeteria"):
+			_check("the first day: the list has the second shift", _list_of_places(), ["Go to work (Starts at 15:00)"])
+		_do("player", "goes_" + next)
+		steps.append([run.life["place"], run.clock()])
+		energy.append(run.life["energy"])
+		while _is_at("work") and place._is_serving():
+			if not rules.level() in levels:
+				levels.append(rules.level())
+			_serve()
+		if _is_at("work"):
+			var is_second: bool = run.has_second_shift()
+			_check("the first day: after shift %d" % run.life["shifts"], [place.what_is_next(), place.tip().is_empty()],
+				["Your shift is over. Where do you go?" if is_second else "It's your lunch break. You can go to the cafeteria.", is_second])
+	settings.tips = ALL_TIPS
+	_check("the first day: one place after the other", steps, [
+		["work", "10:00"], ["cafeteria", "14:00"], ["work", "15:00"], ["store", "17:00"], ["home", "18:00"], ["bed", "18:00"]])
+	_check("the first day: every level", levels, [1, 2, 3, 4])
+	_check("the first day: the second shift costs no energy", energy, [3, 3, 3, 2, 2, 2])
+	_check("the first day: and makes you no hungrier", run.life["hunger"], mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER))
+	_check("the first day: both shifts pay", run.life["today"]["earned"], 16)
+	run.sleep()
+	_open_place()
+	_do("player", "goes_work")
+	_check("the second day: all the rules from the start", [rules.level(), rules.has_new_rules()], [4, false])
+	_do_shift()
+	_do("player", "goes_cafeteria")
+	_check("the second day: no second shift", run.next_place(), "store")
+
+	_new_life(true, "guard")
+	_do("player", "goes_work")
+	_do_shift()
+	_do("player", "goes_cafeteria")
+	_check("the guard has only one shift", run.next_place(), "store")
+
+	# Saved in the store on the first day, before there was a second shift.
+	_new_life()
+	run.life["today"]["worked"] = true
+	run.life["shifts"] = 1
+	run.life["place"] = "store"
+	run.life["block"] = run.AFTERNOON
+	_open_place()
+	for next: String in ["home", "bed"]:
+		_do("player", "goes_" + next)
+	run.sleep()
+	_open_place()
+	_do("player", "goes_work")
+	_check("a saved life past the cafeteria has level 3 on day 2", [run.life["day"], rules.level()], [2, 3])
+	# And in the cafeteria, with the time that the first shift left.
+	_new_life()
+	run.life["today"]["worked"] = true
+	run.life["shifts"] = 1
+	run.life["place"] = "cafeteria"
+	run.life["block"] = run.MIDDAY
+	run.life["used"] = 9
+	_open_place()
+	_do("player", "goes_work")
+	_check("one in the cafeteria still has the whole second shift", [rules.level(), place._is_serving(), place.seconds_left()], [3, true, 60.0])
+
+	var debug: GDScript = load("res://heimatlos/debug.gd")
+	for level: int in [3, 4]:
+		debug.start("Greeter, level %d" % level)
+		_check("the debug list has level %d in the second shift" % level, [run.life["day"], run.clock(), rules.level(), run.next_place()], [1, "15:00", level, "store"])
+	run.back_to_your_life()
+
+
+func _do_shift() -> void:
+	while place._is_serving():
+		_serve()
 
 
 func _test_two_sides_of_the_coin() -> void:
@@ -554,7 +640,7 @@ func _test_levels() -> void:
 	run.life["shifts"] = 1
 	run.life["rules"] = things.duplicate(true)
 	_do("player", "goes_work")
-	_check("the second shift starts with level 3", [rules.level(), place.seconds_left(), place.introduction()["title"]], [3, 60.0, "Your second day as a greeter"])
+	_check("the second shift starts with level 3", [rules.level(), place.seconds_left(), place.introduction()["title"]], [3, 60.0, "Your second shift as a greeter"])
 	_check("first someone it's about", [run.life["person"]["kind"], rules.has_hat(run.life["person"])], ["arrives", true])
 	_check("with the third rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat."])
 	_check("the list also has how to say that", _ways(), [place.PHRASES["Say hello"], place.PHRASES["Say goodbye"], ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]])

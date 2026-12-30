@@ -21,6 +21,8 @@ const TIMES: Dictionary = {
 }
 # Where you go from each place. From home it's work in the morning and bed in the evening.
 const NEXT: Dictionary = { "work": "cafeteria", "cafeteria": "store", "store": "home" }
+# On your first day as a greeter you go back to work after the cafeteria, and only then to the store.
+const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
 # The end of the midday block is lunch, or two more customers.
 const LUNCH_SENTENCES: int = 2
 # The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
@@ -166,7 +168,10 @@ func _wake_up() -> void:
 
 func clock() -> String:
 	if has_schedule:
-		return MORNING_TIME if _is_morning_at_home() else TIMES.get(life["place"], "")
+		if _is_morning_at_home():
+			return MORNING_TIME
+		var times: Dictionary = TIMES.merged(SECOND_SHIFT_TIMES, true) if has_second_shift() else TIMES
+		return times.get(life["place"], "")
 	var minutes: int = (FIRST_HOUR + life["block"] * 4) * 60 + life["used"] * MINUTES
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
 
@@ -189,7 +194,21 @@ func _is_morning_at_home() -> bool:
 func next_place() -> String:
 	if life["place"] == "home":
 		return "work" if _is_morning_at_home() else "bed"
+	if life["place"] == "cafeteria" and _is_second_shift_next():
+		return "work"
+	if life["place"] == "work" and has_second_shift():
+		return "store"
 	return NEXT.get(life["place"], "home")
+
+
+# Whether you've started your second shift today.
+func has_second_shift() -> bool:
+	return life["today"].get("second_shift", false)
+
+
+func _is_second_shift_next() -> bool:
+	return (has_schedule and life["job"] == "greeter" and life["day"] == 1 and life["block"] == MIDDAY
+			and life["today"]["worked"] and not has_second_shift())
 
 
 # When the evening is over you're in bed, wherever you were.
@@ -277,6 +296,10 @@ func go(place: String) -> void:
 	if COSTS.has(place):
 		_spend(place)
 	if place == "work":
+		if _is_second_shift_next():
+			life["today"]["second_shift"] = true
+			if sentences_left() <= LUNCH_SENTENCES:   # the first shift is over
+				life["used"] = 0
 		life["today"]["worked"] = true
 		life["shifts"] += 1
 	if place == "interview":
@@ -299,6 +322,8 @@ func _skip_to_evening() -> void:
 # Energy
 
 func cost(of: String) -> int:
+	if of == "work" and _is_second_shift_next():
+		return 0
 	return 0 if of in ["cat", "book"] and not has_comfort else COSTS[of]
 
 

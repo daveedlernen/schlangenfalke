@@ -376,12 +376,15 @@ func _is_time_for(place: String) -> bool:
 func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
-		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
+		if Run.next_place() == "work" and Run.life["place"] == "cafeteria":
+			about.append("Starts at %s" % Run.SECOND_SHIFT_TIMES["work"])
+		else:
+			about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
 	elif place == "interview":
 		about.append("Starts at 14:00")
 	elif place == "home" and Run.basket_total() > 0:
 		about.append("$%d for your basket" % Run.basket_total())
-	if Run.COSTS.has(place):
+	if Run.COSTS.has(place) and Run.cost(place) > 0:
 		about.append(_costs(place))
 	return ", ".join(about)
 
