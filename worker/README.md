@@ -21,6 +21,7 @@ each key caps the damage if it ever leaks.
 2. In the [Cloudflare dashboard](https://dash.cloudflare.com), Compute > Workers & Pages > Create application > Start with Hello World! > Deploy.
 3. In that Worker, Edit code: all of `worker.js` in place of what's there, then Deploy.
 4. Settings > Variables and Secrets > Add: the secrets from the table, each with the type Secret, then Deploy.
+5. The Worker's address (`https://….workers.dev`, without a slash at the end) as `WORKER` in `2D-simulator/shared/settings.gd`. The game ignores every other address, so a new Worker only works on the branches that have its address.
 
 ## In each browser, once
 
