@@ -2,10 +2,10 @@ class_name Rules
 # The rules for the greeter. They get harder from level 1 to level 4:
 #   1  hello to everyone who comes in
 #   2  and goodbye to everyone who leaves
-#   3  and a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
-#   4  and one for whoever wears one certain thing, like "Schöner Rucksack!"
-# Any hello and any goodbye is right. A compliment has to be one of the ways() to say it, in
-# exactly those words.
+#   3  and extra money for a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
+#   4  and for whoever wears one certain thing, like "Schöner Rucksack!"
+# Any hello and any goodbye is right, whatever someone wears. A compliment has to be one of the
+# ways() to say it, alone or with a hello or a goodbye.
 #
 # Which thing that is, is by chance, and it stays the same for a whole life, see roll(). So
 # this file has no rules for a life itself. Run.life["rules"] has them.
@@ -17,7 +17,7 @@ const LAST_SHORT_LEVEL: int = 2
 # them the time stands still while you read the new rule. Every shift after these has the last
 # level all the way through.
 const SHIFTS: Array[Array] = [[1, 2], [3, 4]]
-# From this level on, it matters what someone wears.
+# From this level on, there's extra money for what someone wears.
 const FIRST_WITH_THINGS: int = 3
 # And from this one on, there's also the one thing.
 const FIRST_WITH_ITEM: int = 4
@@ -31,6 +31,8 @@ const BACKGROUND: Array[String] = [
 	"round_glasses", "choker", "tie", "neckerchief", "hair_bow", "flower", "headscarf", "headband",
 ]
 const WITH_ANYTHING: String = "earrings"
+# Stands for a question mark, see asks_one_of().
+const QUESTION: String = "¿"
 # What the rulebook shows for all hats.
 const HAT_PICTURE: String = "bowler"
 
@@ -101,7 +103,15 @@ static func ways(thing: String) -> Array:
 	return ITEM_WAYS[about["article"]].map(func(way: String) -> String: return way % about["noun"])
 
 
-# The compliments for someone, or none if any hello or goodbye will do.
+# Every compliment there is, also the ones that nobody pays extra for in this life.
+static func all_ways() -> Array:
+	var result: Array = HAT_WAYS.duplicate()
+	for thing: String in ITEMS:
+		result.append_array(ways(thing))
+	return result
+
+
+# The compliments that someone pays extra for, or none.
 static func ways_for(person: Dictionary) -> Array:
 	if has_things() and has_hat(person):
 		return HAT_WAYS
@@ -119,6 +129,20 @@ static func says(sentence: String, phrases: Array) -> bool:
 static func has_one_of(sentence: String, phrases: Array) -> bool:
 	return phrases.any(func(phrase: String) -> bool:
 		return (" %s " % _letters(phrase)) in (" %s " % _letters(sentence)))
+
+
+# Whether a sentence is only these phrases, in any order.
+static func is_made_of(sentence: String, phrases: Array) -> bool:
+	var rest: String = _letters(sentence)
+	for phrase: String in phrases:
+		rest = rest.replace(_letters(phrase), "")
+	return rest.strip_edges().is_empty()
+
+
+# Whether one of these phrases is a question in a sentence, like "Hallo?"
+static func asks_one_of(sentence: String, phrases: Array) -> bool:
+	return has_one_of(sentence.replace("?", " %s " % QUESTION), phrases.map(func(phrase: String) -> String:
+		return "%s %s" % [phrase, QUESTION]))
 
 
 # Just the words, in lowercase. The voice input writes its own punctuation. Not everyone has an
@@ -151,10 +175,10 @@ static func tutorial() -> Array[Dictionary]:
 			]
 		3:
 			return [
-				{ "text": "This customer has a hat. Say:", "says": HAT_WAYS[0] },
+				{ "text": "A hat pays $%d extra. Say:" % Run.EXTRA_WAGE, "says": HAT_WAYS[0] },
 				{ "text": "Remember, you can find other ways to say it in the phrasebook.", "says": "" },
 			]
-	return [{ "text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0] }]
+	return [{ "text": "A %s pays $%d extra. Say:" % [Person.THINGS[item()]["noun"], Run.EXTRA_WAGE], "says": ways(item())[0] }]
 
 
 static func _look_up(text: String, phrase: String) -> Dictionary:
@@ -172,9 +196,9 @@ static func rulebook() -> Array[Dictionary]:
 		_rule("leaves", "Say farewell to everyone who leaves."),
 	]
 	if has_things():
-		rules.append(_rule(HAT_PICTURE, "Compliment people on their hat.", HAT_WAYS[0]))
+		rules.append(_rule(HAT_PICTURE, "Compliment people on their hat for $%d extra." % Run.EXTRA_WAGE, HAT_WAYS[0]))
 	if has_item():
-		rules.append(_rule(item(), "Compliment people on their %s." % Person.THINGS[item()]["noun"], ways(item())[0]))
+		rules.append(_rule(item(), "Compliment people on their %s for $%d extra." % [Person.THINGS[item()]["noun"], Run.EXTRA_WAGE], ways(item())[0]))
 	rules = rules.slice(0, level())
 	for i: int in rules.size():
 		rules[i]["number"] = i + 1

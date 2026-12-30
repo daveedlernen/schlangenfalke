@@ -261,7 +261,7 @@ func _send() -> void:
 
 	if is_typing:
 		_stop_typing()
-	var had_mistake: bool = not check["correction"].is_empty() and not scene.forgives(sentence)
+	var had_mistake: bool = not check["correction"].is_empty() and not scene.forgives(sentence, check["correction"])
 	var result: Dictionary
 	var place: String = Run.life["place"]
 	var health: int = Run.life["health"]

@@ -88,8 +88,7 @@ const MEANS: Dictionary = {
 	"good_day": "good day, like \"Guten Tag\"",
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
-	"rule_words": "exactly the words the rulebook has for this customer",
-	"other_greeting": "hello or goodbye, or anything else to say to a customer",
+	"compliment": "a compliment about what the customer wears or carries, like \"Super Hut!\"",
 	"you_are_welcome": "you're welcome, like \"Bitte schön\", \"Gern geschehen\" or \"Kein Problem\"",
 	"price": "a price. \"number\" is what the player says, like 4 for \"Das macht vier Dollar\". Otherwise \"number\" is 0",
 	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
@@ -269,7 +268,7 @@ func right_words() -> Array:
 func _say(said: String) -> String:
 	var person: Dictionary = Run.life["person"]
 	if _fits(said):
-		Run.earn()
+		Run.earn(_extra_for(said))
 		_was_right = true
 		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
 	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
@@ -279,6 +278,11 @@ func _say(said: String) -> String:
 	else:
 		_reaction = _confusion()
 	return ""
+
+
+# What the customer pays on top of your wage.
+func _extra_for(_said: String) -> int:
+	return 0
 
 
 func _fits(said: String) -> bool:

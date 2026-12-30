@@ -33,6 +33,8 @@ const SHORT_SHIFT_SECONDS: float = 60
 const STIPEND: int = 1
 # What a customer who got the right words pays you.
 const WAGES: Dictionary = { "greeter": 1, "guard": 1, "cashier": 2 }
+# And what a compliment that fits brings the greeter on top of that.
+const EXTRA_WAGE: int = 1
 
 const START_HUNGER: int = 4
 const BLOCK_HUNGER: int = 2
@@ -423,8 +425,8 @@ func _take(from: Dictionary, item: String) -> void:
 
 # Work
 
-func earn() -> void:
-	var wage: int = WAGES[life["job"]]
+func earn(extra: int = 0) -> void:
+	var wage: int = WAGES[life["job"]] + extra
 	life["money"] += wage
 	life["today"]["earned"] += wage
 	if life["job"] == "greeter":

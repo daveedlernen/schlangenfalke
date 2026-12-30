@@ -226,7 +226,7 @@ func read_phrases() -> void:
 # What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
 # know better.
 # Whether what you said counts, even if the grammar check found something.
-func forgives(_sentence: String) -> bool:
+func forgives(_sentence: String, _correction: String = "") -> bool:
 	return false
 
 

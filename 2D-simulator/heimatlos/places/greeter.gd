@@ -18,8 +18,11 @@ extends "res://heimatlos/places/work.gd"
 # until it's over. In a later life you can say anything that fits, and the time stands still from
 # your first wrong sentence.
 #
-# What you have to say gets harder from shift to shift, see rules.gd. When there's a new rule in
-# the middle of a shift, everything stops until you've read it.
+# Any hello or goodbye that fits is right. A compliment that fits brings extra money, with one of
+# them or alone. None of these count as a question, like "Hallo?"
+#
+# There's more to say from shift to shift, see rules.gd. When there's a new rule in the middle of a
+# shift, everything stops until you've read it.
 
 # A phone shows the side that Heimatlos looks at: the door or the shelves.
 const DOOR_SIDE: Rect2 = Rect2(2, 0, 65, 64)
@@ -38,8 +41,13 @@ const FROM_THE_SIDE: Rect2 = Rect2(10, 0, 14, 32)
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
-# What the LLM can tell apart once it matters what exactly you say.
-const EXACT_WORDS: Array[String] = ["rule_words", "other_greeting"]
+# More ways to say hello and goodbye than the list has, and what they are in MEANS. As a question
+# they don't count either.
+const OTHER_GREETINGS: Dictionary = {
+	"Willkommen": "hello", "Hi": "hello", "Hey": "hello", "Moin": "hello", "Servus": "hello", "Grüß Gott": "hello",
+	"Guten Morgen": "good_morning", "Guten Abend": "good_evening", "Gute Nacht": "good_evening",
+	"Wiedersehen": "goodbye", "Schönen Tag": "goodbye", "Ciao": "goodbye", "Bis bald": "goodbye",
+}
 # How likely it is that someone wears a hat or, once there is one, the one thing.
 const WITH_SPECIAL: float = 0.5
 # And how likely the earrings are.
@@ -90,6 +98,7 @@ func introduction() -> Dictionary:
 			"text": "The rules are the same as last time. You can always check them in the rulebook.",
 		}
 	var parts: Array[Dictionary] = Rules.rulebook()
+	var newest: Array[Dictionary] = [{ "title": "", "rules": [parts[0]["rules"][-1]] }]
 	match Rules.level():
 		1:
 			return {
@@ -105,13 +114,12 @@ func introduction() -> Dictionary:
 		3:
 			return {
 				"title": "Your second shift as a greeter",
-				"text": "From now on, it matters what people wear.",
-				"rules": parts,
+				"text": "From now on, you can earn extra money with compliments.",
+				"rules": newest,
 			}
-	var newest: Array[Dictionary] = [{ "title": "", "rules": [parts[0]["rules"][-1]] }]
 	return {
 		"title": "A new rule",
-		"text": "One thing now has words of its own.",
+		"text": "There's one more thing that earns you extra money.",
 		"rules": newest,
 		"button": "Continue",
 	}
@@ -135,9 +143,7 @@ func phrases() -> Array[Dictionary]:
 func expected() -> PackedStringArray:
 	var result: PackedStringArray = super()
 	if _is_serving():
-		result.append_array(Rules.HAT_WAYS)
-		for thing: String in Rules.ITEMS:
-			result.append_array(Rules.ways(thing))
+		result.append_array(Rules.all_ways())
 	return result
 
 
@@ -200,9 +206,9 @@ func _coming_after(_before: String) -> Array:
 	return _coming()
 
 
-# Once hats matter, whoever wears one has nothing else on, apart from the BACKGROUND, the earrings
-# and the bag of someone who leaves, and the same goes for the one thing. So their text can't say
-# anything about that either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
+# Once there's extra money for hats, whoever wears one has nothing else on, apart from the
+# BACKGROUND, the earrings and the bag of someone who leaves, and the same goes for the one thing. So
+# their text can't say anything about that either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
 func _texts(kind: String) -> Array:
 	_special = ""
 	if not Rules.has_things():
@@ -245,7 +251,7 @@ func _dress(kind: String, scene: String) -> Dictionary:
 	return person
 
 
-# The compliments that are right for the customer in front of you, or none.
+# The compliments that the customer in front of you pays extra for, or none.
 func _wanted() -> Array:
 	return Rules.ways_for(Run.life["person"])
 
@@ -255,24 +261,27 @@ func _tutorial() -> Dictionary:
 	return Run.life["person"].get("tutorial", {})
 
 
-# Whether only certain words are right for the customer in front of you.
-func _is_exact() -> bool:
-	return _is_serving() and not (_wanted().is_empty() and _tutorial().is_empty())
+# What the list has to say to the customer in front of you, whatever they wear.
+func _greetings() -> Array:
+	return PHRASES["Say hello" if _is_coming("arrives") else "Say goodbye"]
 
 
-# In a tutorial, a hello or a goodbye can have more around it, like "Hallo, guten Tag!"
-func _are_right_words(sentence: String) -> bool:
-	if not _wanted().is_empty():
-		return Rules.says(sentence, _wanted())
-	return Rules.has_one_of(sentence, PHRASES["Say hello" if _is_coming("arrives") else "Say goodbye"])
+# Whether a hello, a goodbye or a compliment is a question, like "Hallo?" A real one is fine, like
+# "Kann ich Ihnen helfen?"
+func _is_question(sentence: String) -> bool:
+	return Rules.asks_one_of(sentence, PHRASES["Say hello"] + PHRASES["Say goodbye"] + OTHER_GREETINGS.keys() + Rules.all_ways())
 
 
 func _words() -> Array:
-	return EXACT_WORDS if _is_exact() else super()
+	return super() + (["compliment"] if Rules.has_things() else [])
 
 
 func right_words() -> Array:
-	return ["rule_words"] if _is_exact() else super()
+	return super() + (["compliment"] if not _wanted().is_empty() else [])
+
+
+func _extra_for(said: String) -> int:
+	return Run.EXTRA_WAGE if said == "compliment" else 0
 
 
 # For the first customer after a new rule, the rule that's for them is marked.
@@ -285,8 +294,8 @@ func rulebook() -> Array[Dictionary]:
 	return parts
 
 
-# Whether whoever is in front of you is the first one after a new rule, and it's one with words of
-# its own.
+# Whether whoever is in front of you is the first one after a new rule, and it's one about
+# compliments.
 func _is_new_rule_for_them() -> bool:
 	return _is_serving() and Run.life["person"].get("is_first", false) and not _wanted().is_empty()
 
@@ -304,7 +313,7 @@ func tip() -> Dictionary:
 	if not _tutorial().is_empty():
 		return {} if _has_looked and _tutorial().get("needs") == "phrases" else _tutorial()
 	if _is_new_rule_for_them() and not Run.life["person"].get("has_read", false):
-		return { "text": "Check the rulebook to see what to say.", "says": "" }
+		return { "text": "Check the rulebook to see what pays extra.", "says": "" }
 	return {}
 
 
@@ -444,17 +453,51 @@ func what_is_next() -> String:
 	return super() if can_talk() else ""
 
 
-# For whoever has to hear certain words, only the game decides whether that's what you said.
-# The LLM would let any thing you name count.
+# Only the game decides whether a compliment fits. The LLM would let any thing you name count, and
+# it can miss the hello next to a compliment. In a tutorial, only what the list has is right, and if
+# it's about a compliment, a hello isn't enough.
 func understand(sentence: String, changes: Array) -> Array:
-	if _is_exact():
-		return [{ "node": "customer", "to": "rule_words" if _are_right_words(sentence) else "other_greeting" }]
-	return changes
+	if not _is_serving():
+		return changes
+	if _is_question(sentence):
+		return []
+	var is_tutorial: bool = not _tutorial().is_empty()
+	var said: Array = []
+	if not is_tutorial and not Rules.is_made_of(sentence, Rules.all_ways()):
+		said = changes.filter(func(change: Dictionary) -> bool: return change["to"] != "compliment")
+		if Rules.has_one_of(sentence, Rules.all_ways()):
+			said += _other_greetings_in(sentence)
+	if Rules.has_one_of(sentence, _greetings()):
+		said.append({ "node": "customer", "to": "hello" if _is_coming("arrives") else "goodbye" })
+	var is_greeting: bool = said.any(func(change: Dictionary) -> bool: return _fits(change["to"]))
+	if Rules.says(sentence, _wanted()) or is_greeting and Rules.has_one_of(sentence, _wanted()):
+		return [{ "node": "customer", "to": "compliment" }]
+	return [] if is_tutorial and not _wanted().is_empty() else said
 
 
-# The right words are never a mistake, however they're punctuated.
-func forgives(sentence: String) -> bool:
-	return _is_exact() and _are_right_words(sentence)
+func _other_greetings_in(sentence: String) -> Array:
+	return OTHER_GREETINGS.keys().filter(func(greeting: String) -> bool:
+		return Rules.has_one_of(sentence, [greeting])).map(func(greeting: String) -> Dictionary:
+			return { "node": "customer", "to": OTHER_GREETINGS[greeting] })
+
+
+# "Hallo" and "Hallo." are as good as "Hallo!" The right compliment is never a mistake, and neither
+# is what the list has in a tutorial.
+func forgives(sentence: String, correction: String = "") -> bool:
+	if not _is_serving() or _is_question(sentence):
+		return false
+	if _without_marks(sentence) == _without_marks(correction):
+		return true
+	if _wanted().is_empty():
+		return not _tutorial().is_empty() and Rules.has_one_of(sentence, _greetings())
+	return Rules.has_one_of(sentence, _wanted()) and Rules.is_made_of(sentence, _wanted() + _greetings())
+
+
+func _without_marks(sentence: String) -> String:
+	for mark: String in [",", ".", "!"]:
+		sentence = sentence.replace(mark, " ")
+	sentence = " ".join(sentence.split(" ", false))
+	return sentence.left(1).to_lower() + sentence.substr(1)
 
 
 func apply(changes: Array) -> Dictionary:
