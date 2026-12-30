@@ -1,6 +1,6 @@
 extends PanelContainer
-# Help for the first time you do something, next to the button with the rulebook. See tip() in
-# places/life_scene.gd.
+# Help for the first time you do something, next to the button with the rulebook, or in its place
+# where there's none. See tip() in places/life_scene.gd.
 #
 # It has a z_index of 7 in tip.tscn, above the scene and below the rulebook.
 

@@ -191,11 +191,22 @@ func read_rulebook() -> void:
 	pass
 
 
-# Help for the first time you do something, next to the button with the rulebook: { "text",
-# "says" }. "says" is something to read off, or "". With "marks_phrases": true, the button with
-# the phrases is gold too. Without any help, it's {}.
+# Help for the first time you do something, next to the button with the rulebook or where that
+# would be: { "text", "says" }. "says" is something to read off, or "". With "needs", everything
+# else goes dark until you hit that: "phrases" for the list with the phrases, or "next" for Next,
+# with the timer. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
+
+
+# The name of the one in phrases() that you're learning now, or "". It's marked in the list.
+func new_phrase() -> String:
+	return ""
+
+
+# You've opened the list with the phrases.
+func read_phrases() -> void:
+	pass
 
 
 # What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
@@ -209,13 +220,23 @@ func understand(_sentence: String, changes: Array) -> Array:
 	return changes
 
 
-# Whether the picture shows how your words went. You read that, and hit Next to go on.
+# Whether there's only something to read, like how your words went, and you hit Next to go on.
 func is_feedback() -> bool:
+	return false
+
+
+# You've hit Next. Returns whether that was all, so no time passes and nothing else happens.
+func go_on() -> bool:
 	return false
 
 
 # Whether the time stands still for now, in a place that has a timer.
 func is_clock_stopped() -> bool:
+	return false
+
+
+# Whether you don't see the timer yet, in a place that has one.
+func is_timer_hidden() -> bool:
 	return false
 
 

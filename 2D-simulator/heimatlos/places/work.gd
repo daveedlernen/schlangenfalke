@@ -169,6 +169,11 @@ func _coming() -> Array:
 	return COMING[Run.life["job"]]
 
 
+# Only the ones who come in or pay can come twice in a row.
+func _coming_after(before: String) -> Array:
+	return _coming().filter(func(kind: String) -> bool: return kind in ["arrives", "pays"] or kind != before)
+
+
 # What you can read when one of them comes, and who that is, see roll() in person.gd.
 
 func _texts(kind: String) -> Array:
@@ -181,10 +186,8 @@ func _roll(kind: String, scene: String) -> Dictionary:
 
 func _next_person() -> void:
 	var before: Dictionary = Run.life["person"]
-	var kinds: Array = _coming().filter(func(kind: String) -> bool:
-		return kind in ["arrives", "pays"] or kind != before.get("kind"))
 	var looks: Array = Person.COATS.filter(func(look: String) -> bool: return look != before.get("look"))
-	var kind: String = kinds.pick_random()
+	var kind: String = _coming_after(before.get("kind", "")).pick_random()
 	var texts: Array = _texts(kind)
 	var scenes: Array = texts.filter(func(text: String) -> bool:
 		return text != before.get("scene") or texts.size() == 1)

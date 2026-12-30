@@ -22,6 +22,9 @@ const LINE: Color = Color("c4a562")
 const BROWN: Color = Color("6b4a2a")
 const ARTICLE: Color = Color("7e1830")
 
+# You've opened it.
+signal opened
+
 @onready var button: Button = $Button
 @onready var bubble: Control = $Button/Bubble
 @onready var panel: PanelContainer = $Panel
@@ -35,6 +38,8 @@ static var heard: Dictionary = {}
 
 # See phrases() in places/life_scene.gd.
 var phrases: Array[Dictionary] = []
+# The name of the one that's gold in the list because it's new, or "".
+var new_phrase: String = ""
 # The name of the one you're looking at in German, or "" for the list.
 var picked: String = ""
 # The German you've copied since you picked it, or "". It has a check mark.
@@ -87,8 +92,9 @@ func mark(on: bool) -> void:
 	bubble.queue_redraw()
 
 
-func show_phrases(now: Array[Dictionary]) -> void:
+func show_phrases(now: Array[Dictionary], new_one: String = "") -> void:
 	phrases = now
+	new_phrase = new_one
 	if is_open():
 		_show_rows()
 
@@ -115,6 +121,7 @@ func _on_toggled(open: bool) -> void:
 	bubble.queue_redraw()
 	if open:
 		_show_rows()
+		opened.emit()
 
 
 func _pick(phrase_name: String) -> void:
@@ -245,7 +252,8 @@ func _add_label(lines: VBoxContainer, type: StringName, label_text: String, font
 
 
 func _add_english(phrase: Dictionary) -> void:
-	var lines: VBoxContainer = _add_row(&"PhraseRow", ROW_HEIGHT[size_now], _pick.bind(phrase["name"]))
+	var is_new: bool = phrase["name"] == new_phrase
+	var lines: VBoxContainer = _add_row(&"NewPhraseRow" if is_new else &"PhraseRow", ROW_HEIGHT[size_now], _pick.bind(phrase["name"]))
 	var area: Button = lines.get_parent().get_parent().get_child(0)
 	var labels: Array[Label] = [_add_label(lines, &"PhraseName", phrase["name"], [17, 19][size_now])]
 	if not phrase["detail"].is_empty():
@@ -254,11 +262,11 @@ func _add_english(phrase: Dictionary) -> void:
 	var normal: Array[int] = [BaseButton.DRAW_NORMAL]
 	if DisplayServer.is_touchscreen_available():
 		normal.append(BaseButton.DRAW_HOVER)
-		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal", &"PhraseRow"))
+		area.add_theme_stylebox_override("hover", area.get_theme_stylebox("normal"))
 	area.draw.connect(func() -> void:
 		var is_dark: bool = not area.get_draw_mode() in normal
 		for i: int in labels.size():
-			labels[i].add_theme_color_override("font_color", PALE if is_dark else [INK, BROWN][i]))
+			labels[i].add_theme_color_override("font_color", PALE if is_dark else INK if is_new else [INK, BROWN][i]))
 
 
 func _add_header(phrase_name: String) -> void:

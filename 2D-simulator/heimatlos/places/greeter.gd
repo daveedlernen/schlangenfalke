@@ -12,9 +12,10 @@ extends "res://heimatlos/places/work.gd"
 # next customer. The time doesn't wait for that.
 #
 # The first customer after a new rule doesn't go until you've got it right. The very first time,
-# that's a tutorial: you read what to say, and that or one of the other ways in the list with the
-# phrases is right. The time stands still until then, and after that you read about that list. In a later life you can say
-# anything that fits, and the time stands still from your first wrong sentence.
+# that's a tutorial with one to three customers, see tutorial() in rules.gd. Each of them stays until
+# you say what you read, or one of the other ways in the list with the phrases. There's no timer
+# until it's over. In a later life you can say anything that fits, and the time stands still from
+# your first wrong sentence.
 #
 # What you have to say gets harder from shift to shift, see rules.gd. When there's a new rule in
 # the middle of a shift, everything stops until you've read it.
@@ -62,8 +63,11 @@ var _is_in_door: bool = false
 var _is_first: bool = false
 # You're reading how your words went, and the customer is still there.
 var _is_missed: bool = false
-# What you read once you've got a tutorial right, or "": that there are other ways to say it.
-var _other_ways: String = ""
+# Which customer of a tutorial this is, from 1 on, or 0 without one. A saved life doesn't have it, so
+# when you come back in the middle, the tutorial starts over.
+var _lesson: int = 0
+# You've opened the list with the phrases since this customer came.
+var _has_looked: bool = false
 # Whoever comes next wears this, a hat or the one thing. "" is neither.
 var _special: String = ""
 # How many seconds ago the clock went further.
@@ -143,11 +147,12 @@ func _get_ready() -> void:
 
 
 func begin() -> void:
+	_is_first = Rules.has_new_rules()
+	_lesson = 1 if _is_first and Run.needs_tip(_tip_now()) else 0
 	get_tree().create_timer(ALONE).timeout.connect(_first_person)
 
 
 func _first_person() -> void:
-	_is_first = Rules.has_new_rules()
 	_next_person()
 	_is_first = false
 	_draw_now()
@@ -156,33 +161,52 @@ func _first_person() -> void:
 
 func _next_person() -> void:
 	_is_going = false
+	_has_looked = false
 	super()
 	if _is_first:
 		Run.life["person"]["is_first"] = true
-		if Run.needs_tip(_tip_now()):
-			Run.life["person"]["tutorial"] = Rules.tutorial()
+	if _lesson > 0:
+		Run.life["person"]["tutorial"] = Rules.tutorial()[_lesson - 1]
 	_is_in_door = _is_coming("arrives")
 	_play_one_of(footstep_sounds, $FootstepSound)
 	if _is_in_door:
 		$DoorSound.play()
 
 
+# This one is done. After the last one you know it for good.
+func _finish_lesson() -> void:
+	_lesson += 1
+	if _lesson > Rules.tutorial().size():
+		_lesson = 0
+		Run.drop_tip(_tip_now())
+
+
+# Whether whoever comes next has to be someone the new rule is about.
+func _is_about_new_rule() -> bool:
+	return _is_first or _lesson > 0
+
+
 # The new rule of a level is always for one kind of customer: first for the ones who come in, and
 # on the next level for the ones who leave.
 func _coming() -> Array:
-	if _is_first:
+	if _is_about_new_rule():
 		return ["arrives"] if Rules.level() in [1, 3] else ["leaves"]
 	return ["arrives"] if Rules.level() == 1 else super()
 
 
+# Anyone can come twice in a row.
+func _coming_after(_before: String) -> Array:
+	return _coming()
+
+
 # Once hats matter, whoever wears one has nothing else on, apart from the BACKGROUND and the bag of
 # someone who leaves, and the same goes for the one thing. So their text can't say anything about that
-# either. Nobody else wears these. The first customer on a level wears what's new on it.
+# either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
 func _texts(kind: String) -> Array:
 	_special = ""
 	if not Rules.has_things():
 		return super(kind)
-	if _is_first:
+	if _is_about_new_rule():
 		_special = "item" if Rules.has_item() else "hat"
 	elif randf() < WITH_SPECIAL:
 		_special = ["hat", "item"].pick_random() if Rules.has_item() else "hat"
@@ -226,7 +250,7 @@ func _wanted() -> Array:
 	return Rules.ways_for(Run.life["person"])
 
 
-# What you learn from the customer in front of you, see tutorial() in rules.gd, or {}.
+# What you read about the customer in front of you, one of the tutorial() in rules.gd, or {}.
 func _tutorial() -> Dictionary:
 	return Run.life["person"].get("tutorial", {})
 
@@ -273,15 +297,36 @@ func read_rulebook() -> void:
 
 
 func tip() -> Dictionary:
-	if _is_serving() and _is_going and not _other_ways.is_empty():
-		return { "text": _other_ways, "says": "", "marks_phrases": true }
-	if not _is_serving() or is_feedback() or Run.life["person"].is_empty():
+	if not _is_serving() or _is_going or _is_missed or Run.life["person"].is_empty():
 		return {}
 	if not _tutorial().is_empty():
-		return { "text": _tutorial()["text"], "says": _tutorial()["says"], "marks_phrases": true }
+		return {} if _has_looked and _tutorial().get("needs") == "phrases" else _tutorial()
 	if _is_new_rule_for_them() and not Run.life["person"].get("has_read", false):
 		return { "text": "Check the rulebook to see what to say.", "says": "" }
 	return {}
+
+
+func new_phrase() -> String:
+	return _tutorial().get("phrase", "")
+
+
+func read_phrases() -> void:
+	_has_looked = true
+
+
+# Whether this customer is only there to show you the timer. You can't talk to them until you've
+# hit Next, and then the time starts.
+func _is_about_timer() -> bool:
+	return _tutorial().get("needs") == "next"
+
+
+func go_on() -> bool:
+	if not _is_about_timer():
+		return false
+	Run.life["person"].erase("tutorial")
+	_finish_lesson()
+	Run.save()
+	return true
 
 
 func _tip_now() -> String:
@@ -307,7 +352,7 @@ func seconds_left() -> float:
 
 
 func pass_time(seconds: float) -> void:
-	if _stays():
+	if is_clock_stopped():
 		return
 	var is_before_break: bool = Rules.is_before_break()
 	_since_step += seconds
@@ -328,7 +373,6 @@ func pass_time(seconds: float) -> void:
 func _stop() -> void:
 	_since_step = 0
 	_is_going = false
-	_other_ways = ""
 	Run.life["person"] = {}
 	Run.save()
 	_draw_now()
@@ -336,7 +380,8 @@ func _stop() -> void:
 
 func finish_turn() -> void:
 	_is_missed = false
-	_other_ways = ""
+	if _is_going and _lesson > 0:
+		_finish_lesson()
 	if _is_serving():
 		_is_free = true
 	super()
@@ -363,7 +408,7 @@ func is_timed() -> bool:
 
 
 func is_feedback() -> bool:
-	return _is_going or _is_missed
+	return _is_going or _is_missed or _is_about_timer()
 
 
 func opening() -> String:
@@ -403,14 +448,11 @@ func apply_mistake() -> Dictionary:
 
 func _let_go(was_right: bool) -> void:
 	_play_one_of(right_sounds if was_right else wrong_sounds, $Sound)
-	if not was_right and Run.life["person"].get("is_first", false):
+	if not was_right and (Run.life["person"].get("is_first", false) or not _tutorial().is_empty()):
 		Run.life["person"]["is_missed"] = true
 		_is_missed = true
 	else:
-		if not _tutorial().is_empty():
-			_other_ways = _tutorial()["others"]
-			Run.drop_tip(_tip_now())
-			Run.life["person"].erase("tutorial")
+		Run.life["person"].erase("tutorial")
 		Run.life["person"].erase("is_missed")
 		_is_going = true
 	Run.save()
@@ -418,7 +460,11 @@ func _let_go(was_right: bool) -> void:
 
 
 func is_clock_stopped() -> bool:
-	return _stays()
+	return _lesson > 0 or _stays()
+
+
+func is_timer_hidden() -> bool:
+	return _lesson > 0 and not _is_about_timer()
 
 
 func _stays() -> bool:

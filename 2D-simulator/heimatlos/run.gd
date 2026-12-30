@@ -334,7 +334,7 @@ func earn() -> void:
 	life["today"]["earned"] += wage
 
 
-# "level_1" to "level_4", see _first_person() in places/greeter.gd.
+# "level_1" to "level_4", see begin() in places/greeter.gd.
 func needs_tip(tip: String) -> bool:
 	return not tip in life["tips"]
 

@@ -5,6 +5,9 @@ extends LifeScene
 #
 # You only see the room you're in. You stay where you did the last thing, and in the evening
 # you sit down in the living room.
+#
+# On your very first morning there's a tutorial. You read about the apple, you eat it, and then you
+# look up in the list with the phrases how to get to work. After that you can do what you want.
 
 # The ads on your phone, one after the other, and what you think of each.
 const ADS: Array[Array] = [
@@ -30,6 +33,8 @@ const BOOK_SIDE: Rect2 = Rect2(31, -5, 65, 69)
 const CAT_SIDE: Rect2 = Rect2(8, -5, 65, 69)
 # Where the vest hangs. The second one is for the side with the cat.
 const VEST_AT: Array[int] = [73, 60]
+# What Settings.tips has for the tutorial.
+const TIP: String = "kitchen"
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
 const SHELVES: Array[Vector2] = [Vector2(11, 30), Vector2(11, 47)]
 const SHELF_WIDTH: int = 25
@@ -47,8 +52,17 @@ const IN_PAN: Vector2 = Vector2(86.5, 28)
 var _at: String = "fridge"
 # What you're doing in the picture: "", "cooking", "reading" or "with the cat".
 var _doing: String = ""
-# The text about your phone. It has German in it that has to stay the way it is.
-var _phone_text: String = ""
+# A text that's ready, so the LLM doesn't write one: the ones about your phone, with German in them
+# that has to stay the way it is, and the ones in the tutorial.
+var _ready_text: String = ""
+# Where you are in the tutorial, or "" without one:
+#   "hungry"    you read about the apple, and hit Next
+#   "eat"       you read how to say that you eat it, and nothing else works
+#   "eaten"     you've just said it
+#   "full"      you read that you've eaten it, and hit Next
+#   "look up"   you have to open the list with the phrases
+#   "go"        you've opened it, and can do what you want
+var _lesson: String = ""
 var _time_moved_on: bool = false
 
 
@@ -63,6 +77,11 @@ func _ready() -> void:
 		_at = "armchair"
 	elif not Run.life["pan"].is_empty() and not Run.life["fridge_open"]:
 		_at = "stove"
+	if Run.life["day"] == 1 and Run.life["block"] == 0 and Run.needs_tip(TIP):
+		if Run.life["used"] == 0:
+			_lesson = "hungry"
+		elif not Run.has("apple"):   # you came back after you ate it
+			_lesson = "look up"
 	super()
 
 
@@ -246,7 +265,7 @@ func _why_not_read_ad() -> String:
 func _read_ad() -> String:
 	var why_not: String = _why_not_read_ad()
 	if why_not.is_empty():
-		_phone_text = "\n".join(ADS[Run.life["ads"]])
+		_ready_text = "\n".join(ADS[Run.life["ads"]])
 		Run.read_ad()
 		_tell("The player reads a job ad.")
 	return why_not
@@ -266,7 +285,7 @@ func _apply_for_job() -> String:
 	var why_not: String = _why_not_apply()
 	if why_not.is_empty():
 		Run.apply_for_job()
-		_phone_text = "You send your application, and the answer comes right away. Your interview is %s at 14:00." % (
+		_ready_text = "You send your application, and the answer comes right away. Your interview is %s at 14:00." % (
 			"today" if Run.life["block"] < Run.AFTERNOON else "tomorrow")
 		_tell("The player applies for the job as a cashier.")
 	return why_not
@@ -282,7 +301,59 @@ func _wait() -> String:
 	return ""
 
 
+# In the tutorial, only eating the apple counts. Until then the time stands still.
+func apply(changes: Array) -> Dictionary:
+	_doing = ""
+	if _lesson != "eat":
+		return super(changes)
+	var eats: Array = changes.filter(func(change: Dictionary) -> bool:
+		return change.get("node") == "apple" and change.get("to") == "eaten")
+	if eats.is_empty():
+		return apply_mistake()
+	_lesson = "eaten"
+	_ready_text = "You eat the apple. You are full now."
+	return super(eats.slice(0, 1))
+
+
+func apply_mistake() -> Dictionary:
+	if _lesson == "eat":
+		_is_free = true
+		_ready_text = "The apple is still in the fridge."
+	return super()
+
+
+func tip() -> Dictionary:
+	match _lesson:
+		"eat":
+			return { "text": "Say:", "says": "Ich esse den Apfel." }
+		"look up":
+			return { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }
+	return {}
+
+
+func new_phrase() -> String:
+	return GOING["work"]["name"] if _lesson in ["look up", "go"] else ""
+
+
+func read_phrases() -> void:
+	if _lesson == "look up":
+		_lesson = "go"
+		Run.drop_tip(TIP)
+		Run.save()
+
+
+func is_feedback() -> bool:
+	return _lesson in ["hungry", "full"]
+
+
+func go_on() -> bool:
+	_lesson = "eat" if _lesson == "hungry" else "look up"
+	return true
+
+
 func finish_turn() -> void:
+	if _lesson in ["eaten", "go"]:
+		_lesson = "full" if _lesson == "eaten" else ""
 	var block: int = Run.life["block"]
 	super()
 	if Run.life["block"] != block:
@@ -297,8 +368,8 @@ func _time_moves_on() -> void:
 
 
 func line(_result: Dictionary, _had_mistake: bool) -> String:
-	var text: String = _phone_text
-	_phone_text = ""
+	var text: String = _ready_text
+	_ready_text = ""
 	return text
 
 
@@ -442,8 +513,3 @@ func _draw_pan() -> void:
 		var picture: Texture2D = Food.picture(Food.COOKED.get(item, item))
 		_stand(pan.get_node("Food"), picture, IN_PAN - pan.position)
 		pan.get_node("Steam").position.y = IN_PAN.y - pan.position.y - picture.get_height() - 8
-
-
-func apply(changes: Array) -> Dictionary:
-	_doing = ""
-	return super(changes)

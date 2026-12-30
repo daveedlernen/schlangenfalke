@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://heimatlos/equalizer.gd" id="12"]
 [ext_resource type="PackedScene" path="res://heimatlos/rulebook.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://heimatlos/tip.tscn" id="14"]
+[ext_resource type="Script" path="res://heimatlos/spotlight.gd" id="15"]
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -105,3 +106,14 @@ box = NodePath("../Sentence")
 
 [node name="Popup" parent="." instance=ExtResource("5")]
 layout_mode = 0
+
+[node name="Spotlight" type="ColorRect" parent="."]
+visible = false
+z_index = 12
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.65)
+script = ExtResource("15")
