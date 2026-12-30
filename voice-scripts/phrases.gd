@@ -3,7 +3,8 @@ extends SceneTree
 #   godot --headless --path 2D-simulator -s ../voice-scripts/phrases.gd
 #
 # It opens every place at every time of the day, with every food there is, and reads the list
-# there. What's switched off in run.gd isn't in it, and neither is the guard's work.
+# there, without the schedule. What else is switched off in run.gd isn't in it, and neither is the
+# guard's work.
 
 const PLACES: Array[String] = ["home", "work", "cafeteria", "store"]
 
@@ -22,6 +23,7 @@ func _start() -> void:
 	await process_frame
 	run = root.get_node("Run")
 	run.saves = false
+	run.has_schedule = false   # it would hide some of the places
 	var food: GDScript = load("res://heimatlos/food.gd")
 	var foods: Array = food.ALL.keys()
 	run.new_life("nonbinary", "greeter", true)

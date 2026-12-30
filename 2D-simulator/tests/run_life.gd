@@ -32,6 +32,9 @@ func _start() -> void:
 	run.saves = false
 	# The tutorials have a test of their own, and are over for all the others.
 	root.get_node("Settings").tips = ALL_TIPS
+	_test_schedule()
+	# All the others are about what the schedule switches off, too.
+	_switch_all(true)
 	_test_two_sides_of_the_coin()
 	_test_food()
 	_test_time()
@@ -251,6 +254,84 @@ func _play_life(stipend: bool, goes_to_work: bool, most_days: int = 60) -> int:
 
 
 # The tests
+
+func _switch_all(on: bool) -> void:
+	run.has_schedule = not on
+	run.has_weekly_prices = on
+	run.has_comfort = on
+
+
+func _list_of_places() -> Array:
+	return _list().filter(func(phrase: String) -> bool: return phrase.begins_with("Go "))
+
+
+# Every day is the same, and the clock only goes on with the scene.
+func _test_schedule() -> void:
+	for job: String in ["greeter", "guard"]:
+		var name: String = "the schedule as a %s: " % job
+		_new_life(true, job)
+		run.life["energy"] = 0   # that doesn't stop you
+		_check(name + "you can't wait", _list().any(func(phrase: String) -> bool: return phrase.begins_with("Wait")), false)
+		for i: int in 30:
+			_make_mistake()
+		var steps: Array = []
+		for next: String in ["work", "cafeteria", "store", "home", "bed"]:
+			steps.append([run.life["place"], run.clock(), _list_of_places().size()])
+			for other: String in ["work", "cafeteria", "store", "home", "bed"]:
+				if other != next and run.why_not_go(other).is_empty():
+					steps.append("also " + other)
+			_do("player", "goes_" + next)
+			if next == "work":
+				_check(name + "it's 10:00 at work", run.clock(), "10:00")
+				var customers: int = 0
+				while place._is_serving():
+					_serve()
+					customers += 1
+				_check(name + "there are 8 customers", customers, 8)
+			for i: int in 30:
+				if next != "bed":
+					_make_mistake()
+		_check(name + "one place after the other", steps, [
+			["home", "06:00", 1], ["work", "10:00", 1], ["cafeteria", "14:00", 1], ["store", "15:00", 1], ["home", "18:00", 1]])
+		_check(name + "a day makes you as hungry as before", [run.life["place"], run.life["hunger"]], ["bed", mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER)])
+		run.sleep()
+		_open_place()
+		_check(name + "then it's morning again", [run.life["day"], run.life["place"], run.clock()], [2, "home", "06:00"])
+
+	_new_life()
+	run.life["day"] = 15
+	_check("the prices stay the same", [run.price("apple"), run.soup_fills()], [Food.ALL["apple"]["price"], run.SOUP])
+	run.life["block"] = run.EVENING
+	_open_place()
+	_check("the cat and the book are in the list", ["Spend time with the cat", "Read the book"].all(func(phrase: String) -> bool: return phrase in _list()), true)
+	run.life["energy"] = 0
+	_check("you can do both", [_do("cat", "has_company"), _do("book", "read")], ["", ""])
+	run.life["hunger"] = 0
+	_check("but they don't do anything", [run.life["energy"], run.health_after_night()], [0, run.life["health"]])
+
+	for where: Array in [["home", run.MIDDAY], ["home", run.AFTERNOON], ["store", run.MIDDAY], ["cafeteria", run.AFTERNOON], ["work", run.AFTERNOON]]:
+		_new_life()
+		run.life["place"] = where[0]
+		run.life["block"] = where[1]
+		run.life["used"] = 9
+		run._update_old_life()
+		_open_place()
+		for i: int in 4:
+			if not _is_at("home"):
+				_do("player", "goes_" + run.next_place())
+		_check("a saved life at %s in block %d gets to the evening" % where, [run.life["block"], run.clock(), run.next_place()], [run.EVENING, "18:00", "bed"])
+
+	var settings: Node = root.get_node("Settings")
+	settings.tips = []
+	_new_life()
+	place.go_on()
+	place.apply([{ "node": "apple", "to": "eaten" }])
+	place.finish_turn()
+	_open_place()
+	_check("after the apple you can come back to the tutorial", [run.clock(), place.tip().get("needs"), place.opening()], ["06:00", "phrases", "It's a new day. The fridge is empty."])
+	settings.tips = ALL_TIPS
+	_check("every sentence right: alive after 14 days", _all_lives(true, true, 14), [14])
+
 
 func _test_two_sides_of_the_coin() -> void:
 	# The store has other food every day, so each of these is ten lives.

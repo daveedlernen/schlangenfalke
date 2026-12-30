@@ -66,7 +66,7 @@ func phrases() -> Array[Dictionary]:
 
 
 func _is_open() -> bool:
-	return Run.life["block"] == Run.MIDDAY
+	return Run.has_schedule or Run.life["block"] == Run.MIDDAY
 
 
 func _order() -> String:

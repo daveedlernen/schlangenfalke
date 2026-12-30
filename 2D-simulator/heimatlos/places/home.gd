@@ -78,10 +78,8 @@ func _ready() -> void:
 	elif not Run.life["pan"].is_empty() and not Run.life["fridge_open"]:
 		_at = "stove"
 	if Run.life["day"] == 1 and Run.life["block"] == 0 and Run.needs_tip(TIP):
-		if Run.life["used"] == 0:
-			_lesson = "hungry"
-		elif not Run.has("apple"):   # you came back after you ate it
-			_lesson = "look up"
+		# Without the apple, you came back after you ate it.
+		_lesson = "hungry" if Run.has("apple") else "look up"
 	super()
 
 
@@ -100,8 +98,9 @@ func deeds() -> Array[Dictionary]:
 	result.append_array([
 		_deed("cat", "has_company", "the player pets the cat, plays with it, lets it in or talks to it", _be_with_cat),
 		_deed("book", "read", "the player reads the book", _read_book),
-		_deed("player", "waits", "the player lets time pass, like \"Ich warte\" or \"Ich mache eine Pause\"", _wait),
 	])
+	if not Run.has_schedule:
+		result.append(_deed("player", "waits", "the player lets time pass, like \"Ich warte\" or \"Ich mache eine Pause\"", _wait))
 	if Run.has_cashier:
 		result.append_array([
 			_deed("job_ad", "read", "the player reads a job ad or looks for a new job on the phone", _read_ad),
@@ -139,7 +138,7 @@ func phrases() -> Array[Dictionary]:
 		if _why_not_apply().is_empty():
 			result.append(_phrase("Apply for the job", ["Ich bewerbe mich.", "Ich bewerbe mich um die Stelle."], "Cashier, " + _costs("apply")))
 	result.append_array(_phrases_for_going_to(["work", "cafeteria", "store", "interview", "bed"]))
-	if Run.life["block"] < Run.EVENING:
+	if Run.life["block"] < Run.EVENING and not Run.has_schedule:
 		result.append(_phrase("Wait", ["Ich warte.", "Ich mache eine Pause."], "Until %s" % ["10:00", "14:00", "18:00"][Run.life["block"]]))
 	return result
 
@@ -221,7 +220,7 @@ func _be_with_cat() -> String:
 		Run.be_with_cat()
 		_at = "armchair"
 		_doing = "with the cat"
-		_tell("The player spends time with the cat in the armchair. The cat likes it, and the player feels better.")
+		_tell("The player spends time with the cat in the armchair. The cat likes it%s." % (", and the player feels better" if Run.has_comfort else ""))
 	return why_not
 
 
@@ -234,7 +233,7 @@ func _feed_cat(item: String) -> String:
 	Run.feed_cat(item)
 	_at = "armchair"
 	_doing = "with the cat"
-	_tell("The cat gets the player's %s and purrs. The player feels better." % Food.english(item))
+	_tell("The cat gets the player's %s and purrs.%s" % [Food.english(item), " The player feels better." if Run.has_comfort else ""])
 	return ""
 
 
@@ -248,7 +247,7 @@ func _read_book() -> String:
 		Run.read_book()
 		_at = "armchair"
 		_doing = "reading"
-		_tell("The player reads the book for a while and feels better.")
+		_tell("The player reads the book for a while%s." % (" and feels better" if Run.has_comfort else ""))
 	return why_not
 
 
@@ -379,7 +378,7 @@ func opening() -> String:
 		0:
 			if Run.life["used"] > 0:
 				return "It's %s. %s" % [Run.clock(), _whats_in_fridge()]
-			if Run.life["day"] == 1:
+			if Run.life["day"] == 1 and Run.has("apple"):
 				return "The house is empty, and you're hungry. There's one apple in the fridge."
 			return "It's a new day. %s" % _whats_in_fridge()
 		Run.EVENING:

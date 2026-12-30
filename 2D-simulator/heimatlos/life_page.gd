@@ -104,9 +104,9 @@ func show_day_over() -> void:
 	if Run.is_hungry_night():
 		_add_row(night, "You go to bed hungry", "− 1 Gesundheit")
 	else:
-		if today["cat"]:
+		if today["cat"] and Run.has_comfort:
 			_add_row(night, "Evening with the cat", "+ 1 Gesundheit")
-		if today["book"]:
+		if today["book"] and Run.has_comfort:
 			_add_row(night, "Evening with the book", "+ 1 Gesundheit")
 	_add_row(night, "Gesundheit", "%d of %d" % [Run.health_after_night(), Run.MAX_HEALTH])
 

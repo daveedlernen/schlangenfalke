@@ -314,9 +314,14 @@ func apply_mistake() -> Dictionary:
 	return { "happened": [], "revealed": [], "refused": "" }
 
 
+# Whether a sentence uses up time here.
+func takes_time() -> bool:
+	return not Run.has_schedule
+
+
 # The turn is over. Every sentence takes time, unless it only took you somewhere.
 func finish_turn() -> void:
-	if not _is_free:
+	if not _is_free and takes_time():
 		Run.use_sentence()
 	_is_free = false
 	Run.save()
@@ -339,7 +344,7 @@ func _phrase(phrase_name: String, says: Array, detail: String = "") -> Dictionar
 
 
 func _costs(what: String) -> String:
-	return "%d energy" % Run.COSTS[what]
+	return "%d energy" % Run.cost(what) if Run.cost(what) > 0 else ""
 
 
 func _going_to(places: Array[String]) -> Array[Dictionary]:

@@ -339,6 +339,11 @@ func line(result: Dictionary, _had_mistake: bool) -> String:
 	return result["refused"] if _reaction.is_empty() else _reaction
 
 
+# A shift is a number of customers, also with a schedule. The greeter has a timer instead.
+func takes_time() -> bool:
+	return super() or _is_serving()
+
+
 func finish_turn() -> void:
 	var was_serving: bool = _is_serving()
 	super()
