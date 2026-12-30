@@ -41,6 +41,7 @@ func _start() -> void:
 	_test_levels()
 	_test_tips()
 	_test_kitchen()
+	_test_highlights()
 	_test_lunch()
 	_test_clothes()
 	_test_debug()
@@ -767,6 +768,47 @@ func _test_kitchen() -> void:
 	run.life["day"] = 2
 	_open_place()
 	_check("the kitchen: it's only on the first day", [place.is_feedback(), place.tip()], [false, {}])
+	settings.tips = ALL_TIPS
+
+
+# On the real screen: while you read what to say, only that, what it's about and what you answer with
+# are bright, and nothing else works.
+func _test_highlights() -> void:
+	var settings: Node = root.get_node("Settings")
+	for level: int in [0, 1, 2, 3, 4]:   # 0 is the kitchen
+		if level == 0:
+			settings.tips = []
+			_new_life()
+		else:
+			_start_tutorial(level)
+		var screen: Control = load("res://heimatlos/life_screen.tscn").instantiate()
+		root.add_child(screen)
+		screen.layout(true)
+		var name: String = "the highlights in the kitchen: " if level == 0 else "the highlights on level %d: " % level
+		if level == 0:
+			screen._process(0)
+			_check("on a screen with only Next, the box has no text cursor", screen.box.get_cursor_shape(), Control.CURSOR_ARROW)
+			screen._next()
+		else:
+			screen.popup.hide()
+			screen._start()
+			screen.scene._first_person()
+		screen._process(0)
+		var bright: Array = screen.spotlight.parts.filter(func(part: CanvasItem) -> bool:
+			return part is Node2D)
+		_check(name + "what's bright in the picture", bright.map(func(part: Node) -> String: return part.name),
+			["Fridge", "InFridge"] if level == 0 else ["Customer"])
+		_check(name + "you can type", screen.box.get_cursor_shape(), Control.CURSOR_IBEAM)
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = screen.phrase_menu.button.get_global_rect().get_center()
+		root.push_input(click)
+		_check(name + "you can't open the phrases", screen.phrase_menu.is_open(), false)
+		screen._set_busy(true)
+		screen._process(0)
+		_check(name + "it's bright again once you've said something", screen.spotlight.visible, false)
+		screen.free()
 	settings.tips = ALL_TIPS
 
 
