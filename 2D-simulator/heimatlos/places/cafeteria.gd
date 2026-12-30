@@ -17,7 +17,9 @@ const SEATS: Array[Vector2] = [
 	Vector2(-42, 21), Vector2(-22, 21), Vector2(-2, 21), Vector2(18, 21),
 	Vector2(58, 21), Vector2(78, 21), Vector2(98, 21), Vector2(118, 21),
 ]
-const BOWL_AT: Vector2 = Vector2(4, 22)
+const BOWL_AT: Vector2 = Vector2(2, 19)
+# The SEATS right next to you.
+const NEXT_TO_YOU: Array[int] = [3, 4]
 # What a phone shows: you and the ones next to you.
 const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 	var today: Dictionary = Run.life["today"]
 	if today.get("table", []).size() != SEATS.size():
 		today["table"] = SEATS.map(func(_seat: Vector2) -> Dictionary: return Person.roll())   # different people every day
+	if not today.has("neighbour"):
+		today["neighbour"] = NEXT_TO_YOU.pick_random()   # the seat of the one who talks to you
 	_draw_now()
 
 
@@ -134,6 +138,11 @@ func _question() -> String:
 	return QUESTIONS.keys()[(Run.life["day"] - 1) % QUESTIONS.size()]
 
 
+# From the question on, the neighbour looks at you.
+func _has_asked() -> bool:
+	return Run.life["today"]["soup"] and not _neighbour_asks
+
+
 func draw() -> void:
 	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
 	$Soup.visible = Run.life["today"]["soup"]
@@ -143,7 +152,8 @@ func draw() -> void:
 		var person: Person = Person.new()
 		person.position = SEATS[i]
 		$Others.add_child(person)
-		person.show_at_table(table[i])
+		var turns: bool = _has_asked() and i == Run.life["today"].get("neighbour")
+		person.show_at_table(table[i], signf($Heimatlos.position.x - SEATS[i].x) if turns else 0.0)
 		var soup: Sprite2D = Sprite2D.new()
 		soup.texture = bowl
 		soup.material = Palette.material_in(walls)

@@ -133,6 +133,10 @@ const NEVER_BY_CHANCE: Array[String] = ["shopping_bag", "choker"]
 const WIDTH: int = 24
 const ROOM: Vector2 = Vector2(12, 16)   # how much there is on the left and above
 const EMPTY_HANDS: String = "empty"
+const FRAME: Vector2 = Vector2(40, 50)   # one person in a picture
+# Where the head ends in a picture from the front and in one from the side.
+const FRONT_HEAD_ENDS: float = 29
+const SIDE_HEAD_ENDS: float = 30
 const HEAD_HEIGHT: int = 14   # without the body below it
 # Someone with a full bag leans over it, so what's around the neck is this much further back.
 const LEANS: Dictionary = { "shopping_bag": 3 }
@@ -292,15 +296,41 @@ func show_person(person: Dictionary, shadow: Color) -> void:
 
 
 # The new look, from the front, for someone from roll() who sits at a table. The table hides
-# everything below the hands.
-func show_at_table(person: Dictionary) -> void:
+# everything below the hands. With "turns", only the head is from the side: -1 looks to the left
+# and 1 to the right.
+func show_at_table(person: Dictionary, turns: float = 0) -> void:
 	for old: Node in get_children():
 		old.free()
-	_put(EMPTY_HANDS, person, 1, 0, "front/")
+	var body: Sprite2D = _put(EMPTY_HANDS, person, 1, 0, "front/")
+	if turns != 0:
+		_cut(body, FRONT_HEAD_ENDS, FRAME.y)
+		var head: Sprite2D = _put(EMPTY_HANDS, person)
+		_cut(head, 0, SIDE_HEAD_ENDS)
+		_turn_head(head, turns)
 	for row: String in ["neck", "eyes", "head"]:
 		for thing: String in person["wears"]:
-			if THINGS[thing]["row"] == row:
+			if THINGS[thing]["row"] != row:
+				continue
+			if turns != 0 and row != "neck":
+				_turn_head(_put(thing, person), turns)
+			else:
 				_put(thing, person, 1, 0, "front/")
+
+
+# Only these rows of the picture, up to the last one.
+func _cut(sprite: Sprite2D, first: float, last: float) -> void:
+	var column: int = sprite.frame_coords.x
+	sprite.hframes = 1
+	sprite.vframes = 1
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(column * FRAME.x, first, FRAME.x, last - first)
+	sprite.position.y += first
+
+
+# Puts something from the side, which looks to the left, on the neck of someone from the front.
+func _turn_head(sprite: Sprite2D, turns: float) -> void:
+	sprite.flip_h = turns > 0
+	sprite.position.x += 5 if turns > 0 else -2
 
 
 func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0, folder: String = "") -> Sprite2D:

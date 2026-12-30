@@ -25,6 +25,6 @@ hframes = 2
 vframes = 2
 
 [node name="Soup" type="Sprite2D" parent="."]
-position = Vector2(42, 43)
+position = Vector2(40, 40)
 texture = ExtResource("soup")
 centered = false

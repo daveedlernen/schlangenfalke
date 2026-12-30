@@ -189,7 +189,19 @@ def at_table(vest):
     def f(t):
         g=G();d=cells(front__(t,vest=vest));draw(g,d,38,21,upto=22);g.box(39,42,41,45,'W').box(39,45,39,45,'s').box(53,42,55,45,'W').box(55,45,55,45,'s');return g
     return f
-def soup():g=G();bowl(g,0,0);return g
+def soup():   # an outline around the bowl, so that it stands out from the table, and bits of vegetables
+    return G().put('''
+...AAAAAAAAA...
+..AXXXXXXXXXA..
+.AXRRRpRRRRRXA.
+AXRR5RRRRRpRRXA
+AXRRRRRpRRRRRXA
+AxXXRRRRRRRXXxA
+AxXXXXXXXXXXXxA
+.AxxXXXXXXXxxA.
+..AxxxxxxxxxA..
+...AAAAAAAAA...
+'''.strip('\n'),0,0)
 def people_front():   # the same colors as the people from the side, see export.py
     def out(name,f):
         im=Image.new('RGBA',(80,50))
@@ -301,7 +313,7 @@ def everything():
     save(picture(basket_('handle'),GRAYS,0,0,13,5),'basket_handle');save(picture(basket_('front'),GRAYS,0,0,13,5),'basket')
     save(picture(big_basket('handle'),GRAYS,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),GRAYS,0,0,23,7),'big_basket')
     room_(cafeteria_(),GRAYS,'cafeteria');sheet([at_table(True),at_table(False)],GRAYS,TABLE_BOX,'heimatlos_cafeteria')
-    save(picture(soup(),GRAYS,0,0,10,5),'soup');people_front()
+    save(picture(soup(),GRAYS,0,0,14,9),'soup');people_front()
     room_(interview_(),GRAYS,'interview');sheet([seated_(True),seated_(False)],GRAYS,SEAT_BOX,'heimatlos_interview')
     for n,f in(('cell',cell_),('office',office_)):
         im=Image.new('RGB',(2*WW,HH))
