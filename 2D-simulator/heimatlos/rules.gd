@@ -11,6 +11,8 @@ class_name Rules
 # this file has no rules for a life itself. Run.life["rules"] has them.
 
 const LAST_LEVEL: int = 4
+# Up to this level the timer only has half as long.
+const LAST_SHORT_LEVEL: int = 2
 # The levels of your first shifts. A shift with two of them has one for each half, and between
 # them the time stands still while you read the new rule. Every shift after these has the last
 # level all the way through.
@@ -140,7 +142,7 @@ static func tutorial() -> Array[Dictionary]:
 			return [
 				{ "text": "A customer is coming in. Say:", "says": "Hallo!" },
 				_look_up("There are other ways to say hello.", "Say hello"),
-				{ "text": "You have 1 minute to say hello to as many customers as you can.", "says": "", "needs": "next" },
+				{ "text": "You have 30 seconds to say hello to as many customers as you can.", "says": "", "needs": "next" },
 			]
 		2:
 			return [

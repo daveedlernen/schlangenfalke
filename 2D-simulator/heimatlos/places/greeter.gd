@@ -4,8 +4,9 @@ extends "res://heimatlos/places/work.gd"
 # leaving. You hear the footsteps of everyone who comes up to you, and also the door when
 # someone comes in, but not when they leave.
 #
-# A shift takes two real minutes, and customers keep coming until it's over. So a sentence
-# doesn't use up any time here. Instead, the clock goes 24 minutes further every 15 seconds.
+# A shift takes two real minutes, or one with levels 1 and 2, and customers keep coming until it's
+# over. So a sentence doesn't use up any time here. Instead, the clock goes 24 minutes further every
+# 15 seconds, or every 7.5.
 #
 # Every screen is a still picture. After the one with a customer in front of you comes one
 # with the same customer going, and what they thought of your words. Then you go on to the
@@ -34,8 +35,6 @@ const LEAVES_AT: int = 70
 const FROM_THE_FRONT: Rect2 = Rect2(2, 0, 21, 32)
 const FROM_THE_SIDE: Rect2 = Rect2(10, 0, 14, 32)
 
-# How many real seconds the 24 minutes of a sentence take.
-const STEP: float = Run.SHIFT_SECONDS / (Run.SENTENCES - Run.LUNCH_SENTENCES)
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
@@ -355,7 +354,13 @@ func seconds_left() -> float:
 	var steps: int = Run.sentences_left() - (0 if Run.life["overtime"] else Run.LUNCH_SENTENCES)
 	if Rules.is_before_break():
 		steps -= Rules.steps_in_half()
-	return steps * STEP - _since_step
+	return steps * _step() - _since_step
+
+
+# How many real seconds the 24 minutes of a sentence take.
+func _step() -> float:
+	var shift: float = Run.SHORT_SHIFT_SECONDS if Rules.level() <= Rules.LAST_SHORT_LEVEL else Run.SHIFT_SECONDS
+	return shift / (Run.SENTENCES - Run.LUNCH_SENTENCES)
 
 
 func pass_time(seconds: float) -> void:
@@ -363,8 +368,8 @@ func pass_time(seconds: float) -> void:
 		return
 	var is_before_break: bool = Rules.is_before_break()
 	_since_step += seconds
-	while _is_serving() and _since_step >= STEP:
-		_since_step -= STEP
+	while _is_serving() and _since_step >= _step():
+		_since_step -= _step()
 		Run.use_sentence()
 		if is_before_break and not Rules.is_before_break():
 			_stop()

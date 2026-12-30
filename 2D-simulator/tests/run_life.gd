@@ -17,7 +17,8 @@ var wrong: int = 0
 # correction.
 var skill: float = 1.0
 var skill_after: float = 1.0
-# How many seconds a customer takes the greeter. With 15 there are 8 in a shift.
+# How many seconds a customer takes the greeter. With 15 there are 8 in a shift,
+# and 4 in one with levels 1 and 2.
 var pace: float = 15
 
 
@@ -289,9 +290,9 @@ func _test_health() -> void:
 		run.life["person"] = _customer("arrives")
 		_do("customer", "hello")
 	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [4, 3])
-	_pass_time(60)
+	_pass_time(30)
 	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [4, 3, {}])
-	_pass_time(60)
+	_pass_time(30)
 	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [3, 4, 0])
 	_check("you read how it went", place.take_result(), { "text": "Heimatlos greeted 3 customers successfully and earned $3.", "earned": 3 })
 	_check("only once", place.take_result(), {})
@@ -310,7 +311,7 @@ func _test_health() -> void:
 	run.life["health"] = 1
 	_do("player", "goes_work")
 	for i: int in 2:
-		_pass_time(60)
+		_pass_time(30)
 	_check("one customer or none", place.take_result()["text"], "Heimatlos greeted 0 customers successfully and earned $0.")
 	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
 	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
@@ -378,7 +379,8 @@ func _test_schedule() -> void:
 				while place._is_serving():
 					_serve()
 					customers += 1
-				_check(name + "there are 8 customers", customers, 8)
+				var expected: int = 4 if job == "greeter" else 8
+				_check(name + "there are %d customers" % expected, customers, expected)
 			for i: int in 30:
 				if next != "bed":
 					_make_mistake()
@@ -454,7 +456,7 @@ func _test_second_shift() -> void:
 	_check("the first day: every level", levels, [1, 2, 3, 4])
 	_check("the first day: the second shift costs no energy", energy, [3, 3, 3, 2, 2, 2])
 	_check("the first day: and makes you no hungrier", run.life["hunger"], mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER))
-	_check("the first day: both shifts pay", run.life["today"]["earned"], 16)
+	_check("the first day: both shifts pay", run.life["today"]["earned"], 12)
 	run.sleep()
 	_open_place()
 	_do("player", "goes_work")
@@ -577,8 +579,9 @@ func _test_work() -> void:
 		while place._is_serving():
 			_serve()
 			customers += 1
-		_check("%s: there are 8 customers" % job, customers, 8)
-		_check("%s: each one pays" % job, run.life["money"], 1 + 8 * run.WAGES[job])
+		var expected: int = 4 if job == "greeter" else 8
+		_check("%s: there are %d customers" % [job, expected], customers, expected)
+		_check("%s: each one pays" % job, run.life["money"], 1 + expected * run.WAGES[job])
 	_do("player", "works_on")
 	while place._is_serving():
 		_serve()
@@ -707,11 +710,11 @@ func _test_levels() -> void:
 	_start_shift(1)
 	run.life["rules"] = things.duplicate(true)
 	place.stopped.connect(func() -> void: said.append("stopped"))
-	_check("the first shift starts with level 1", [rules.level(), place.seconds_left(), place.introduction()["title"]], [1, 60.0, "Your shift as a greeter"])
+	_check("the first shift starts with level 1", [rules.level(), place.seconds_left(), place.introduction()["title"]], [1, 30.0, "Your shift as a greeter"])
 	_check("where everyone comes in", _kinds(40), ["arrives"])
 	_check("and any hello is right", _money_for(["good_day"], ["bowler"]), 1)
-	place.pass_time(60)
-	_check("then it stops for level 2", [rules.level(), place.seconds_left(), said], [2, 60.0, ["stopped"]])
+	place.pass_time(30)
+	_check("then it stops for level 2", [rules.level(), place.seconds_left(), said], [2, 30.0, ["stopped"]])
 	_check("with a new rule", [place.introduction()["title"], place.introduction()["button"]], ["A new rule", "Continue"])
 	place.begin()
 	place._first_person()
@@ -719,7 +722,7 @@ func _test_levels() -> void:
 	_check("after that there are both", _kinds(40), ["arrives", "leaves"])
 	_check("in any order, also two who leave", _pairs(100), [["arrives", "arrives"], ["arrives", "leaves"], ["leaves", "arrives"], ["leaves", "leaves"]])
 	_check("the rulebook has both rules", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves."])
-	place.pass_time(60)
+	place.pass_time(30)
 	_check("then it's lunch", [place.is_timed(), place.what_is_next()], [false, "It's your lunch break. You can go to the cafeteria."])
 
 	_new_life()
@@ -886,6 +889,7 @@ func _test_tips() -> void:
 		var words: Dictionary = levels[level - 1]
 		var tip_name: String = "level_%d" % level
 		_start_tutorial(level)
+		var seconds: float = _seconds_on(level)
 		var name: String = "tutorial %d: " % level
 		_check(name + "you read what to say", [place.tip().get("says"), place.tip().has("needs"), place.new_phrase()], [words["right"][0], false, ""])
 		_check_lesson(name, words, 0)
@@ -902,13 +906,13 @@ func _test_tips() -> void:
 		if level == 1:
 			var before: Dictionary = run.life["person"]
 			_check(name + "the third one shows you the timer", [place.tip().get("needs"), place.is_timer_hidden(), place.is_clock_stopped(), place.is_feedback()], ["next", false, true, true])
-			_check(name + "with a text", place.tip().get("text"), "You have 1 minute to say hello to as many customers as you can.")
+			_check(name + "with a text", place.tip().get("text"), "You have 30 seconds to say hello to as many customers as you can.")
 			_check(name + "it still isn't over", run.needs_tip(tip_name), true)
 			_check(name + "Next is only for that", [place.go_on(), run.life["person"] == before, place.is_feedback(), place.tip()], [true, true, false, {}])
-		_check(name + "then there's a timer, and the time starts", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [false, false, 60.0])
+		_check(name + "then there's a timer, and the time starts", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [false, false, seconds])
 		_check(name + "you know it for good", run.needs_tip(tip_name), false)
 		place.pass_time(1)
-		_check(name + "the time goes by", place.seconds_left(), 59.0)
+		_check(name + "the time goes by", place.seconds_left(), seconds - 1)
 		_check(name + "the next Next is a normal one", place.go_on(), false)
 		for way: String in words["right"].slice(1):
 			_start_tutorial(level)
@@ -957,6 +961,11 @@ func _test_tips() -> void:
 	settings.tips = ALL_TIPS
 
 
+# How long the timer has on a level.
+func _seconds_on(level: int) -> float:
+	return 30.0 if level <= 2 else 60.0
+
+
 # One customer of a tutorial, who gets something wrong first, then a mistake, and then one of the
 # right ways.
 func _check_lesson(name: String, words: Dictionary, which: int) -> void:
@@ -966,7 +975,7 @@ func _check_lesson(name: String, words: Dictionary, which: int) -> void:
 	name += "customer %d: " % (which + 1)
 	_check(name + "it's someone the rule is about", before["kind"], words["kind"])
 	place.pass_time(20)
-	_check(name + "there's no timer, and the time stands still", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [true, true, 60.0])
+	_check(name + "there's no timer, and the time stands still", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [true, true, _seconds_on(load("res://heimatlos/rules.gd").level())])
 	_say(words["wrong"])
 	_check(name + "something else isn't enough", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
 	place.finish_turn()

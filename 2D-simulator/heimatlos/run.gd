@@ -27,6 +27,8 @@ const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
 const LUNCH_SENTENCES: int = 2
 # The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
 const SHIFT_SECONDS: float = 120
+# The same for a shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
+const SHORT_SHIFT_SECONDS: float = 60
 
 const STIPEND: int = 1
 # What a customer who got the right words pays you.
