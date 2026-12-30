@@ -43,8 +43,8 @@ const ALONE: float = 1.5
 const EXACT_WORDS: Array[String] = ["rule_words", "other_greeting"]
 # How likely it is that someone wears a hat or, once there is one, the one thing.
 const WITH_SPECIAL: float = 0.5
-# And how likely each of the things is that no rule asks about.
-const WITH_BACKGROUND: float = 0.35
+# And how likely the earrings are.
+const WITH_EARRINGS: float = 0.35
 # What everyone who leaves has.
 const BAG: String = "shopping_bag"
 
@@ -140,13 +140,6 @@ func expected() -> PackedStringArray:
 	return result
 
 
-# The speech model often takes the Choker for a Joker. You see it right in your sentence, too.
-func heard(said: String) -> String:
-	if not _is_serving() or not Rules.has_item() or Rules.item() != "choker":
-		return said
-	return RegEx.create_from_string("(?i)\\bjoker\\b").sub(said, "Choker", true)
-
-
 # Heimatlos is alone until you hit Start, also when you come back to a saved life.
 func _get_ready() -> void:
 	Run.life["person"] = {}
@@ -206,9 +199,9 @@ func _coming_after(_before: String) -> Array:
 	return _coming()
 
 
-# Once hats matter, whoever wears one has nothing else on, apart from the BACKGROUND and the bag of
-# someone who leaves, and the same goes for the one thing. So their text can't say anything about that
-# either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
+# Once hats matter, whoever wears one has nothing else on, apart from the BACKGROUND, the earrings
+# and the bag of someone who leaves, and the same goes for the one thing. So their text can't say
+# anything about that either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
 func _texts(kind: String) -> Array:
 	_special = ""
 	if not Rules.has_things():
@@ -224,31 +217,30 @@ func _texts(kind: String) -> Array:
 		return not says.any(_is_special))
 
 
+# Nobody wears a hat before there's a rule about them, and nobody has the one thing before that.
 func _is_special(thing: String) -> bool:
-	return Rules.has_things() and thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
+	return thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
 
 
 func _roll(kind: String, scene: String) -> Dictionary:
 	var person: Dictionary = _dress(kind, scene)
-	for thing: String in Rules.BACKGROUND:
-		if randf() < WITH_BACKGROUND:
-			person["wears"].push_front(thing)   # so that a headscarf covers the earrings
+	if randf() < WITH_EARRINGS:
+		person["wears"].push_front(Rules.WITH_ANYTHING)   # so that a headscarf covers them
 	return person
 
 
 func _dress(kind: String, scene: String) -> Dictionary:
 	var told: Array = PEOPLE[kind]["scene"][scene]
-	var person: Dictionary = Person.roll(told, who_is(scene), Rules.HATS + Rules.ITEMS)
+	var person: Dictionary = Person.roll(told, who_is(scene), Rules.HATS + Rules.BACKGROUND)
+	while _special == "item" and not Person._can_wear(Rules.item(), person["gender"]):
+		person = Person.roll(told, who_is(scene), Rules.HATS + Rules.BACKGROUND)
+	person["wears"] = person["wears"].filter(func(thing: String) -> bool:
+		return not _is_special(thing) and not (_special == "hat" and Person.THINGS[thing]["row"] == "head"))
 	if _special == "hat":
-		var hats: Array = Rules.HATS.filter(func(hat: String) -> bool:
-			return Person._can_wear(hat, person["gender"]))
-		person["wears"] = told + [hats.pick_random()]
+		person["wears"].append(Rules.HATS.filter(func(hat: String) -> bool:
+			return Person._can_wear(hat, person["gender"])).pick_random())
 	elif _special == "item":
-		while not Person._can_wear(Rules.item(), person["gender"]):
-			person = Person.roll(told, who_is(scene), Rules.HATS + Rules.ITEMS)
-		person["wears"] = told + [Rules.item()]
-	else:
-		person["wears"] = person["wears"].filter(func(thing: String) -> bool: return not _is_special(thing))
+		person["wears"].append(Rules.item())
 	return person
 
 

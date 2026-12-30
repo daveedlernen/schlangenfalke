@@ -3,7 +3,7 @@ class_name Rules
 #   1  hello to everyone who comes in
 #   2  and goodbye to everyone who leaves
 #   3  and a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
-#   4  and one for whoever wears one certain thing, like "Schöner Choker!"
+#   4  and one for whoever wears one certain thing, like "Schöner Rucksack!"
 # Any hello and any goodbye is right. A compliment has to be one of the ways() to say it, in
 # exactly those words.
 #
@@ -21,11 +21,14 @@ const FIRST_WITH_THINGS: int = 3
 const FIRST_WITH_ITEM: int = 4
 
 # What the greeter's customers wear: hats, the things that can be the one thing, and what no rule
-# ever asks about. Nobody has anything in the hand, because everyone who leaves has a full bag in
-# their arms.
+# ever asks about. Nobody has two things from the same row, see THINGS in person.gd. Only the earrings
+# go with anything, also with a hat.
 const HATS: Array[String] = ["baseball_cap", "beret", "bowler", "flat_cap"]
-const ITEMS: Array[String] = ["choker", "hair_bow", "flower", "tie", "headscarf", "headband", "neckerchief"]
-const BACKGROUND: Array[String] = ["round_glasses", "earrings"]
+const ITEMS: Array[String] = ["backpack", "handbag", "skateboard"]
+const BACKGROUND: Array[String] = [
+	"round_glasses", "choker", "tie", "neckerchief", "hair_bow", "flower", "headscarf", "headband",
+]
+const WITH_ANYTHING: String = "earrings"
 # What the rulebook shows for all hats.
 const HAT_PICTURE: String = "bowler"
 
