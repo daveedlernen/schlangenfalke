@@ -42,7 +42,6 @@ func _start() -> void:
 	_test_tips()
 	_test_kitchen()
 	_test_lunch()
-	_test_joker()
 	_test_clothes()
 	_test_debug()
 	_test_sounds()
@@ -449,7 +448,7 @@ func _test_rules() -> void:
 # What comes up, from the first shift to the third.
 func _test_levels() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
-	var things: Dictionary = { "things": ["bowler"], "item": "choker" }
+	var things: Dictionary = { "things": ["bowler"], "item": "backpack" }
 	var said: Array = []
 	_start_shift(1)
 	run.life["rules"] = things.duplicate(true)
@@ -497,27 +496,27 @@ func _test_levels() -> void:
 	run.life["person"]["wears"] = ["shopping_bag"]
 	_check("and a goodbye without one", "goodbye" in place.right_words(), true)
 	_check("some who leave have a hat", _leaving_with(rules.HATS), [false, true])
-	_check("the one thing doesn't count yet", "hello" in _right_for("arrives", ["choker"]), true)
+	_check("the one thing doesn't count yet", "hello" in _right_for("arrives", ["backpack"]), true)
 	place.pass_time(60)
 	_check("then comes level 4", [rules.level(), place.introduction()["title"], place.introduction()["button"]], [4, "A new rule", "Continue"])
-	_check("with its rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat.", "Compliment people on their Choker."])
+	_check("with its rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat.", "Compliment people on their Rucksack."])
 	place._is_first = true
 	place._next_person()
 	place._is_first = false
-	_check("first someone with the thing", run.life["person"]["wears"].has("choker"), true)
-	_check("some wear it", _outfits_with(["choker"]), [false, true])
-	_check("nice for it, coming in and leaving", _right_for("arrives", ["choker"]) + _right_for("leaves", ["shopping_bag", "choker"]), ["rule_words", "rule_words"])
+	_check("first someone with the thing", run.life["person"]["wears"].has("backpack"), true)
+	_check("some wear it", _outfits_with(["backpack"]), [false, true])
+	_check("nice for it, coming in and leaving", _right_for("arrives", ["backpack"]) + _right_for("leaves", ["shopping_bag", "backpack"]), ["rule_words", "rule_words"])
 	_check("hats still count", _right_for("arrives", ["beret"]), ["rule_words"])
 	run.life["person"] = _customer("arrives")
-	run.life["person"]["wears"] = ["choker"]
-	_check("the right words, however punctuated", ["Schöner Choker!", "ich liebe, deinen choker.", "Schoener Choker", "Schöne Choker!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
-	_check("they're in the list too", _ways()[-1], ["Schöner Choker!", "Toller Choker!", "Ich liebe deinen Choker!"])
+	run.life["person"]["wears"] = ["backpack"]
+	_check("the right words, however punctuated", ["Schöner Rucksack!", "ich liebe, deinen rucksack.", "Schoener Rucksack", "Schöne Rucksack!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
+	_check("they're in the list too", _ways()[-1], ["Schöner Rucksack!", "Toller Rucksack!", "Ich liebe deinen Rucksack!"])
+	_check("nothing for a choker anymore", "hello" in _right_for("arrives", ["choker"]), true)
 	var others: Dictionary = {}
 	for thing: String in rules.ITEMS:
 		others[thing] = rules.ways(thing)[1]
 	_check("the second one goes with each noun", others, {
-		"choker": "Toller Choker!", "hair_bow": "Tolle Haarschleife!", "flower": "Tolle Blume!", "tie": "Tolle Krawatte!",
-		"headscarf": "Tolles Kopftuch!", "headband": "Tolles Stirnband!", "neckerchief": "Tolles Halstuch!",
+		"backpack": "Toller Rucksack!", "handbag": "Tolle Handtasche!", "skateboard": "Tolles Skateboard!",
 	})
 
 	_start_shift(3)
@@ -625,7 +624,7 @@ func _test_tips() -> void:
 		},
 		{
 			"wrong": "Super Hut!", "kind": "leaves", "phrase": "",
-			"right": ["Schönes Halstuch!", "Tolles Halstuch!", "Ich liebe dein Halstuch!", "Schoenes Halstuch"],
+			"right": ["Schönes Skateboard!", "Tolles Skateboard!", "Ich liebe dein Skateboard!", "Schoenes Skateboard"],
 			"then": "",
 		},
 	]
@@ -809,24 +808,10 @@ func _test_lunch() -> void:
 	settings.tips = ALL_TIPS
 
 
-# What the speech model takes the Choker for.
-func _test_joker() -> void:
-	for level: int in [3, 4]:
-		for item: String in ["choker", "tie"]:
-			_start_tutorial(level)
-			run.life["rules"]["item"] = item
-			var is_choker: bool = level == 4 and item == "choker"
-			_check("\"Joker\" on level %d with the %s" % [level, item], [place.heard("Toller Joker!"), place.heard("Ich liebe deinen joker.")],
-				["Toller Choker!", "Ich liebe deinen Choker."] if is_choker else ["Toller Joker!", "Ich liebe deinen joker."])
-	_new_life()
-	_check("\"Joker\" at home", place.heard("Joker"), "Joker")
-	root.get_node("Settings").tips = ALL_TIPS
-
-
 func _start_tutorial(level: int) -> void:
 	root.get_node("Settings").tips = []
 	_new_life()
-	run.life["rules"]["item"] = "neckerchief"
+	run.life["rules"]["item"] = "skateboard"
 	run.life["shifts"] = (level - 1) / 2
 	run.life["block"] = run.MIDDAY
 	run.life["used"] = 0 if level % 2 == 1 else 4
@@ -843,30 +828,48 @@ func _say(sentence: String) -> void:
 func _test_clothes() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
 	var person: GDScript = load("res://heimatlos/person.gd")
-	var allowed: Array = rules.HATS + rules.ITEMS + rules.BACKGROUND + ["shopping_bag"]
 	for shift: int in [1, 2, 3]:
-		_start_shift(shift, true)
-		run.life["rules"]["item"] = "choker"
-		var worn: Dictionary = {}
-		var many: int = 3000
-		var hats: int = 0
-		var hats_with: Dictionary = { "round_glasses": 0, "earrings": 0 }
-		for i: int in many:
-			place._next_person()
-			var wears: Array = run.life["person"]["wears"]
-			var has_hat: bool = rules.has_hat(run.life["person"])
-			hats += 1 if has_hat else 0
-			for thing: String in wears:
-				worn[thing] = worn.get(thing, 0) + 1
-				if has_hat and thing in hats_with:
-					hats_with[thing] += 1
-		var found: Array = worn.keys()
-		found.sort()
-		allowed.sort()
-		_check("shift %d: they wear what's on the list, and nothing else" % shift, found, allowed)
-		for thing: String in rules.BACKGROUND:
-			_check_near("shift %d: %s, whoever it is" % [shift, thing], worn[thing], many * place.WITH_BACKGROUND)
-			_check_near("shift %d: %s, also with a hat" % [shift, thing], hats_with[thing], hats * place.WITH_BACKGROUND)
+		for item: String in rules.ITEMS:
+			_start_shift(shift, true)
+			run.life["rules"]["item"] = item
+			var name: String = "shift %d with the %s: " % [shift, item]
+			var allowed: Array = rules.HATS + rules.BACKGROUND + [rules.WITH_ANYTHING, "shopping_bag"]
+			if shift > 1:   # level 4
+				allowed.append(item)
+			var worn: Dictionary = {}
+			var many: int = 3000
+			var hats: int = 0
+			var hats_with: Dictionary = { "round_glasses": 0, "earrings": 0 }
+			var clashes: Array = []
+			for i: int in many:
+				place._next_person()
+				var wears: Array = run.life["person"]["wears"]
+				var has_hat: bool = rules.has_hat(run.life["person"])
+				hats += 1 if has_hat else 0
+				for thing: String in wears:
+					worn[thing] = worn.get(thing, 0) + 1
+					if has_hat and thing in hats_with:
+						hats_with[thing] += 1
+				for row: String in ["head", "eyes", "neck"]:
+					var in_row: Array = wears.filter(func(thing: String) -> bool:
+						return thing != rules.WITH_ANYTHING and person.THINGS[thing]["row"] == row)
+					if in_row.size() > 1:
+						clashes.append(in_row)
+			var found: Array = worn.keys()
+			found.sort()
+			allowed.sort()
+			_check(name + "they wear what's on the list, and nothing else", found, allowed)
+			_check(name + "never two things in the same place", clashes, [])
+			for thing: String in hats_with:
+				_check_near(name + "%s, whoever it is" % thing, worn[thing], many * place.WITH_EARRINGS)
+				_check_near(name + "%s, also with a hat" % thing, hats_with[thing], hats * place.WITH_EARRINGS)
+	_start_shift(3)
+	run.life["person"] = _customer("leaves")
+	run.life["person"]["wears"] = ["shopping_bag", "skateboard"]
+	place._draw_now()
+	var pictures: Array = place.get_node("Customer").get_children().map(func(part: Sprite2D) -> String:
+		return part.texture.resource_path.trim_prefix("res://heimatlos/images/people/"))
+	_check("whoever leaves carries both", pictures, ["shopping_bag.png", "shopping_bag.png", "with_bag/skateboard.png"])
 	var by_others: Dictionary = {}
 	for i: int in 3000:
 		for thing: String in person.roll()["wears"]:
@@ -874,7 +877,7 @@ func _test_clothes() -> void:
 	_check("everyone else has everything but the choker and the bag", by_others.size(), person.THINGS.size() - 2)
 
 	_new_life()
-	run.life["rules"] = { "things": ["straw_hat"], "item": "scarf" }
+	run.life["rules"] = { "things": ["straw_hat"], "item": "choker" }
 	run._update_old_life()
 	_check("a saved life gets one of the new things", run.life["rules"]["item"] in rules.ITEMS, true)
 
@@ -1103,6 +1106,10 @@ func _test_pictures() -> void:
 				and not thing in person.NEVER_BY_CHANCE \
 				and not ResourceLoader.exists("res://heimatlos/images/people/front/%s.png" % thing):
 			missing.append(thing + " from the front")
+	for thing: String in load("res://heimatlos/rules.gd").ITEMS:
+		for folder: String in ["front", "with_bag"]:
+			if not ResourceLoader.exists("res://heimatlos/images/people/%s/%s.png" % [folder, thing]):
+				missing.append("%s in %s" % [thing, folder])
 	_check("everything has a picture", missing, [])
 
 	_new_life()
@@ -1294,7 +1301,7 @@ func _test_key_terms() -> void:
 	_new_life()
 	_do("player", "goes_work")
 	var terms: PackedStringArray = llm.key_terms(place.expected())
-	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super Hut", "Toller Hut", "Ich liebe deinen Hut", "Schöner Choker", "Ich liebe deine Blume", "Schönes Halstuch"]:
+	for term: String in ["Guten Tag", "Auf Wiedersehen", "Super Hut", "Toller Hut", "Ich liebe deinen Hut", "Schöner Rucksack", "Ich liebe deine Handtasche", "Schönes Skateboard"]:
 		_check("the greeter's list has " + term, terms.has(term), true)
 	var things: Dictionary = load("res://heimatlos/person.gd").THINGS
 	_check("and everything else the rules can ask for", load("res://heimatlos/rules.gd").ITEMS.all(func(thing: String) -> bool:

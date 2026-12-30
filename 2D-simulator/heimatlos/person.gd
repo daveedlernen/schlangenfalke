@@ -128,6 +128,8 @@ const NEVER_BY_CHANCE: Array[String] = ["shopping_bag", "choker"]
 # lower half, with the arm, is in front of it.
 # images/people/front/<name>.png is the same from the front, for someone at a table. They have
 # their hands on it, so there's only what's on the head, over the eyes and around the neck.
+# The greeter's ITEMS in rules.gd are there too, without a hand, for the rulebook. And
+# images/people/with_bag/<name>.png is one of them on someone who also has a full shopping bag.
 const WIDTH: int = 24
 const ROOM: Vector2 = Vector2(12, 16)   # how much there is on the left and above
 const EMPTY_HANDS: String = "empty"
@@ -281,6 +283,8 @@ func show_person(person: Dictionary, shadow: Color) -> void:
 		if THINGS[thing]["row"] == "neck":
 			_put(thing, person).position.x += LEANS.get(body, 0)
 	_put(body, person, 2, 1)
+	for thing: String in in_hand.slice(1):
+		_put(thing, person, 1, 0, "with_bag/")
 	for row: String in ["eyes", "mouth", "head"]:
 		for thing: String in wears:
 			if THINGS[thing]["row"] == row:

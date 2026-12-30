@@ -290,7 +290,7 @@ func _on_talking(status: String) -> void:
 
 func _on_heard(said: String) -> void:
 	var sends_now: bool = sends_what_you_say or Settings.send_speech or _has_big_button()
-	_stop_talking(scene.heard(said))
+	_stop_talking(said)
 	if sends_now:
 		_send()
 

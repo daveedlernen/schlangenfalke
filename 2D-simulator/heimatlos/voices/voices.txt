@@ -180,3 +180,12 @@ Josef, Franziska, man: Tolle Blume!
 Fabian, Miriam, man: Tolle Krawatte!
 Tobias, Johanna, woman: Tolles Kopftuch!
 Hendrik, Birgit, man: Tolles Halstuch!
+Bastian, Sabine, woman: Schöne Handtasche!
+Kilian, Annika, woman: Tolle Handtasche!
+Hendrik, Franziska, woman: Ich liebe deine Handtasche!
+Matthias, Carina, man: Schöner Rucksack!
+Florian, Heidi, man: Toller Rucksack!
+Jannik, Steffi, man: Ich liebe deinen Rucksack!
+Fabian, Sabine, man: Schönes Skateboard!
+Reinhard, Heike, man: Tolles Skateboard!
+Kilian, Johanna, woman: Ich liebe dein Skateboard!
