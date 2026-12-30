@@ -307,6 +307,10 @@ func tip() -> Dictionary:
 	return {}
 
 
+func highlights() -> Array[CanvasItem]:
+	return [$Customer]
+
+
 func new_phrase() -> String:
 	return _tutorial().get("phrase", "")
 
@@ -492,7 +496,8 @@ func draw() -> void:
 	_place($Heimatlos, ALONE_AT if is_alone else HEIMATLOS_AT, looks_right() and not is_alone)
 	$Customer.visible = not is_alone
 	if $Customer.visible:
-		$Customer.show_person(person, Palette.shadow_in(walls))
+		# The shadow is on the floor, so it isn't highlighted with the customer.
+		$Customer.show_person(person, Palette.shadow_in(walls).darkened(dark))
 		_place($Customer, _where_they_are(), _is_coming("arrives"))
 	$Door.texture = door_open if _is_in_door or (_is_going and _is_coming("leaves")) else door_shut
 

@@ -72,6 +72,8 @@ const OTHER_FOOD: String = "other_food"
 var walls: String = ""
 # Where the picture ends on the left and on the right. The screen fills this in.
 var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
+# How dark everything around the highlights() is, from 0 to 1.
+var dark: float = 0
 
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
@@ -192,11 +194,23 @@ func read_rulebook() -> void:
 
 
 # Help for the first time you do something, next to the button with the rulebook or where that
-# would be: { "text", "says" }. "says" is something to read off, or "". With "needs", everything
+# would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
+# everything goes dark but that, the highlights() and what you answer with. With "needs", everything
 # else goes dark until you hit that: "phrases" for the list with the phrases, or "next" for Next,
 # with the timer. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
+
+
+# What a tip with something to say is about. It stays bright.
+func highlights() -> Array[CanvasItem]:
+	return []
+
+
+func set_dark(now_dark: float) -> void:
+	if now_dark != dark:
+		dark = now_dark
+		_draw_now()
 
 
 # The name of the one in phrases() that you're learning now, or "". It's marked in the list.

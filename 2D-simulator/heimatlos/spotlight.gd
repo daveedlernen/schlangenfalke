@@ -1,5 +1,5 @@
 extends ColorRect
-# Makes everything dark except for what you need next, and until you hit that, nothing else works.
+# Makes everything dark except for what you need next, and until you've used that, nothing else works.
 # See tip() in places/life_scene.gd.
 #
 # It has a z_index of 12 in life_screen.tscn, above the Menu and everything else, and what stays
@@ -8,23 +8,31 @@ extends ColorRect
 const BRIGHT: int = 13
 
 # What stays bright, and the z_index that each one has otherwise.
-var parts: Array[Control] = []
+var parts: Array[CanvasItem] = []
 var usual: Array[int] = []
-# The one of them that works.
-var button: Button = null
-# Whether Enter does what it always does.
-var lets_enter: bool = false
+# What's in front of something bright, like a button in front of the picture. It's just as dark there.
+var in_front: Array[Control] = []
+# The ones of the parts that work.
+var working: Array[Control] = []
+# Which keys do what they always do: none, only Enter, or all of them.
+enum Keys { NONE, ENTER, ALL }
+var keys: Keys = Keys.NONE
 
 
-func show_only(new_parts: Array, new_button: Button, with_enter: bool) -> void:
+func show_only(new_parts: Array, new_working: Array = [], new_keys: Keys = Keys.NONE, new_in_front: Array = []) -> void:
 	for i: int in parts.size():
 		parts[i].z_index = usual[i]
-	parts.assign(new_parts)
-	usual.assign(parts.map(func(part: Control) -> int: return part.z_index))
-	for part: Control in parts:
+	for part: Control in in_front:
+		part.modulate = Color.WHITE
+	in_front.assign(new_in_front)
+	for part: Control in in_front:
+		part.modulate = Color.WHITE.darkened(color.a)
+	parts.assign(new_parts + new_in_front)
+	usual.assign(parts.map(func(part: CanvasItem) -> int: return part.z_index))
+	for part: CanvasItem in parts:
 		part.z_index = BRIGHT
-	button = new_button
-	lets_enter = with_enter
+	working.assign(new_working)
+	keys = new_keys
 	visible = not parts.is_empty()
 
 
@@ -32,8 +40,9 @@ func show_only(new_parts: Array, new_button: Button, with_enter: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed():
 		return
-	var is_allowed: bool = lets_enter and event.is_action("ui_text_submit")
+	var is_allowed: bool = keys == Keys.ALL or keys == Keys.ENTER and event.is_action("ui_text_submit")
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
-		is_allowed = button.get_global_rect().has_point(event.position)
+		is_allowed = working.any(func(part: Control) -> bool:
+			return part.is_visible_in_tree() and part.get_global_rect().has_point(event.position))
 	if not is_allowed:
 		get_viewport().set_input_as_handled()

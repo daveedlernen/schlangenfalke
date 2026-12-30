@@ -36,6 +36,7 @@ const SMALLEST_TAG: int = 10
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
 @onready var side: Panel = $Side
+@onready var behind_menu: ColorRect = $BehindMenu
 @onready var bottom: ColorRect = $Bottom
 @onready var equalizer: Control = $Equalizer
 @onready var text: TurnList = $Text
@@ -72,7 +73,8 @@ var talk_status: String = ""
 var sends_what_you_say: bool = false
 # In voice mode, you've brought the box back to type a sentence.
 var is_typing: bool = false
-# What you have to hit before anything else works, see tip() in places/life_scene.gd, or "".
+# What you have to do before anything else works, or "": "answer" while a tip has something to say,
+# or what else tip() in places/life_scene.gd needs.
 var needs: String = ""
 
 
@@ -144,7 +146,7 @@ func _process(delta: float) -> void:
 	var has_room_for_tip: bool = not popup.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
 	var help: Dictionary = scene.tip() if has_room_for_tip else {}
 	tip.show_tip(help)
-	_set_needs(help.get("needs", ""))
+	_set_needs(help.get("needs", "" if help.get("says", "").is_empty() else "answer"))
 	timer.visible = scene.seconds_left() > 0 and not scene.is_timer_hidden() and not popup.visible
 	timer.show_running(not busy and not scene.is_clock_stopped() or needs == "next")
 	if not timer.visible or busy:
@@ -165,21 +167,26 @@ func _set_needs(now: String) -> void:
 		return
 	needs = now
 	phrase_menu.mark(needs == "phrases")
+	scene.set_dark(spotlight.color.a if needs == "answer" else 0.0)
 	match needs:
 		"phrases":
 			_close_keyboard()
-			spotlight.show_only([phrase_menu, tip], phrase_menu.button, false)
+			spotlight.show_only([phrase_menu, tip], [phrase_menu.button])
 		"next":
-			spotlight.show_only([timer, tip, send_button], send_button, true)
+			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
+		"answer":
+			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
+			spotlight.show_only(scene.highlights() + [tip] + for_answer, for_answer, spotlight.Keys.ALL,
+				[phrase_menu, rulebook, stats_menu])
 		_:
-			spotlight.show_only([], null, false)
+			spotlight.show_only([])
 	_show_whether_you_can_type()
 
 
 # Against the clock you can't, from when you hit Send until what comes next. You also can't
-# while you talk, or while everything is dark.
+# while you talk, or while everything is dark and you have to hit something else first.
 func _can_type() -> bool:
-	return not talk_button.is_talking and not scene.is_feedback() and not (busy and scene.is_timed()) and needs.is_empty()
+	return not talk_button.is_talking and not scene.is_feedback() and not (busy and scene.is_timed()) and needs in ["", "answer"]
 
 
 # Voice mode, unless you've brought the box back.
@@ -522,6 +529,7 @@ func _set_busy(now_busy: bool) -> void:
 
 func _show_whether_you_can_type() -> void:
 	box.theme_type_variation = &"" if _can_type() else &"InertBox"
+	box.mouse_default_cursor_shape = CURSOR_IBEAM if _can_type() else CURSOR_ARROW
 	paste_button.set_active(_can_type())
 	# A tap would open the phone's keyboard. If that's already open, it stays open for what comes next.
 	var ignores_taps: bool = not _can_type() and DisplayServer.is_touchscreen_available()
@@ -548,6 +556,7 @@ func layout(is_wide: bool) -> void:
 	var is_timed: bool = scene.is_timed()
 	text.set_wide(wide)
 	side.visible = wide
+	behind_menu.visible = wide
 	var is_feedback: bool = scene.is_feedback()
 	send_button.text = "Go to bed" if is_bedtime else "Next" if is_feedback else "Send" if wide or is_timed else "↑"
 	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
@@ -581,6 +590,8 @@ func layout(is_wide: bool) -> void:
 		status.size = Vector2(side_width - 4, status_height)
 		text.position = Vector2(picture.size.x + 26, 84 + status_height)
 		text.size = Vector2(side_width - 50, picture.size.y - text.position.y - 28)
+		behind_menu.position = Vector2(picture.size.x + 4, 0)
+		behind_menu.size = Vector2(side_width - 4, status.position.y if status.visible else text.position.y)
 		box.position = Vector2(20, size.y - 68)
 		box.size = Vector2(size.x - 20 - 14 - 50 - 10 - 104 - 20, 50)
 		talk_button.position = Vector2(size.x - 184, size.y - 68)

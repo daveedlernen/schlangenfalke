@@ -331,6 +331,10 @@ func tip() -> Dictionary:
 	return {}
 
 
+func highlights() -> Array[CanvasItem]:
+	return [$Kitchen/Fridge, $Kitchen/InFridge]
+
+
 func new_phrase() -> String:
 	return GOING["work"]["name"] if _lesson in ["look up", "go"] else ""
 
