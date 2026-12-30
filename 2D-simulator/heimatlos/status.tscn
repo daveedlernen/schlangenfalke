@@ -1,12 +1,32 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://heimatlos/status.gd" id="1"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/old_speaker_two_notes.wav" id="old_speaker_two_notes"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/sinking_note.wav" id="sinking_note"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bars_through_the_speaker.wav" id="bars_through_the_speaker"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/half_and_half_up_4.wav" id="half_and_half_up_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/half_and_half_up_2.wav" id="half_and_half_up_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/half_and_half_as_it_is.wav" id="half_and_half_as_it_is"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/half_and_half_down_2.wav" id="half_and_half_down_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/half_and_half_down_4.wav" id="half_and_half_down_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_bite_up_4.wav" id="more_bite_up_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_bite_up_2.wav" id="more_bite_up_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_bite_as_it_is.wav" id="more_bite_as_it_is"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_bite_down_2.wav" id="more_bite_down_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_bite_down_4.wav" id="more_bite_down_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_speaker_up_4.wav" id="more_speaker_up_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_speaker_up_2.wav" id="more_speaker_up_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/more_speaker_as_it_is.wav" id="more_speaker_as_it_is"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/bite_into_speaker_up_4.wav" id="bite_into_speaker_up_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/bite_into_speaker_up_2.wav" id="bite_into_speaker_up_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/bites/bite_into_speaker_as_it_is.wav" id="bite_into_speaker_as_it_is"]
 
 [node name="Status" type="Control"]
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("1")
+bite_sounds = Array[AudioStream]([ExtResource("half_and_half_up_4"), ExtResource("half_and_half_up_2"), ExtResource("half_and_half_as_it_is"), ExtResource("half_and_half_down_2"), ExtResource("half_and_half_down_4"), ExtResource("more_bite_up_4"), ExtResource("more_bite_up_2"), ExtResource("more_bite_as_it_is"), ExtResource("more_bite_down_2"), ExtResource("more_bite_down_4"), ExtResource("more_speaker_up_4"), ExtResource("more_speaker_up_2"), ExtResource("more_speaker_as_it_is"), ExtResource("bite_into_speaker_up_4"), ExtResource("bite_into_speaker_up_2"), ExtResource("bite_into_speaker_as_it_is")])
 
 [node name="Time" type="Label" parent="."]
 layout_mode = 0
@@ -32,3 +52,15 @@ text = "Hunger"
 layout_mode = 0
 theme_type_variation = &"MeterLabel"
 text = "Gesundheit"
+
+[node name="Bite" type="AudioStreamPlayer" parent="."]
+
+[node name="HealthUp" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("old_speaker_two_notes")
+
+[node name="HealthDown" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("sinking_note")
+
+[node name="MoneyTick" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bars_through_the_speaker")
+max_polyphony = 2
