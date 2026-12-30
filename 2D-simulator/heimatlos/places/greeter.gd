@@ -217,8 +217,9 @@ func _texts(kind: String) -> Array:
 		return not says.any(_is_special))
 
 
+# Nobody wears a hat before there's a rule about them, and nobody has the one thing before that.
 func _is_special(thing: String) -> bool:
-	return Rules.has_things() and thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
+	return thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
 
 
 func _roll(kind: String, scene: String) -> Dictionary:
