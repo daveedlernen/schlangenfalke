@@ -176,7 +176,7 @@ func _set_needs(now: String) -> void:
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"answer":
 			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
-			spotlight.show_only(scene.highlights() + [tip] + for_answer, for_answer, spotlight.Keys.ALL,
+			spotlight.show_only(scene.highlights() + [tip, equalizer] + for_answer, for_answer, spotlight.Keys.ALL,
 				[phrase_menu, rulebook, stats_menu])
 		_:
 			spotlight.show_only([])
