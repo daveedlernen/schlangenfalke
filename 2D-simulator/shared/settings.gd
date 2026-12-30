@@ -33,6 +33,9 @@ const SAVED_KEY_NAME: String = "openrouter_key"
 # It used to be "2d_speech_model". Whoever still has Scribe saved under that name gets Voxtral.
 const SAVED_SPEECH_MODEL: String = "2d_voice_model"
 const SAVED_FILE: String = "user://settings.cfg"   # only used outside a browser
+# The only Worker the game sends anything to, without a slash at the end. A new Worker's address
+# has to go in here, see worker/README.md.
+const WORKER: String = "https://delicate-limit-cff7.dsanosa.workers.dev"
 
 var input_language: String = "de"
 var output_language: String = "en"
@@ -55,7 +58,7 @@ var letters: float = 1
 # Which tips in Heimatlos you've already had, in any life, see needs_tip() in run.gd.
 var tips: PackedStringArray = []
 var key: String = ""
-# The address of the Worker that has the keys, and the password for it, see worker/README.md.
+# WORKER once its page has opened the game in this browser, otherwise empty, and the password for it.
 # With these the game doesn't need a key. The Worker's page opens the game with both.
 var worker: String = ""
 var password: String = ""
@@ -132,11 +135,12 @@ func save() -> void:
 # Local storage keeps it for every tab and every branch's page, so it's once per browser.
 func _load_worker() -> void:
 	var link: Dictionary = Web.take_from_address()
-	var address: String = link.get("worker", "")
-	if address.begins_with("https://") or address.begins_with("http://localhost:"):
-		Web.save_text("localStorage", "2d_worker", address)
+	if link.get("worker", "") == WORKER:
+		Web.save_text("localStorage", "2d_worker", WORKER)
 		Web.save_text("localStorage", "2d_worker_password", link.get("password", ""))
-	worker = Web.load_text("localStorage", "2d_worker")
+	if Web.load_text("localStorage", "2d_worker") != WORKER:
+		return   # also ignores a different address that was saved earlier
+	worker = WORKER
 	password = Web.load_text("localStorage", "2d_worker_password")
 
 
