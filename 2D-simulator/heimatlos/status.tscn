@@ -15,7 +15,7 @@ theme_type_variation = &"StatusLabel"
 [node name="Money" type="Label" parent="."]
 layout_mode = 0
 grow_horizontal = 0
-theme_type_variation = &"StatusLabel"
+theme_type_variation = &"MoneyLabel"
 horizontal_alignment = 2
 
 [node name="Energy" type="Label" parent="."]

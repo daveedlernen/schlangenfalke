@@ -164,7 +164,7 @@ func _is_serving() -> bool:
 
 
 func _is_lunch() -> bool:
-	return Run.life["block"] == Run.MIDDAY and not _is_serving()
+	return Run.life["block"] == Run.MIDDAY and not _is_serving() and not Run.has_second_shift()
 
 
 # On your first day, your first lunch break is a tutorial: the time stands still until you go to
@@ -337,6 +337,11 @@ func apply_mistake() -> Dictionary:
 
 func line(result: Dictionary, _had_mistake: bool) -> String:
 	return result["refused"] if _reaction.is_empty() else _reaction
+
+
+# A shift is a number of customers, also with a schedule. The greeter has a timer instead.
+func takes_time() -> bool:
+	return super() or _is_serving()
 
 
 func finish_turn() -> void:

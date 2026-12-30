@@ -8,7 +8,7 @@ extends Control
 # In voice mode there's no box. You hold a big button while you talk, and what you say is
 # sent when you let go. A small button brings the box back for one sentence.
 
-# Your evening is over, and you go to bed.
+# Your evening is over, and you go to bed, or your life is over.
 signal day_over
 
 const STATUS_HEIGHT: float = 78
@@ -264,6 +264,7 @@ func _send() -> void:
 	var had_mistake: bool = not check["correction"].is_empty() and not scene.forgives(sentence)
 	var result: Dictionary
 	var place: String = Run.life["place"]
+	var health: int = Run.life["health"]
 	if had_mistake:
 		text.add_correction(turn, sentence, check["correction"], "" if is_timed else check["why"])
 		turn.move_child(typed, -1)
@@ -282,6 +283,8 @@ func _send() -> void:
 			layout(wide)
 		else:
 			_finish_turn(turn)
+		if Run.life["health"] > health:
+			status.show_new_health()
 	_set_busy(false)
 
 
@@ -412,9 +415,29 @@ func _close_menus() -> void:
 
 # Something happened by itself, like someone coming in.
 func _go_on() -> void:
+	var result: Dictionary = scene.take_result()
+	if not result.is_empty():
+		_show_result(result)
+		return
 	_add_next(text.new_turn(), scene.what_is_next())
 	_show_life()
 	layout(wide)
+
+
+# Your shift is over. You can go on while you see what it did, unless it was the end of your life.
+func _show_result(result: Dictionary) -> void:
+	var turn: VBoxContainer = text.new_turn()
+	var its_scene: LifeScene = scene
+	text.add_line(turn, result["text"], TurnList.PALE, TurnList.OUTPUT_SIZE)
+	_show_life()
+	layout(wide)
+	status.show_shift(result["earned"], not Run.has_hunger)
+	await status.finished
+	if Run.is_over():
+		day_over.emit()
+	elif scene == its_scene and turn == text.turns.get_child(-1):   # you haven't said anything yet
+		_add_next(turn, scene.what_is_next())
+		layout(wide)
 
 
 # So you can type right away, and Enter sends it. With a touchscreen, focusing the box would

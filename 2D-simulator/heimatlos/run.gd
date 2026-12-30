@@ -14,6 +14,15 @@ const EVENING: int = 3
 const SENTENCES: int = 10
 const MINUTES: int = 24
 const FIRST_HOUR: int = 6
+# With a schedule the time only depends on the place, and at home on whether you've been out yet.
+const MORNING_TIME: String = "06:00"
+const TIMES: Dictionary = {
+	"work": "10:00", "cafeteria": "14:00", "store": "15:00", "home": "18:00", "bed": "18:00",
+}
+# Where you go from each place. From home it's work in the morning and bed in the evening.
+const NEXT: Dictionary = { "work": "cafeteria", "cafeteria": "store", "store": "home" }
+# On your first day as a greeter you go back to work after the cafeteria, and only then to the store.
+const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
 # The end of the midday block is lunch, or two more customers.
 const LUNCH_SENTENCES: int = 2
 # The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
@@ -61,6 +70,22 @@ var has_cashier: bool = false
 # Working through lunch. It still works too, but while this is off you can't pick it, because
 # it isn't an interesting choice yet.
 var has_overtime: bool = false
+# Every day is the same: home, work, cafeteria, store, home, bed. There's only one place to go to,
+# and sentences take no time. While this is off you go where you want, every sentence takes time,
+# places have opening hours, and you can wait.
+var has_schedule: bool = true
+# Every week, food gets more expensive and the soup fills you up less, see WEEK.
+var has_weekly_prices: bool = false
+# The cat and the book cost energy and are good for your Gesundheit. While this is off you can
+# still spend time with them, but it doesn't do anything.
+var has_comfort: bool = false
+# Work and most other things cost energy, and without enough of it you're too tired.
+var has_energy: bool = false
+# You get hungry during the day, and going to bed hungry takes 1 Gesundheit. While this is off, every
+# shift as a greeter takes 1, and anything you eat gives 1 back.
+var has_hunger: bool = false
+# The job as a security guard. While this is off, everyone is a greeter.
+var has_guard: bool = false
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
 
@@ -98,6 +123,8 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 		"asked": 0,        # how far the interview is
 		"right": 0,
 		"overtime": false,
+		"unpaid": 0,       # what you've earned in the shift that's going on, see end_shift()
+		"greeted": 0,      # and how many customers that was
 		"shifts": 0,       # how many you've started
 		"rules": Rules.roll(),
 		# Which of the greeter's tips you don't need anymore. They're only there once ever, and not
@@ -149,6 +176,11 @@ func _wake_up() -> void:
 # Time
 
 func clock() -> String:
+	if has_schedule:
+		if _is_morning_at_home():
+			return MORNING_TIME
+		var times: Dictionary = TIMES.merged(SECOND_SHIFT_TIMES, true) if has_second_shift() else TIMES
+		return times.get(life["place"], "")
 	var minutes: int = (FIRST_HOUR + life["block"] * 4) * 60 + life["used"] * MINUTES
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
 
@@ -161,6 +193,31 @@ func use_sentence() -> void:
 	life["used"] += 1
 	if sentences_left() <= 0:
 		next_block()
+
+
+func _is_morning_at_home() -> bool:
+	return life["place"] == "home" and life["block"] == 0
+
+
+# The only place you can go to with a schedule.
+func next_place() -> String:
+	if life["place"] == "home":
+		return "work" if _is_morning_at_home() else "bed"
+	if life["place"] == "cafeteria" and _is_second_shift_next():
+		return "work"
+	if life["place"] == "work" and has_second_shift():
+		return "store"
+	return NEXT.get(life["place"], "home")
+
+
+# Whether you've started your second shift today.
+func has_second_shift() -> bool:
+	return life["today"].get("second_shift", false)
+
+
+func _is_second_shift_next() -> bool:
+	return (has_schedule and life["job"] == "greeter" and life["day"] == 1 and life["block"] == MIDDAY
+			and life["today"]["worked"] and not has_second_shift())
 
 
 # When the evening is over you're in bed, wherever you were.
@@ -176,16 +233,22 @@ func next_block() -> void:
 
 
 func weeks() -> int:
+	if not has_weekly_prices:
+		return 0
 	return (life["day"] - 1) / WEEK
 
 
 func _get_hungry(amount: int) -> void:
+	if not has_hunger:
+		return
 	life["hunger"] = mini(MAX_HUNGER, life["hunger"] + amount)
 
 
 # Going places. This never uses up a sentence.
 
 func why_not_go(place: String) -> String:
+	if has_schedule:   # being too tired doesn't stop you, or you'd be stuck
+		return "" if place == next_place() else "You can't go there now."
 	var block: int = life["block"]
 	match place:
 		"work":
@@ -219,6 +282,9 @@ func go(place: String) -> void:
 	match place:
 		"home":
 			_come_home()
+			if has_schedule:
+				_skip_to_evening()
+				return
 			# Shopping and the interview take up the whole afternoon.
 			if life["block"] == AFTERNOON and from in ["store", "interview"]:
 				next_block()
@@ -232,12 +298,19 @@ func go(place: String) -> void:
 		"work", "cafeteria":
 			if life["block"] == 0:
 				next_block()
+		"store":
+			if has_schedule and life["block"] == MIDDAY:
+				next_block()
 		"interview":
 			while life["block"] < AFTERNOON:
 				next_block()
 	if COSTS.has(place):
 		_spend(place)
 	if place == "work":
+		if _is_second_shift_next():
+			life["today"]["second_shift"] = true
+			if sentences_left() <= LUNCH_SENTENCES:   # the first shift is over
+				life["used"] = 0
 		life["today"]["worked"] = true
 		life["shifts"] += 1
 	if place == "interview":
@@ -252,14 +325,27 @@ func _come_home() -> void:
 	life["fridge_open"] = true
 
 
+func _skip_to_evening() -> void:
+	while life["block"] < EVENING:
+		next_block()
+
+
 # Energy
 
+func cost(of: String) -> int:
+	if not has_energy:
+		return 0
+	if of == "work" and _is_second_shift_next():
+		return 0
+	return 0 if of in ["cat", "book"] and not has_comfort else COSTS[of]
+
+
 func why_not_spend(on: String) -> String:
-	return "" if life["energy"] >= COSTS[on] else TOO_TIRED
+	return "" if life["energy"] >= cost(on) else TOO_TIRED
 
 
 func _spend(on: String) -> void:
-	life["energy"] -= COSTS[on]
+	life["energy"] = maxi(0, life["energy"] - cost(on))
 
 
 # Food
@@ -278,7 +364,7 @@ func has(item: String) -> bool:
 
 func eat(item: String) -> void:
 	_take(life["pan"] if Food.is_raw(item) else life["fridge"], item)
-	life["hunger"] = maxi(0, life["hunger"] - Food.ALL[item]["fills"])
+	_get_full(Food.ALL[item]["fills"])
 
 
 func cook(item: String) -> void:
@@ -289,7 +375,14 @@ func cook(item: String) -> void:
 
 func eat_soup() -> void:
 	life["today"]["soup"] = true
-	life["hunger"] = maxi(0, life["hunger"] - soup_fills())
+	_get_full(soup_fills())
+
+
+func _get_full(amount: int) -> void:
+	if has_hunger:
+		life["hunger"] = maxi(0, life["hunger"] - amount)
+	else:
+		life["health"] = mini(MAX_HEALTH, life["health"] + 1)
 
 
 # The store
@@ -332,6 +425,25 @@ func earn() -> void:
 	var wage: int = WAGES[life["job"]]
 	life["money"] += wage
 	life["today"]["earned"] += wage
+	if life["job"] == "greeter":
+		life["unpaid"] = unpaid() + wage
+		life["greeted"] = life.get("greeted", 0) + 1
+
+
+# You already have this money, but you only see it once the shift is over.
+func unpaid() -> int:
+	return life.get("unpaid", 0)
+
+
+# The greeter's shift is over. Returns how many customers got the right words, and what you've
+# earned with that. It takes Gesundheit, and that can be the end of your life, see is_over().
+func end_shift() -> Dictionary:
+	var result: Dictionary = { "greeted": life.get("greeted", 0), "earned": unpaid() }
+	life["unpaid"] = 0
+	life["greeted"] = 0
+	if not has_hunger:
+		life["health"] -= 1
+	return result
 
 
 # "level_1" to "level_4", see begin() in places/greeter.gd.
@@ -408,25 +520,34 @@ func was_hired() -> bool:
 # The night
 
 func is_hungry_night() -> bool:
-	return life["hunger"] > HUNGRY
+	return has_hunger and life["hunger"] > HUNGRY
 
 
 # The cat and the book only help if you don't go to bed hungry.
 func health_after_night() -> int:
 	if is_hungry_night():
 		return life["health"] - 1
-	var gained: int = int(life["today"]["cat"]) + int(life["today"]["book"])
+	var gained: int = int(life["today"]["cat"]) + int(life["today"]["book"]) if has_comfort else 0
 	return mini(MAX_HEALTH, life["health"] + gained)
+
+
+func is_over() -> bool:
+	return exists() and life["health"] <= 0
+
+
+# Returns how many days you lived.
+func end_life() -> int:
+	var days: int = life["day"]
+	life = {}
+	save()
+	return days
 
 
 # Returns how many days you lived if you don't wake up again, and otherwise 0.
 func sleep() -> int:
 	life["health"] = health_after_night()
-	if life["health"] <= 0:
-		var days: int = life["day"]
-		life = {}
-		save()
-		return days
+	if is_over():
+		return end_life()
 	_get_hungry(NIGHT_HUNGER)
 	_wake_up()
 	save()
@@ -473,6 +594,8 @@ func _update_old_life() -> void:
 			life["person"] = {}
 		if life["place"] == "interview":
 			life["place"] = "home"
+	if life["job"] == "guard" and not has_guard:
+		_become_greeter()
 	if not life.has("stock"):
 		life["stock"] = Food.pick_stock()
 	if not life.has("eyes"):
@@ -494,6 +617,19 @@ func _update_old_life() -> void:
 	life["stock"] = life["stock"].filter(func(item: String) -> bool: return Food.ALL.has(item))
 	if life["person"].has("scene"):
 		life["person"]["scene"] = life["person"]["scene"].replace("€", "$")
+	# With a schedule you're only at home in the morning and in the evening.
+	if has_schedule and life["place"] == "home" and life["block"] > 0:
+		_skip_to_evening()
+
+
+# A guard goes on as a greeter who has never worked, also in the middle of a shift.
+func _become_greeter() -> void:
+	life["job"] = "greeter"
+	life["person"] = {}
+	life["shifts"] = 0
+	if life["place"] == "work" and life["block"] == MIDDAY and sentences_left() > LUNCH_SENTENCES:
+		life["shifts"] = 1
+		life["used"] = 0
 
 
 # JSON turns every number into a float, and there are only whole ones in a life.

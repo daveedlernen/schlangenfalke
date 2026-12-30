@@ -259,6 +259,12 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
+# Something is over that you see on the strip with your money and your Gesundheit: { "text",
+# "earned" }. Otherwise it's {}, and it's only there once.
+func take_result() -> Dictionary:
+	return {}
+
+
 # What you read after that, like the next customer coming in.
 func what_is_next() -> String:
 	return ""
@@ -323,9 +329,14 @@ func apply_mistake() -> Dictionary:
 	return { "happened": [], "revealed": [], "refused": "" }
 
 
+# Whether a sentence uses up time here.
+func takes_time() -> bool:
+	return not Run.has_schedule
+
+
 # The turn is over. Every sentence takes time, unless it only took you somewhere.
 func finish_turn() -> void:
-	if not _is_free:
+	if not _is_free and takes_time():
 		Run.use_sentence()
 	_is_free = false
 	Run.save()
@@ -348,7 +359,7 @@ func _phrase(phrase_name: String, says: Array, detail: String = "") -> Dictionar
 
 
 func _costs(what: String) -> String:
-	return "%d energy" % Run.COSTS[what]
+	return "%d energy" % Run.cost(what) if Run.cost(what) > 0 else ""
 
 
 func _going_to(places: Array[String]) -> Array[Dictionary]:
@@ -380,12 +391,15 @@ func _is_time_for(place: String) -> bool:
 func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
-		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
+		if Run.next_place() == "work" and Run.life["place"] == "cafeteria":
+			about.append("Starts at %s" % Run.SECOND_SHIFT_TIMES["work"])
+		else:
+			about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
 	elif place == "interview":
 		about.append("Starts at 14:00")
 	elif place == "home" and Run.basket_total() > 0:
 		about.append("$%d for your basket" % Run.basket_total())
-	if Run.COSTS.has(place):
+	if Run.COSTS.has(place) and Run.cost(place) > 0:
 		about.append(_costs(place))
 	return ", ".join(about)
 
@@ -408,8 +422,13 @@ func describe() -> PackedStringArray:
 	var gender: String = "non-binary" if life["gender"] == "nonbinary" else life["gender"]
 	return PackedStringArray([
 		"It's %s in the %s on day %d of the player's new life." % [Run.clock(), Run.BLOCKS[life["block"]], life["day"]],
-		"The player is %s and %s, has $%d and works as a %s." % [gender, _how_hungry(), life["money"], life["job"]],
+		"The player is %s, has $%d and works as a %s." % [gender + (" and " + _how_hungry() if Run.has_hunger else ""), life["money"], life["job"]],
 	])
+
+
+# After eating, for the LLM.
+func _how_you_feel() -> String:
+	return "is %s now" % _how_hungry() if Run.has_hunger else "feels better now"
 
 
 func _how_hungry() -> String:

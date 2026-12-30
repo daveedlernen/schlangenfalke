@@ -50,7 +50,7 @@ func deeds() -> Array[Dictionary]:
 			_deed("soup", "ordered", "the player asks for the soup or something to eat", _order),
 			_deed("neighbour", "talked_to", "the player says something to the person next to them, or answers them", _talk),
 		]
-	result.append_array(_going_to(["store", "interview", "home"]))
+	result.append_array(_going_to(_places()))
 	return result
 
 
@@ -61,12 +61,20 @@ func phrases() -> Array[Dictionary]:
 			result.append(_phrase("Answer your neighbor", QUESTIONS[_question()]))
 		else:
 			result.append(_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."]))
-	result.append_array(_phrases_for_going_to(["store", "interview", "home"]))
+	result.append_array(_phrases_for_going_to(_places()))
 	return result
 
 
+# You only go to work from here for your second shift.
+func _places() -> Array[String]:
+	var places: Array[String] = ["store", "interview", "home"]
+	if Run.has_schedule and Run.next_place() == "work":
+		places.push_front("work")
+	return places
+
+
 func _is_open() -> bool:
-	return Run.life["block"] == Run.MIDDAY
+	return Run.has_schedule or Run.life["block"] == Run.MIDDAY
 
 
 func _order() -> String:
@@ -74,7 +82,7 @@ func _order() -> String:
 		return "There's one bowl of soup for everyone, and the player has had it."
 	Run.eat_soup()
 	_neighbour_asks = true
-	_tell("The player gets a bowl of soup and is %s now." % _how_hungry())
+	_tell("The player gets a bowl of soup and %s." % _how_you_feel())
 	return ""
 
 

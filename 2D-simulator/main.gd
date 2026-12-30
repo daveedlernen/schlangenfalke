@@ -140,8 +140,11 @@ func show_new_life() -> void:
 	_show_life_page().show_new_life()
 
 
-# Goes on wherever the life is: in one of its places, or in bed.
+# Goes on wherever the life is: in one of its places, or in bed, or it's over.
 func show_life() -> void:
+	if Run.is_over():
+		_show_life_page().show_life_over(Run.end_life())
+		return
 	if Run.life["place"] == "bed":
 		_show_life_page().show_day_over()
 		return

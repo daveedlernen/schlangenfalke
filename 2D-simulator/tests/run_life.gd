@@ -32,6 +32,14 @@ func _start() -> void:
 	run.saves = false
 	# The tutorials have a test of their own, and are over for all the others.
 	root.get_node("Settings").tips = ALL_TIPS
+	_test_health()
+	await _test_strip()
+	run.has_energy = true
+	run.has_hunger = true
+	_test_schedule()
+	_test_second_shift()
+	# All the others are about what the schedule switches off, too.
+	_switch_all(true)
 	_test_two_sides_of_the_coin()
 	_test_food()
 	_test_time()
@@ -183,6 +191,9 @@ func _play_day(goes_to_work: bool) -> int:
 	if run.life["block"] <= run.MIDDAY and run.why_not_go("cafeteria").is_empty():
 		_do("player", "goes_cafeteria")
 		_try("soup", "ordered")
+	if _is_at("cafeteria") and run.has_schedule and run.next_place() == "work":
+		_do("player", "goes_work")
+		_do_shift()
 	if run.life["block"] < run.EVENING and run.why_not_go("store").is_empty():
 		_do("player", "goes_store")
 		_shop()
@@ -251,6 +262,248 @@ func _play_life(stipend: bool, goes_to_work: bool, most_days: int = 60) -> int:
 
 
 # The tests
+
+func _switch_all(on: bool) -> void:
+	run.has_schedule = not on
+	run.has_weekly_prices = on
+	run.has_comfort = on
+	run.has_energy = on
+	run.has_hunger = on
+	run.has_guard = on
+
+
+func _list_of_places() -> Array:
+	return _list().filter(func(phrase: String) -> bool: return phrase.begins_with("Go "))
+
+
+# Without energy and hunger there's only Gesundheit: a shift takes 1, and eating gives 1.
+func _test_health() -> void:
+	_new_life()
+	_check("nothing costs energy", [_list().any(func(phrase: String) -> bool: return "energy" in phrase), run.cost("work")], [false, 0])
+	_check("nobody is hungry", ["hungry" in "\n".join(place.describe()), "hungry" in place.opening()], [false, false])
+	_check("you start with 3", run.life["health"], 3)
+	_do("apple", "eaten")
+	_check("the apple gives 1", run.life["health"], 4)
+	_do("player", "goes_work")
+	for i: int in 3:
+		run.life["person"] = _customer("arrives")
+		_do("customer", "hello")
+	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [4, 3])
+	_pass_time(60)
+	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [4, 3, {}])
+	_pass_time(60)
+	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [3, 4, 0])
+	_check("you read how it went", place.take_result(), { "text": "Heimatlos greeted 3 customers successfully and earned $3.", "earned": 3 })
+	_check("only once", place.take_result(), {})
+	_do("player", "goes_cafeteria")
+	_do("soup", "ordered")
+	_check("the soup gives 1", run.life["health"], 4)
+	run.life["health"] = 5
+	run.life["fridge"] = { "apple": 1 }
+	run.eat("apple")
+	_check("5 is the most", run.life["health"], 5)
+	run.sleep()
+	_check("a night takes nothing", run.life["health"], 5)
+
+	_new_life()
+	run.life["day"] = 4
+	run.life["health"] = 1
+	_do("player", "goes_work")
+	for i: int in 2:
+		_pass_time(60)
+	_check("one customer or none", place.take_result()["text"], "Heimatlos greeted 0 customers successfully and earned $0.")
+	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
+	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
+
+	var page: Control = load("res://heimatlos/life_page.tscn").instantiate()
+	_check("everyone is a greeter", range(20).all(func(_i: int) -> bool: return page._roll_job() == "greeter"), true)
+	page.free()
+	_check("the guard is grey in the debug list", load("res://heimatlos/debug.gd").is_on("Security guard"), false)
+	for used: int in [3, 8]:
+		_new_life(true, "guard")
+		_do("player", "goes_work")
+		run.life["shifts"] = 6
+		run.life["used"] = used
+		run._update_old_life()
+		_open_place()
+		_check("a saved guard is a greeter, %d customers into a shift" % used, [run.life["job"], place._is_serving(), run.life["shifts"]], ["greeter", used == 3, 1 if used == 3 else 0])
+
+
+# What the strip shows while a shift ends and after you've eaten.
+func _test_strip() -> void:
+	_new_life()
+	run.life["money"] = 8
+	run.life["health"] = 3
+	var strip: Control = load("res://heimatlos/status.tscn").instantiate()
+	root.add_child(strip)
+	strip.size = Vector2(390, 78)
+	_check("only Gesundheit has a bar, over the whole width", [strip.meters.map(func(meter: Label) -> bool: return meter.visible), strip._meter(2).size.x], [[false, false, true], 358.0])
+	Engine.time_scale = 10
+	strip.show_shift(7, true)
+	_check("first it's as it was", [strip.money.text, strip.blinking, strip.blink_color], ["$1", 3, strip.HEALTH])
+	var colors: Array = []
+	while strip._tween.is_running():
+		if colors.is_empty() or colors[-1] != strip.blink_color:
+			colors.append(strip.blink_color)
+		await process_frame
+	_check("then it blinks yellow and is gone", colors, [strip.HEALTH, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY])
+	_check("and the money is there", strip.money.text, "$8")
+	strip.show_new_health()
+	await create_timer(3).timeout
+	_check("a new part blinks and stays", [strip.blinking, strip.blink_color], [2, strip.HEALTH])
+	Engine.time_scale = 1
+	strip.free()
+
+
+# Every day is the same, and the clock only goes on with the scene.
+func _test_schedule() -> void:
+	for job: String in ["greeter", "guard"]:
+		var name: String = "the schedule as a %s: " % job
+		_new_life(true, job)
+		run.life["energy"] = 0   # that doesn't stop you
+		_check(name + "you can't wait", _list().any(func(phrase: String) -> bool: return phrase.begins_with("Wait")), false)
+		for i: int in 30:
+			_make_mistake()
+		var steps: Array = []
+		run.life["day"] = 2   # the first day is in _test_second_shift()
+		for next: String in ["work", "cafeteria", "store", "home", "bed"]:
+			steps.append([run.life["place"], run.clock(), _list_of_places().size()])
+			for other: String in ["work", "cafeteria", "store", "home", "bed"]:
+				if other != next and run.why_not_go(other).is_empty():
+					steps.append("also " + other)
+			_do("player", "goes_" + next)
+			if next == "work":
+				_check(name + "it's 10:00 at work", run.clock(), "10:00")
+				var customers: int = 0
+				while place._is_serving():
+					_serve()
+					customers += 1
+				_check(name + "there are 8 customers", customers, 8)
+			for i: int in 30:
+				if next != "bed":
+					_make_mistake()
+		_check(name + "one place after the other", steps, [
+			["home", "06:00", 1], ["work", "10:00", 1], ["cafeteria", "14:00", 1], ["store", "15:00", 1], ["home", "18:00", 1]])
+		_check(name + "a day makes you as hungry as before", [run.life["place"], run.life["hunger"]], ["bed", mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER)])
+		run.sleep()
+		_open_place()
+		_check(name + "then it's morning again", [run.life["day"], run.life["place"], run.clock()], [3, "home", "06:00"])
+
+	_new_life()
+	run.life["day"] = 15
+	_check("the prices stay the same", [run.price("apple"), run.soup_fills()], [Food.ALL["apple"]["price"], run.SOUP])
+	run.life["block"] = run.EVENING
+	_open_place()
+	_check("the cat and the book are in the list", ["Spend time with the cat", "Read the book"].all(func(phrase: String) -> bool: return phrase in _list()), true)
+	run.life["energy"] = 0
+	_check("you can do both", [_do("cat", "has_company"), _do("book", "read")], ["", ""])
+	run.life["hunger"] = 0
+	_check("but they don't do anything", [run.life["energy"], run.health_after_night()], [0, run.life["health"]])
+
+	for where: Array in [["home", run.MIDDAY], ["home", run.AFTERNOON], ["store", run.MIDDAY], ["cafeteria", run.AFTERNOON], ["work", run.AFTERNOON]]:
+		_new_life()
+		run.life["place"] = where[0]
+		run.life["block"] = where[1]
+		run.life["used"] = 9
+		run._update_old_life()
+		_open_place()
+		for i: int in 4:
+			if not _is_at("home"):
+				_do("player", "goes_" + run.next_place())
+		_check("a saved life at %s in block %d gets to the evening" % where, [run.life["block"], run.clock(), run.next_place()], [run.EVENING, "18:00", "bed"])
+
+	var settings: Node = root.get_node("Settings")
+	settings.tips = []
+	_new_life()
+	place.go_on()
+	place.apply([{ "node": "apple", "to": "eaten" }])
+	place.finish_turn()
+	_open_place()
+	_check("after the apple you can come back to the tutorial", [run.clock(), place.tip().get("needs"), place.opening()], ["06:00", "phrases", "It's a new day. The fridge is empty."])
+	settings.tips = ALL_TIPS
+	_check("every sentence right: alive after 14 days", _all_lives(true, true, 14), [14])
+
+
+# On the first day the greeter goes back to work after the cafeteria.
+func _test_second_shift() -> void:
+	var rules: GDScript = load("res://heimatlos/rules.gd")
+	var settings: Node = root.get_node("Settings")
+	settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+	_new_life()
+	var steps: Array = []
+	var levels: Array = []
+	var energy: Array = []
+	for next: String in ["work", "cafeteria", "work", "store", "home", "bed"]:
+		_check("the first day: only %s is next" % next, [_list_of_places().size(), run.next_place()], [1, next])
+		if _is_at("cafeteria"):
+			_check("the first day: the list has the second shift", _list_of_places(), ["Go to work (Starts at 15:00)"])
+		_do("player", "goes_" + next)
+		steps.append([run.life["place"], run.clock()])
+		energy.append(run.life["energy"])
+		while _is_at("work") and place._is_serving():
+			if not rules.level() in levels:
+				levels.append(rules.level())
+			_serve()
+		if _is_at("work"):
+			var is_second: bool = run.has_second_shift()
+			_check("the first day: after shift %d" % run.life["shifts"], [place.what_is_next(), place.tip().is_empty()],
+				["Your shift is over. Where do you go?" if is_second else "It's your lunch break. You can go to the cafeteria.", is_second])
+	settings.tips = ALL_TIPS
+	_check("the first day: one place after the other", steps, [
+		["work", "10:00"], ["cafeteria", "14:00"], ["work", "15:00"], ["store", "17:00"], ["home", "18:00"], ["bed", "18:00"]])
+	_check("the first day: every level", levels, [1, 2, 3, 4])
+	_check("the first day: the second shift costs no energy", energy, [3, 3, 3, 2, 2, 2])
+	_check("the first day: and makes you no hungrier", run.life["hunger"], mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER))
+	_check("the first day: both shifts pay", run.life["today"]["earned"], 16)
+	run.sleep()
+	_open_place()
+	_do("player", "goes_work")
+	_check("the second day: all the rules from the start", [rules.level(), rules.has_new_rules()], [4, false])
+	_do_shift()
+	_do("player", "goes_cafeteria")
+	_check("the second day: no second shift", run.next_place(), "store")
+
+	_new_life(true, "guard")
+	_do("player", "goes_work")
+	_do_shift()
+	_do("player", "goes_cafeteria")
+	_check("the guard has only one shift", run.next_place(), "store")
+
+	# Saved in the store on the first day, before there was a second shift.
+	_new_life()
+	run.life["today"]["worked"] = true
+	run.life["shifts"] = 1
+	run.life["place"] = "store"
+	run.life["block"] = run.AFTERNOON
+	_open_place()
+	for next: String in ["home", "bed"]:
+		_do("player", "goes_" + next)
+	run.sleep()
+	_open_place()
+	_do("player", "goes_work")
+	_check("a saved life past the cafeteria has level 3 on day 2", [run.life["day"], rules.level()], [2, 3])
+	# And in the cafeteria, with the time that the first shift left.
+	_new_life()
+	run.life["today"]["worked"] = true
+	run.life["shifts"] = 1
+	run.life["place"] = "cafeteria"
+	run.life["block"] = run.MIDDAY
+	run.life["used"] = 9
+	_open_place()
+	_do("player", "goes_work")
+	_check("one in the cafeteria still has the whole second shift", [rules.level(), place._is_serving(), place.seconds_left()], [3, true, 60.0])
+
+	var debug: GDScript = load("res://heimatlos/debug.gd")
+	for level: int in [3, 4]:
+		debug.start("Greeter, level %d" % level)
+		_check("the debug list has level %d in the second shift" % level, [run.life["day"], run.clock(), rules.level(), run.next_place()], [1, "15:00", level, "store"])
+	run.back_to_your_life()
+
+
+func _do_shift() -> void:
+	while place._is_serving():
+		_serve()
+
 
 func _test_two_sides_of_the_coin() -> void:
 	# The store has other food every day, so each of these is ten lives.
@@ -473,7 +726,7 @@ func _test_levels() -> void:
 	run.life["shifts"] = 1
 	run.life["rules"] = things.duplicate(true)
 	_do("player", "goes_work")
-	_check("the second shift starts with level 3", [rules.level(), place.seconds_left(), place.introduction()["title"]], [3, 60.0, "Your second day as a greeter"])
+	_check("the second shift starts with level 3", [rules.level(), place.seconds_left(), place.introduction()["title"]], [3, 60.0, "Your second shift as a greeter"])
 	_check("first someone it's about", [run.life["person"]["kind"], rules.has_hat(run.life["person"])], ["arrives", true])
 	_check("with the third rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat."])
 	_check("the list also has how to say that", _ways(), [place.PHRASES["Say hello"], place.PHRASES["Say goodbye"], ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]])

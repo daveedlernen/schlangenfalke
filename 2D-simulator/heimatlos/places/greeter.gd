@@ -72,6 +72,8 @@ var _has_looked: bool = false
 var _special: String = ""
 # How many seconds ago the clock went further.
 var _since_step: float = 0
+# How the shift went that has just ended, see take_result().
+var _result: Dictionary = {}
 
 
 func _init() -> void:
@@ -103,8 +105,8 @@ func introduction() -> Dictionary:
 			}
 		3:
 			return {
-				"title": "Your second day as a greeter",
-				"text": "From today, it matters what people wear.",
+				"title": "Your second shift as a greeter",
+				"text": "From now on, it matters what people wear.",
 				"rules": parts,
 			}
 	var newest: Array[Dictionary] = [{ "title": "", "rules": [parts[0]["rules"][-1]] }]
@@ -344,7 +346,7 @@ func start_turn() -> void:
 
 
 func can_talk() -> bool:
-	return not _is_serving() or not Run.life["person"].is_empty()
+	return not Run.is_over() and (not _is_serving() or not Run.life["person"].is_empty())
 
 
 func seconds_left() -> float:
@@ -369,8 +371,21 @@ func pass_time(seconds: float) -> void:
 			stopped.emit()
 			return
 	if not _is_serving():
+		_result = Run.end_shift()
 		_stop()
 		went_on.emit()
+
+
+func take_result() -> Dictionary:
+	if _result.is_empty():
+		return {}
+	var greeted: int = _result["greeted"]
+	var earned: int = _result["earned"]
+	_result = {}
+	return {
+		"text": "Heimatlos greeted %d %s successfully and earned $%d." % [greeted, "customer" if greeted == 1 else "customers", earned],
+		"earned": earned,
+	}
 
 
 # It's time for the break or the end of the shift. Whoever is still there goes on without a word
