@@ -79,6 +79,8 @@ var dark: float = 0
 var _news: Array[String] = []
 # Going somewhere and starting overtime don't take any time.
 var _is_free: bool = false
+# Whether you ate something with this sentence.
+var has_eaten: bool = false
 
 
 # The place you're in now.
@@ -311,6 +313,7 @@ func choice_lines() -> PackedStringArray:
 func apply(changes: Array) -> Dictionary:
 	_news = []
 	_is_free = false
+	has_eaten = false
 	var refused: String = ""
 	var place: String = Run.life["place"]
 	for change: Dictionary in changes:
@@ -326,7 +329,13 @@ func apply(changes: Array) -> Dictionary:
 
 # What happens when the sentence had a mistake. It returns the same as apply().
 func apply_mistake() -> Dictionary:
+	has_eaten = false
 	return { "happened": [], "revealed": [], "refused": "" }
+
+
+# How many seconds you still hear what your words did, before you hear anything else.
+func sound_left() -> float:
+	return 0
 
 
 # Whether a sentence uses up time here.
@@ -410,6 +419,12 @@ func _go(place: String) -> String:
 		Run.go(place)
 		_is_free = true
 	return why_not
+
+
+# Never the same one twice in a row.
+func _play_one_of(sounds: Array[AudioStream], player: AudioStreamPlayer) -> void:
+	player.stream = sounds.filter(func(sound: AudioStream) -> bool: return sound != player.stream).pick_random()
+	player.play()
 
 
 func _tell(what: String) -> void:

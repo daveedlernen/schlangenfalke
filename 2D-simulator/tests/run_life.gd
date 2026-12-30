@@ -349,7 +349,7 @@ func _test_strip() -> void:
 		await process_frame
 	_check("then it blinks yellow and is gone", colors, [strip.HEALTH, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY])
 	_check("and the money is there", strip.money.text, "$8")
-	strip.show_new_health()
+	strip.show_meal(true, 0)
 	await create_timer(3).timeout
 	_check("a new part blinks and stays", [strip.blinking, strip.blink_color], [2, strip.HEALTH])
 	Engine.time_scale = 1

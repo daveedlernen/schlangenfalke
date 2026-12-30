@@ -17,12 +17,19 @@ const SEATS: Array[Vector2] = [
 	Vector2(-42, 21), Vector2(-22, 21), Vector2(-2, 21), Vector2(18, 21),
 	Vector2(58, 21), Vector2(78, 21), Vector2(98, 21), Vector2(118, 21),
 ]
-const BOWL_AT: Vector2 = Vector2(4, 22)
+const BOWL_AT: Vector2 = Vector2(2, 19)
+# The SEATS right next to you.
+const NEXT_TO_YOU: Array[int] = [3, 4]
 # What a phone shows: you and the ones next to you.
 const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 
 @export var bowl: Texture2D
+# What you hear after a right and a wrong sentence, the same as at the door of the supermarket.
+@export var right_sounds: Array[AudioStream]
+@export var wrong_sounds: Array[AudioStream]
 
+# When the sound after your sentence is over, on the clock of Time.get_ticks_msec().
+var _sound_ends: float = 0
 # The neighbour's question comes with your soup.
 var _neighbour_asks: bool = false
 
@@ -40,6 +47,8 @@ func _ready() -> void:
 	var today: Dictionary = Run.life["today"]
 	if today.get("table", []).size() != SEATS.size():
 		today["table"] = SEATS.map(func(_seat: Vector2) -> Dictionary: return Person.roll())   # different people every day
+	if not today.has("neighbour"):
+		today["neighbour"] = NEXT_TO_YOU.pick_random()   # the seat of the one who talks to you
 	_draw_now()
 
 
@@ -77,10 +86,31 @@ func _is_open() -> bool:
 	return Run.has_schedule or Run.life["block"] == Run.MIDDAY
 
 
+# Going somewhere else is the only thing here that isn't talking to someone. It has a sound of its own.
+func apply(changes: Array) -> Dictionary:
+	var talks: bool = changes.any(func(change: Dictionary) -> bool:
+		return change.get("node") in ["soup", "neighbour"] and not _find_deed(change).is_empty())
+	var result: Dictionary = super(changes)
+	if talks and Run.life["place"] == "cafeteria":
+		_play_one_of(right_sounds, $Sound)
+		_sound_ends = Time.get_ticks_msec() + $Sound.stream.get_length() * 1000
+	return result
+
+
+func apply_mistake() -> Dictionary:
+	_play_one_of(wrong_sounds, $Sound)
+	return super()
+
+
+func sound_left() -> float:
+	return maxf(0, _sound_ends - Time.get_ticks_msec()) / 1000
+
+
 func _order() -> String:
 	if Run.life["today"]["soup"]:
 		return "There's one bowl of soup for everyone, and the player has had it."
 	Run.eat_soup()
+	has_eaten = true
 	_neighbour_asks = true
 	_tell("The player gets a bowl of soup and %s." % _how_you_feel())
 	return ""
@@ -134,6 +164,11 @@ func _question() -> String:
 	return QUESTIONS.keys()[(Run.life["day"] - 1) % QUESTIONS.size()]
 
 
+# From the question on, the neighbour looks at you.
+func _has_asked() -> bool:
+	return Run.life["today"]["soup"] and not _neighbour_asks
+
+
 func draw() -> void:
 	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
 	$Soup.visible = Run.life["today"]["soup"]
@@ -143,7 +178,8 @@ func draw() -> void:
 		var person: Person = Person.new()
 		person.position = SEATS[i]
 		$Others.add_child(person)
-		person.show_at_table(table[i])
+		var turns: bool = _has_asked() and i == Run.life["today"].get("neighbour")
+		person.show_at_table(table[i], signf($Heimatlos.position.x - SEATS[i].x) if turns else 0.0)
 		var soup: Sprite2D = Sprite2D.new()
 		soup.texture = bowl
 		soup.material = Palette.material_in(walls)

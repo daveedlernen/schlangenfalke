@@ -54,6 +54,7 @@ const SMALLEST_TAG: int = 10
 @onready var bubble: Control = $SpeechBubble
 @onready var timer: Control = $Timer
 @onready var spotlight: ColorRect = $Spotlight
+@onready var page_turn: AudioStreamPlayer = $PageTurn
 
 var scene: LifeScene
 var wide: bool = true
@@ -176,7 +177,7 @@ func _set_needs(now: String) -> void:
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"answer":
 			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
-			spotlight.show_only(scene.highlights() + [tip] + for_answer, for_answer, spotlight.Keys.ALL,
+			spotlight.show_only(scene.highlights() + [tip, equalizer] + for_answer, for_answer, spotlight.Keys.ALL,
 				[phrase_menu, rulebook, stats_menu])
 		_:
 			spotlight.show_only([])
@@ -274,8 +275,11 @@ func _send() -> void:
 		before.append(sentence)
 		before = before.slice(-3)
 
+	var has_eaten: bool = scene.has_eaten
 	if Run.life["place"] != place:
 		_leave_place()
+		if has_eaten and is_inside_tree():   # you aren't here anymore when you go to bed
+			status.show_meal(false, page_turn.stream.get_length())
 	else:
 		await _write(output, sentence, had_mistake, result)
 		if scene.is_feedback():
@@ -283,8 +287,8 @@ func _send() -> void:
 			layout(wide)
 		else:
 			_finish_turn(turn)
-		if Run.life["health"] > health:
-			status.show_new_health()
+		if has_eaten:
+			status.show_meal(Run.life["health"] > health, scene.sound_left())
 	_set_busy(false)
 
 
@@ -468,9 +472,10 @@ func _set_box(new_text: String) -> void:
 	Web.set_keyboard_text(new_text)
 
 
-# Shows the place you're in now.
+# Shows the place you're in now. You hear it when you've come from somewhere else.
 func _open_place() -> void:
 	if scene != null:
+		page_turn.play()
 		picture.remove_child(scene)
 		scene.queue_free()
 	scene = load(LifeScene.file_now()).instantiate()
