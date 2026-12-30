@@ -21,10 +21,14 @@ const ON_PHONE: Dictionary = {
 # The pictures with Heimatlos have one half for the eyes called 50 and one for the 100 ones.
 const WITH_HEIMATLOS: Array[Texture2D] = [CELL, OFFICE]
 
+# The button that every press on the page for a new life sounds like, a little higher or lower.
+@export var knob_sounds: Array[AudioStream]
+
 @onready var picture: Control = $Picture
 @onready var drawing: Sprite2D = $Picture/Drawing
 @onready var scroll: ScrollContainer = $Scroll
 @onready var column: VBoxContainer = $Scroll/Column
+@onready var knob: AudioStreamPlayer = $Knob
 
 var wide: bool = true
 
@@ -54,9 +58,18 @@ func show_new_life() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 46
 		button.add_theme_font_size_override("font_size", 15)
-		button.pressed.connect(_pick_gender.bind(which))
+		button.pressed.connect(func() -> void:
+			_play_knob()
+			_pick_gender(which))
 		choices.add_child(button)
-	_add_button("Start this life", show_release)
+	_add_button("Start this life", func() -> void:
+		_play_knob()
+		show_release())
+
+
+func _play_knob() -> void:
+	knob.stream = knob_sounds.pick_random()
+	knob.play()
 
 
 func _pick_gender(which: String) -> void:

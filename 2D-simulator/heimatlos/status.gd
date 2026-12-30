@@ -3,7 +3,8 @@ extends Control
 # only there while they're on in run.gd.
 #
 # A part of your Gesundheit that you lose blinks yellow before it's gone, and a new one blinks green
-# before it stays. Everything changes in hard steps, like the pixel art.
+# before it stays. Everything changes in hard steps, like the pixel art. You hear each of them
+# start, every step of the money, and also the bite when you eat.
 
 # Nothing is moving anymore.
 signal finished
@@ -18,17 +19,25 @@ const GAP: float = 14
 const MARGIN: float = 16
 
 const LOST: Color = Color("e3c12f")
-# In seconds: how long you see it as it was, each step of the blinking, each dollar, and what
-# comes after that.
+# In seconds: how long you see it as it was, each step of the blinking, each step of the money,
+# and what comes after that.
 const BEFORE: float = 0.6
 const BLINK: float = 0.2
 const BLINKS: int = 3
-const DOLLAR: float = 0.16
+const MONEY_STEP: float = 1.0 / 7
 const AFTER: float = 0.5
+# How many steps the money takes, however much it is. Only less than $7 takes a step for each dollar.
+const MONEY_STEPS: int = 7
+
+@export var bite_sounds: Array[AudioStream]
 
 @onready var time: Label = $Time
 @onready var money: Label = $Money
 @onready var meters: Array[Label] = [$Energy, $Hunger, $Gesundheit]
+@onready var bite: AudioStreamPlayer = $Bite
+@onready var health_up: AudioStreamPlayer = $HealthUp
+@onready var health_down: AudioStreamPlayer = $HealthDown
+@onready var money_tick: AudioStreamPlayer = $MoneyTick
 
 # The part of your Gesundheit that blinks, or -1, and its color right now.
 var blinking: int = -1
@@ -60,11 +69,13 @@ func show_shift(earned: int, lost_health: bool) -> void:
 	_start()
 	missing = earned
 	if lost_health:
-		_blink(Run.life["health"], HEALTH, LOST, EMPTY)
-	for i: int in earned:
-		_tween.tween_interval(DOLLAR)
+		_blink(Run.life["health"], HEALTH, LOST, EMPTY, health_down)
+	var steps: int = mini(earned, MONEY_STEPS)
+	for i: int in steps:
+		_tween.tween_interval(MONEY_STEP)
 		_tween.tween_callback(func() -> void:
-			missing -= 1
+			missing = earned - roundi(float(earned) * (i + 1) / steps)
+			money_tick.play()
 			if Run.exists():
 				_show_money())
 	_tween.tween_interval(AFTER)
@@ -72,10 +83,16 @@ func show_shift(earned: int, lost_health: bool) -> void:
 	show_life()
 
 
-# You've eaten, and already have the Gesundheit.
-func show_new_health() -> void:
+# You've eaten. The bite comes after "wait" seconds, once whatever you still hear is over. If you got
+# any Gesundheit, you already have it, and it doesn't blink before the bite is over.
+func show_meal(got_health: bool, wait: float) -> void:
 	_start()
-	_blink(Run.life["health"] - 1, EMPTY, HEALTH, HEALTH)
+	bite.stream = bite_sounds.pick_random()
+	if wait > 0:
+		_tween.tween_interval(wait)
+	_tween.tween_callback(bite.play)
+	if got_health:
+		_blink(Run.life["health"] - 1, EMPTY, HEALTH, HEALTH, health_up, maxf(BEFORE - wait, bite.stream.get_length()))
 	show_life()
 
 
@@ -88,10 +105,11 @@ func _start() -> void:
 	_tween = create_tween()
 
 
-func _blink(which: int, before: Color, color: Color, after: Color) -> void:
+func _blink(which: int, before: Color, color: Color, after: Color, sound: AudioStreamPlayer, wait: float = BEFORE) -> void:
 	blinking = which
 	blink_color = before
-	_tween.tween_interval(BEFORE)
+	_tween.tween_interval(wait)
+	_tween.tween_callback(sound.play)
 	for i: int in BLINKS:
 		for step: Color in [color, EMPTY]:
 			_tween.tween_callback(_show_blink.bind(step))

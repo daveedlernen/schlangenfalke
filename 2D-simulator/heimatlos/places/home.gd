@@ -184,6 +184,7 @@ func _eat(item: String) -> String:
 	var why_not: String = _why_not_eat(item)
 	if why_not.is_empty():
 		Run.eat(item)
+		has_eaten = true
 		_at = "stove" if Food.is_raw(item) else "fridge"
 		_tell("The player has the %s and %s." % [Food.english(item), _how_you_feel()])
 	return why_not

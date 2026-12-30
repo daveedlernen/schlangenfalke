@@ -497,12 +497,6 @@ func _confusion() -> String:
 	return "The customer looks confused." if Run.life["person"].get("is_first", false) else super()
 
 
-# Never the same one twice in a row.
-func _play_one_of(sounds: Array[AudioStream], player: AudioStreamPlayer) -> void:
-	player.stream = sounds.filter(func(sound: AudioStream) -> bool: return sound != player.stream).pick_random()
-	player.play()
-
-
 func draw() -> void:
 	var person: Dictionary = Run.life["person"]
 	var is_alone: bool = person.is_empty()

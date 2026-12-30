@@ -1,6 +1,10 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://heimatlos/life_page.gd" id="1"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_1.wav" id="knob_1"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_2.wav" id="knob_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_3.wav" id="knob_3"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_4.wav" id="knob_4"]
 
 [node name="LifePage" type="Control"]
 layout_mode = 3
@@ -8,6 +12,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1")
+knob_sounds = Array[AudioStream]([ExtResource("knob_1"), ExtResource("knob_2"), ExtResource("knob_3"), ExtResource("knob_4")])
 
 [node name="Picture" type="Control" parent="."]
 clip_contents = true
@@ -27,3 +32,5 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 14
+
+[node name="Knob" type="AudioStreamPlayer" parent="."]
