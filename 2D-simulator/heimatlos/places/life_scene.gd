@@ -122,6 +122,11 @@ func expected() -> PackedStringArray:
 	return result
 
 
+# What you said into the mic, before it counts. A place can know what the speech model gets wrong.
+func heard(said: String) -> String:
+	return said
+
+
 # What you read when you get there, and when you continue a saved life there.
 func opening() -> String:
 	return ""

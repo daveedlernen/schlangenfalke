@@ -124,6 +124,9 @@ const PHRASES: Dictionary = {
 const DOOR_ON_WIDE: Rect2 = Rect2(-15, 2, 108, 78)
 const DOOR_ON_PHONE: Rect2 = Rect2(0, 0, 78, 80)
 
+# What Settings.tips has for your very first lunch break, see _has_to_eat().
+const TIP: String = "lunch"
+
 @export var greeter: Texture2D
 @export var guard: Texture2D
 
@@ -162,6 +165,18 @@ func _is_serving() -> bool:
 
 func _is_lunch() -> bool:
 	return Run.life["block"] == Run.MIDDAY and not _is_serving()
+
+
+# On your first day, your first lunch break is a tutorial: the time stands still until you go to
+# the cafeteria, and you can't do anything else.
+func _has_to_eat() -> bool:
+	return _is_lunch() and Run.life["day"] == 1 and Run.needs_tip(TIP)
+
+
+func tip() -> Dictionary:
+	if not _has_to_eat():
+		return {}
+	return { "text": "Remember, the phrasebook shows you where you can go and what you can do there.", "says": "" }
 
 
 # Which of the PEOPLE can come right now.
@@ -217,6 +232,8 @@ func deeds() -> Array[Dictionary]:
 		for said: String in _words():
 			result.append(_deed("customer", said, "the player tells the customer " + MEANS[said], _say.bind(said)))
 		return result
+	if _has_to_eat():
+		return _going_to(["cafeteria"])
 	if _is_lunch() and Run.has_overtime:
 		result.append(_deed("player", "works_on", "the player keeps working or works through lunch", _work_on))
 	result.append_array(_going_to(["cafeteria", "store", "interview", "home"]))
@@ -229,6 +246,8 @@ func phrases() -> Array[Dictionary]:
 		for phrase_name: String in SAYS[Run.life["job"]]:
 			result.append(_phrase(phrase_name, PHRASES[phrase_name]))
 		return result
+	if _has_to_eat():
+		return _phrases_for_going_to(["cafeteria"])
 	if _is_lunch() and Run.has_overtime:
 		result.append(_phrase("Keep working", ["Ich arbeite weiter.", "Ich mache keine Pause."], "Until 14:00"))
 	result.append_array(_phrases_for_going_to(["cafeteria", "store", "interview", "home"]))
@@ -288,6 +307,12 @@ func _work_on() -> String:
 # and after that the price.
 func apply(changes: Array) -> Dictionary:
 	_reaction = ""
+	if _has_to_eat():
+		var result: Dictionary = super(changes)
+		if Run.life["place"] == "work":
+			return apply_mistake()
+		Run.drop_tip(TIP)
+		return result
 	if not _is_serving():
 		return super(changes)
 	_reaction = _confusion()
@@ -304,6 +329,9 @@ func apply(changes: Array) -> Dictionary:
 # Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
 	_reaction = _confusion() if _is_serving() else "You stay where you are."
+	if _has_to_eat():
+		_reaction = what_is_next()
+		_is_free = true
 	return super()
 
 
@@ -339,7 +367,8 @@ func what_is_next() -> String:
 		var text: String = person["scene"]
 		return text % person["price"] if text.contains("%d") else text
 	if _is_lunch():
-		return "It's your lunch break. You can go to the cafeteria%s." % (" or keep working" if Run.has_overtime else "")
+		var can_work: bool = Run.has_overtime and not _has_to_eat()
+		return "It's your lunch break. You can go to the cafeteria%s." % (" or keep working" if can_work else "")
 	return "Your shift is over. Where do you go?"
 
 

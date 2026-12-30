@@ -267,7 +267,7 @@ func _send() -> void:
 		before = before.slice(-3)
 
 	if Run.life["place"] != place:
-		_leave_place(output)
+		_leave_place()
 	else:
 		await _write(output, sentence, had_mistake, result)
 		if scene.is_feedback():
@@ -290,7 +290,7 @@ func _on_talking(status: String) -> void:
 
 func _on_heard(said: String) -> void:
 	var sends_now: bool = sends_what_you_say or Settings.send_speech or _has_big_button()
-	_stop_talking(said)
+	_stop_talking(scene.heard(said))
 	if sends_now:
 		_send()
 
@@ -316,7 +316,7 @@ func _stop_talking(new_text: String) -> void:
 func _new_turn(sentence: String) -> VBoxContainer:
 	var turn: VBoxContainer = text.new_turn()
 	text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
-	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText")
+	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText").name = "Typed"
 	return turn
 
 
@@ -341,20 +341,21 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 	text.show_text(output, line)
 
 
-# Your sentence took you somewhere else. You read what it's like there.
-func _leave_place(output: RichTextLabel) -> void:
+# Your sentence took you somewhere else. You read what it's like there, and nothing from before.
+func _leave_place() -> void:
 	scene.finish_turn()
 	if Run.life["place"] == "bed":
 		day_over.emit()
 		return
 	_open_place()
-	text.show_text(output, scene.opening())
-	output.visible = not output.text.is_empty()
+	text.clear()
+	_add_next(text.new_turn(), scene.opening())
 	_show_life()
 	layout(wide)
 
 
-# Time passes, and that can end the evening or close the place you're in.
+# Time passes, and that can end the evening or close the place you're in. Then you're somewhere
+# else, and you still read what happened with your sentence, but not the sentence.
 func _finish_turn(turn: VBoxContainer) -> void:
 	var place: String = Run.life["place"]
 	scene.finish_turn()
@@ -364,14 +365,19 @@ func _finish_turn(turn: VBoxContainer) -> void:
 		is_bedtime = true
 	elif Run.life["place"] != place:
 		_open_place()
+		text.clear(turn)
+		if turn.has_node("Typed"):
+			turn.get_node("Typed").hide()
 		next = scene.opening()
 	_add_next(turn, next)
 	_show_life()
 	layout(wide)
 
 
+# If you've just read the same, it isn't there twice.
 func _add_next(turn: VBoxContainer, next: String) -> void:
-	if not next.is_empty():
+	var is_there: bool = turn.get_child_count() > 0 and turn.get_child(0).text == next
+	if not next.is_empty() and not is_there:
 		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
 
 
@@ -517,6 +523,9 @@ func _set_busy(now_busy: bool) -> void:
 func _show_whether_you_can_type() -> void:
 	box.theme_type_variation = &"" if _can_type() else &"InertBox"
 	paste_button.set_active(_can_type())
+	# A tap would open the phone's keyboard. If that's already open, it stays open for what comes next.
+	var ignores_taps: bool = not _can_type() and DisplayServer.is_touchscreen_available()
+	box.mouse_filter = MOUSE_FILTER_IGNORE if ignores_taps else MOUSE_FILTER_STOP
 	# Words for nobody would wait in the box, but with the big button there isn't one.
 	var is_heard: bool = scene.can_talk() or not _has_big_button()
 	talk_button.set_active(_can_type() and not busy and is_heard)

@@ -140,6 +140,13 @@ func expected() -> PackedStringArray:
 	return result
 
 
+# The speech model often takes the Choker for a Joker. You see it right in your sentence, too.
+func heard(said: String) -> String:
+	if not _is_serving() or not Rules.has_item() or Rules.item() != "choker":
+		return said
+	return RegEx.create_from_string("(?i)\\bjoker\\b").sub(said, "Choker", true)
+
+
 # Heimatlos is alone until you hit Start, also when you come back to a saved life.
 func _get_ready() -> void:
 	Run.life["person"] = {}
@@ -297,7 +304,9 @@ func read_rulebook() -> void:
 
 
 func tip() -> Dictionary:
-	if not _is_serving() or _is_going or _is_missed or Run.life["person"].is_empty():
+	if not _is_serving():
+		return super()
+	if _is_going or _is_missed or Run.life["person"].is_empty():
 		return {}
 	if not _tutorial().is_empty():
 		return {} if _has_looked and _tutorial().get("needs") == "phrases" else _tutorial()

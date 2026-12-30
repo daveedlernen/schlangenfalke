@@ -6,7 +6,7 @@ extends SceneTree
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
 # PACE=8 lets them take 8 seconds for each customer as a greeter.
 
-const ALL_TIPS: PackedStringArray = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+const ALL_TIPS: PackedStringArray = ["kitchen", "lunch", "level_1", "level_2", "level_3", "level_4"]
 
 var run: Node
 var place: Node = null
@@ -41,6 +41,8 @@ func _start() -> void:
 	_test_levels()
 	_test_tips()
 	_test_kitchen()
+	_test_lunch()
+	_test_joker()
 	_test_clothes()
 	_test_debug()
 	_test_sounds()
@@ -767,6 +769,58 @@ func _test_kitchen() -> void:
 	_open_place()
 	_check("the kitchen: it's only on the first day", [place.is_feedback(), place.tip()], [false, {}])
 	settings.tips = ALL_TIPS
+
+
+# Your very first lunch break.
+func _test_lunch() -> void:
+	const LUNCH: String = "It's your lunch break. You can go to the cafeteria."
+	const REMINDER: String = "Remember, the phrasebook shows you where you can go and what you can do there."
+	var settings: Node = root.get_node("Settings")
+	for job: String in ["greeter", "guard"]:
+		settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+		_new_life()
+		run.life["job"] = job
+		_do("player", "goes_work")
+		var name: String = "the first lunch break as a %s: " % job
+		_check(name + "there's no reminder during the shift", place.tip().get("text") == REMINDER, false)
+		while place._is_serving():
+			_serve()
+		var clock: String = run.clock()
+		_check(name + "what you read", [place.what_is_next(), place.tip()], [LUNCH, { "text": REMINDER, "says": "" }])
+		_check(name + "there's only the cafeteria", [_list(), place.deeds().size()], [["Go to the cafeteria"], 1])
+		for change: Dictionary in [{ "node": "player", "to": "goes_home" }, { "node": "not_listed", "to": "not_listed" }]:
+			_check(name + "nothing else works", place.line(place.apply([change]), false), LUNCH)
+			place.finish_turn()
+		_check(name + "also not with a mistake", place.line(place.apply_mistake(), true), LUNCH)
+		place.finish_turn()
+		_check(name + "and the clock stands still", [run.life["place"], run.clock(), run.needs_tip("lunch")], ["work", clock, true])
+		_open_place()
+		_check(name + "also when you come back", [place.opening(), place.tip().get("text")], [LUNCH, REMINDER])
+		_do("player", "goes_cafeteria")
+		_check(name + "then you're in the cafeteria", [run.life["place"], run.clock(), run.needs_tip("lunch"), place.tip()], ["cafeteria", clock, false, {}])
+		_check(name + "where you can do what you want", _list(), ["Ask for the soup", "Go shopping (1 energy)", "Go home"])
+	settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
+	_new_life()
+	run.life["day"] = 2
+	_do("player", "goes_work")
+	while place._is_serving():
+		_serve()
+	_check("on the second day, the lunch break is a normal one", [_list().size(), place.tip()], [3, {}])
+	settings.tips = ALL_TIPS
+
+
+# What the speech model takes the Choker for.
+func _test_joker() -> void:
+	for level: int in [3, 4]:
+		for item: String in ["choker", "tie"]:
+			_start_tutorial(level)
+			run.life["rules"]["item"] = item
+			var is_choker: bool = level == 4 and item == "choker"
+			_check("\"Joker\" on level %d with the %s" % [level, item], [place.heard("Toller Joker!"), place.heard("Ich liebe deinen joker.")],
+				["Toller Choker!", "Ich liebe deinen Choker."] if is_choker else ["Toller Joker!", "Ich liebe deinen joker."])
+	_new_life()
+	_check("\"Joker\" at home", place.heard("Joker"), "Joker")
+	root.get_node("Settings").tips = ALL_TIPS
 
 
 func _start_tutorial(level: int) -> void:
