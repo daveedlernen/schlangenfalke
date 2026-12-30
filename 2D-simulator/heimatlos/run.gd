@@ -128,7 +128,8 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 		"right": 0,
 		"overtime": false,
 		"unpaid": 0,       # what you've earned in the shift that's going on, see end_shift()
-		"greeted": 0,      # and how many customers that was
+		"greeted": 0,      # how many customers that was
+		"compliments": 0,  # and how many of them paid extra
 		"shifts": 0,       # how many you've started
 		"rules": Rules.roll(),
 		# Which of the greeter's tips you don't need anymore. They're only there once ever, and not
@@ -432,6 +433,8 @@ func earn(extra: int = 0) -> void:
 	if life["job"] == "greeter":
 		life["unpaid"] = unpaid() + wage
 		life["greeted"] = life.get("greeted", 0) + 1
+		if extra > 0:
+			life["compliments"] = life.get("compliments", 0) + 1
 
 
 # You already have this money, but you only see it once the shift is over.
@@ -439,12 +442,15 @@ func unpaid() -> int:
 	return life.get("unpaid", 0)
 
 
-# The greeter's shift is over. Returns how many customers got the right words, and what you've
-# earned with that. It takes Gesundheit, and that can be the end of your life, see is_over().
+# The greeter's shift is over. Returns how many customers got the right words, how many of them paid
+# extra for a compliment, and what you've earned with that. It takes Gesundheit, and that can be the end of your life, see is_over().
 func end_shift() -> Dictionary:
-	var result: Dictionary = { "greeted": life.get("greeted", 0), "earned": unpaid() }
+	var result: Dictionary = {
+		"greeted": life.get("greeted", 0), "compliments": life.get("compliments", 0), "earned": unpaid(),
+	}
 	life["unpaid"] = 0
 	life["greeted"] = 0
+	life["compliments"] = 0
 	if not has_hunger:
 		life["health"] -= 1
 	return result

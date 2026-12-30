@@ -60,6 +60,9 @@ var scene: LifeScene
 var wide: bool = true
 var busy: bool = false
 var is_bedtime: bool = false
+# Your shift is over, and your money is still going up. Next only works after that, so you don't
+# miss it when you were just about to hit Send.
+var is_counting: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
 # Whether you've said something since you got here.
@@ -225,7 +228,8 @@ func _send() -> void:
 		day_over.emit()
 		return
 	if scene.is_feedback():
-		_next()
+		if not is_counting:
+			_next()
 		return
 	if talk_button.is_talking:
 		if talk_button.has_started:
@@ -336,7 +340,10 @@ func _new_turn(sentence: String) -> VBoxContainer:
 
 # You've read the feedback, or whatever else there was.
 func _next() -> void:
+	var was_result: bool = scene.is_result()
 	if scene.go_on():
+		if was_result:
+			_add_next(text.new_turn(), scene.what_is_next())
 		_show_life()
 		layout(wide)
 	else:
@@ -428,20 +435,19 @@ func _go_on() -> void:
 	layout(wide)
 
 
-# Your shift is over. You can go on while you see what it did, unless it was the end of your life.
+# Your shift is over. You see what you earned until you hit Next, unless it was the end of your life.
 func _show_result(result: Dictionary) -> void:
-	var turn: VBoxContainer = text.new_turn()
-	var its_scene: LifeScene = scene
-	text.add_line(turn, result["text"], TurnList.PALE, TurnList.OUTPUT_SIZE)
+	text.add_sums(text.new_turn(), result["rows"], result["earned"])
+	is_counting = true
+	send_button.disabled = true
 	_show_life()
 	layout(wide)
 	status.show_shift(result["earned"], not Run.has_hunger)
 	await status.finished
+	is_counting = false
+	send_button.disabled = busy
 	if Run.is_over():
 		day_over.emit()
-	elif scene == its_scene and turn == text.turns.get_child(-1):   # you haven't said anything yet
-		_add_next(turn, scene.what_is_next())
-		layout(wide)
 
 
 # So you can type right away, and Enter sends it. With a touchscreen, focusing the box would
@@ -549,7 +555,7 @@ func _place_bubble() -> void:
 
 func _set_busy(now_busy: bool) -> void:
 	busy = now_busy
-	send_button.disabled = busy
+	send_button.disabled = busy or is_counting
 	_show_whether_you_can_type()
 	if not busy:
 		bubble.hide()

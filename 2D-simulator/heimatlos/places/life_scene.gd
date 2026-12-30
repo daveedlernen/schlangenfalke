@@ -261,10 +261,15 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
-# Something is over that you see on the strip with your money and your Gesundheit: { "text",
-# "earned" }. Otherwise it's {}, and it's only there once.
+# Something is over that you see on the strip with your money and your Gesundheit: { "rows",
+# "earned" }, see sum_list.gd. Otherwise it's {}, and it's only there once.
 func take_result() -> Dictionary:
 	return {}
+
+
+# Whether you're reading that. It stays until you hit Next.
+func is_result() -> bool:
+	return false
 
 
 # What you read after that, like the next customer coming in.

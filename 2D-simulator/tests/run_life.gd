@@ -294,7 +294,7 @@ func _test_health() -> void:
 	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [4, 3, {}])
 	_pass_time(30)
 	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [3, 4, 0])
-	_check("you read how it went", place.take_result(), { "text": "Heimatlos greeted 3 customers successfully and earned $3.", "earned": 3 })
+	_check("you read how it went", place.take_result(), { "rows": [{ "name": "Customers greeted", "count": 3, "earned": 3 }], "earned": 3 })
 	_check("only once", place.take_result(), {})
 	_do("player", "goes_cafeteria")
 	_do("soup", "ordered")
@@ -312,7 +312,7 @@ func _test_health() -> void:
 	_do("player", "goes_work")
 	for i: int in 2:
 		_pass_time(30)
-	_check("one customer or none", place.take_result()["text"], "Heimatlos greeted 0 customers successfully and earned $0.")
+	_check("one customer or none", place.take_result(), { "rows": [{ "name": "Customers greeted", "count": 0, "earned": 0 }], "earned": 0 })
 	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
 	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
 
@@ -449,7 +449,7 @@ func _test_second_shift() -> void:
 		if _is_at("work"):
 			var is_second: bool = run.has_second_shift()
 			_check("the first day: after shift %d" % run.life["shifts"], [place.what_is_next(), place.tip().is_empty()],
-				["Your shift is over. Where do you go?" if is_second else "It's your lunch break. You can go to the cafeteria.", is_second])
+				["Time to go shopping." if is_second else "Time to go to the cafeteria.", is_second])
 	settings.tips = ALL_TIPS
 	_check("the first day: one place after the other", steps, [
 		["work", "10:00"], ["cafeteria", "14:00"], ["work", "15:00"], ["store", "17:00"], ["home", "18:00"], ["bed", "18:00"]])
@@ -638,7 +638,7 @@ func _test_greeter() -> void:
 	_do("player", "works_on")
 	_check("working through lunch is 30 seconds more", place.seconds_left(), 30.0)
 	place.pass_time(30)
-	_check("then it's 14:00", [run.clock(), place.what_is_next()], ["14:00", "Your shift is over. Where do you go?"])
+	_check("then it's 14:00", [run.clock(), place.what_is_next()], ["14:00", "Where do you go?"])
 	run.has_overtime = false
 
 	_start_shift(1, true)
@@ -723,7 +723,7 @@ func _test_levels() -> void:
 	_check("in any order, also two who leave", _pairs(100), [["arrives", "arrives"], ["arrives", "leaves"], ["leaves", "arrives"], ["leaves", "leaves"]])
 	_check("the rulebook has both rules", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves."])
 	place.pass_time(30)
-	_check("then it's lunch", [place.is_timed(), place.what_is_next()], [false, "It's your lunch break. You can go to the cafeteria."])
+	_check("then it's lunch", [place.is_timed(), place.what_is_next()], [false, "Time to go to the cafeteria."])
 
 	_new_life()
 	run.life["shifts"] = 1
@@ -1076,7 +1076,7 @@ func _test_highlights() -> void:
 
 # Your very first lunch break.
 func _test_lunch() -> void:
-	const LUNCH: String = "It's your lunch break. You can go to the cafeteria."
+	const LUNCH: String = "Time to go to the cafeteria."
 	const REMINDER: String = "Remember, the phrasebook shows you where you can go and what you can do there."
 	var settings: Node = root.get_node("Settings")
 	for job: String in ["greeter", "guard"]:

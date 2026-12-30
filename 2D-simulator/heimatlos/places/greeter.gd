@@ -81,6 +81,8 @@ var _special: String = ""
 var _since_step: float = 0
 # How the shift went that has just ended, see take_result().
 var _result: Dictionary = {}
+# You're reading that.
+var _is_result: bool = false
 
 
 func _init() -> void:
@@ -307,7 +309,7 @@ func read_rulebook() -> void:
 
 func tip() -> Dictionary:
 	if not _is_serving():
-		return super()
+		return {} if is_result() else super()
 	if _is_going or _is_missed or Run.life["person"].is_empty():
 		return {}
 	if not _tutorial().is_empty():
@@ -336,6 +338,9 @@ func _is_about_timer() -> bool:
 
 
 func go_on() -> bool:
+	if is_result():
+		_is_result = false
+		return true
 	if not _is_about_timer():
 		return false
 	Run.life["person"].erase("tutorial")
@@ -393,13 +398,20 @@ func pass_time(seconds: float) -> void:
 func take_result() -> Dictionary:
 	if _result.is_empty():
 		return {}
-	var greeted: int = _result["greeted"]
+	var compliments: int = _result["compliments"]
+	var extra: int = compliments * Run.EXTRA_WAGE
 	var earned: int = _result["earned"]
+	var rows: Array = [{ "name": "Customers greeted", "count": _result["greeted"], "earned": earned - extra }]
+	if compliments > 0:
+		rows.append({ "name": "Compliments", "count": compliments, "earned": extra })
 	_result = {}
-	return {
-		"text": "Heimatlos greeted %d %s successfully and earned $%d." % [greeted, "customer" if greeted == 1 else "customers", earned],
-		"earned": earned,
-	}
+	_is_result = true
+	return { "rows": rows, "earned": earned }
+
+
+# At the end of your life there's nothing to go on to.
+func is_result() -> bool:
+	return _is_result and not Run.is_over()
 
 
 # It's time for the break or the end of the shift. Whoever is still there goes on without a word
@@ -442,7 +454,7 @@ func is_timed() -> bool:
 
 
 func is_feedback() -> bool:
-	return _is_going or _is_missed or _is_about_timer()
+	return _is_going or _is_missed or _is_about_timer() or is_result()
 
 
 func opening() -> String:

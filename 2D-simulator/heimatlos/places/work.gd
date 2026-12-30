@@ -375,10 +375,13 @@ func what_is_next() -> String:
 		var person: Dictionary = Run.life["person"]
 		var text: String = person["scene"]
 		return text % person["price"] if text.contains("%d") else text
-	if _is_lunch():
-		var can_work: bool = Run.has_overtime and not _has_to_eat()
-		return "It's your lunch break. You can go to the cafeteria%s." % (" or keep working" if can_work else "")
-	return "Your shift is over. Where do you go?"
+	if _is_lunch() and Run.has_overtime and not _has_to_eat():
+		return "It's your lunch break. You can go to the cafeteria or keep working."
+	if Run.life["day"] == 1 and _is_lunch():
+		return "Time to go to the cafeteria."
+	if Run.life["day"] == 1 and Run.has_second_shift():
+		return "Time to go shopping."
+	return "Where do you go?"
 
 
 func describe() -> PackedStringArray:
@@ -391,6 +394,8 @@ func describe() -> PackedStringArray:
 	if _is_serving() and Run.life["person"]["kind"] == "pays":
 		lines.append("The customer has put everything on the till and waits for the player to say a price.")
 	else:
+		if not _is_serving():
+			lines.append("The player's shift is over.")
 		lines.append(what_is_next())
 	return lines
 
