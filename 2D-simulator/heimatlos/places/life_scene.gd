@@ -201,7 +201,8 @@ func read_rulebook() -> void:
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
 # everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
 # With "needs", everything else goes dark until you hit that: "phrases" for the list with the phrases,
-# or "next" for Next, with the timer. With "is_at_next", the text is at Next. Without any help, it's {}.
+# or "next" for Next, with the timer. With "is_at_next", the text is at Next. With
+# "is_text_bright", the text and the bar with your Gesundheit stay bright too. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
 

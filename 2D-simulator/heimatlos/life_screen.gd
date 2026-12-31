@@ -56,6 +56,7 @@ const SMALLEST_TAG: int = 10
 @onready var bubble: Control = $SpeechBubble
 @onready var timer: Control = $Timer
 @onready var spotlight: ColorRect = $Spotlight
+@onready var behind_text: ColorRect = $BehindText
 @onready var page_turn: AudioStreamPlayer = $PageTurn
 
 var scene: LifeScene
@@ -106,6 +107,7 @@ func _ready() -> void:
 	popup.started.connect(_start)
 	rulebook.opened.connect(func() -> void: scene.read_rulebook())
 	phrase_menu.opened.connect(func() -> void: scene.read_phrases())
+	spotlight.pressed.connect(_on_pressed_in_dark)
 	Web.hold_keyboard(true)
 	_open_place()
 	_add_next(text.new_turn(), scene.opening())
@@ -156,10 +158,7 @@ func _process(delta: float) -> void:
 	for arrow: Button in arrows:
 		arrow.disabled = not _can_move()
 	rulebook.visible = stats_menu.visible
-	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not rulebook.is_open() and not phrase_menu.is_open()
-	var help: Dictionary = scene.tip() if has_room_for_tip else {}
-	tip.show_tip(help)
-	_set_needs(help.get("needs", "" if help.get("says", "").is_empty() else "answer"))
+	_show_help()
 	timer.visible = scene.seconds_left() > 0 and not scene.is_timer_hidden() and not popup.visible and not is_leaving
 	timer.show_running(not busy and not scene.is_clock_stopped() or needs == "next")
 	if not timer.visible or busy:
@@ -175,22 +174,46 @@ func _process(delta: float) -> void:
 		_stop_talking("")
 
 
-func _set_needs(now: String) -> void:
+# While the list with the phrases is open, there's no room for a tip. But what was dark stays dark.
+func _show_help() -> void:
+	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not rulebook.is_open()
+	if has_room_for_tip and phrase_menu.is_open() and not needs.is_empty():
+		tip.show_tip({})
+		return
+	var help: Dictionary = scene.tip() if has_room_for_tip and not phrase_menu.is_open() else {}
+	tip.show_tip(help)
+	_set_needs(help.get("needs", "" if help.get("says", "").is_empty() else "answer"), help.get("is_text_bright", false))
+
+
+# In the dark, a tap next to the open list closes it too, and so does typing once you've looked at it.
+# It happens before the tap or the key does anything else, so that works right away if it's light again.
+func _on_pressed_in_dark(event: InputEvent) -> void:
+	if not phrase_menu.is_open():
+		return
+	var is_tap: bool = event is InputEventMouseButton or event is InputEventScreenTouch
+	if is_tap and not phrase_menu.has_point(event.position) or needs == "phrases" and event is InputEventKey and event.unicode > 0:
+		phrase_menu.close()
+		_show_help()
+
+
+func _set_needs(now: String, is_text_bright: bool = false) -> void:
 	if now == needs:
 		return
 	needs = now
+	behind_text.visible = is_text_bright
 	phrase_menu.mark(needs == "phrases")
 	scene.set_dark(spotlight.color.a if needs == "answer" else 0.0)
 	match needs:
 		"phrases":
 			_close_keyboard()
-			spotlight.show_only([phrase_menu, tip], [phrase_menu.button])
+			spotlight.show_only([phrase_menu, tip], [phrase_menu.button, phrase_menu.panel])
 		"next":
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"answer":
 			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
-			spotlight.show_only(scene.highlights() + [tip, equalizer, phrase_menu] + for_answer,
-				for_answer + [phrase_menu.button], spotlight.Keys.ALL, [rulebook, stats_menu])
+			var to_read: Array = [behind_text, text, status] if is_text_bright else []
+			spotlight.show_only(scene.highlights() + to_read + [tip, equalizer, phrase_menu] + for_answer,
+				for_answer + [phrase_menu.button, phrase_menu.panel], spotlight.Keys.ALL, [rulebook, stats_menu])
 		_:
 			spotlight.show_only([])
 	_show_whether_you_can_type()
@@ -752,6 +775,11 @@ func layout(is_wide: bool) -> void:
 		talk_button.size = Vector2(46, 48)
 		send_button.position = Vector2(size.x - 12 - send_width, box.position.y)
 		send_button.size = Vector2(send_width, 48)
+	# The same color as what's behind the text anyway.
+	behind_text.color = side.get_theme_stylebox("panel").bg_color if wide else get_theme_color("background", "Screen")
+	behind_text.position = Vector2(picture.size.x + 4 if wide else 0.0, status.position.y)
+	var text_end: float = bottom.position.y if has_big_button else picture.size.y - 4 if wide else box.position.y
+	behind_text.size = Vector2(size.x - behind_text.position.x, text_end - behind_text.position.y)
 	paste_button.layout()
 	if is_bedtime:
 		send_button.position.x = box.position.x

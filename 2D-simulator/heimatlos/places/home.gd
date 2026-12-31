@@ -146,6 +146,8 @@ func phrases() -> Array[Dictionary]:
 		if Food.is_raw(item) and _why_not_cook(item).is_empty():
 			var ways: Array = ["Ich koche %s."] if item in BOILED else ["Ich brate %s.", "Ich koche %s."]
 			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food), _costs("cook")))
+	if _lesson in ["hungry", "eat"]:   # nothing else works yet
+		return result
 	if _why_not_cat().is_empty():
 		result.append(_phrase("Spend time with the cat", ["Ich streichle die Katze.", "Ich spiele mit der Katze."], _costs("cat")))
 		for item: String in _food_here():
@@ -405,7 +407,7 @@ func tip() -> Dictionary:
 				# The space before the last word keeps the "to" with it.
 				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
 		"eat":
-			return { "text": "Say:", "says": "Ich esse den Apfel." }
+			return { "text": "Say:", "says": "Ich esse den Apfel.", "is_text_bright": true }
 		"look up":
 			return { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }
 	return {}

@@ -1013,7 +1013,7 @@ func _test_kitchen() -> void:
 	settings.tips = []
 	_new_life()
 	_check("the kitchen: first there's only something to read", [place.is_feedback(), place.tip(), place.opening()], [true, {}, "The house is empty, and you're hungry. There's one apple in the fridge."])
-	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Say:", "says": "Ich esse den Apfel." }])
+	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Say:", "says": "Ich esse den Apfel.", "is_text_bright": true }])
 	for change: Dictionary in [{ "node": "player", "to": "goes_work" }, { "node": "apple", "to": "given_to_cat" }, { "node": "fridge", "to": "closed" }]:
 		var result: Dictionary = place.apply([change])
 		_check("the kitchen: not %s" % change["to"], [place.line(result, false), run.life["place"], run.life["fridge_open"]], ["The apple is still in the fridge.", "home", true])

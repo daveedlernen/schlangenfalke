@@ -139,6 +139,8 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 		"rules": Rules.roll(),
 		# Which tips you don't need anymore. A life from the debug list always has all of them.
 		"tips": [] if is_made_up or repeats_tips else Array(Settings.tips),
+		"listed": [],      # the names of the phrases you've seen in the list
+		"looked_up": [],   # and of the ones you've clicked there
 		"person": {},      # who's in front of you at work
 		"today": {},
 	}

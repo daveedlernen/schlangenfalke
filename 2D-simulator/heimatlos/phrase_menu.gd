@@ -4,6 +4,9 @@ extends Control
 # it, or says it out loud in voice mode. As soon as you type or tap somewhere else the list
 # closes.
 #
+# In every life, a red circle on the button says that there are phrases you haven't seen in the
+# list yet. In the list, everything you haven't clicked has one.
+#
 # It has a z_index of 8 in phrase_menu.tscn, above the things in a scene and below the Menu.
 
 # Sizes: on a phone, on a wide screen.
@@ -21,6 +24,10 @@ const GOLD: Color = Color("cf8f1c")
 const LINE: Color = Color("c4a562")
 const BROWN: Color = Color("6b4a2a")
 const ARTICLE: Color = Color("7e1830")
+const RED: Color = Color("c0302a")
+# How big the red circles are: half as wide as they are.
+const ON_BUTTON: float = 7
+const IN_LIST: float = 6
 
 # You've opened it.
 signal opened
@@ -54,6 +61,8 @@ var said: String = "":
 var said_by: String = ""
 # Whether the button is gold while the list is closed too, because a text tells you about it.
 var is_marked: bool = false
+# Whether there's something in the list that you haven't seen there in this life.
+var has_news: bool = false
 var size_now: int = 0   # 0 on a phone, 1 on a wide screen
 var room: float = 0     # how tall the panel can get
 
@@ -70,10 +79,14 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_open() or not event is InputEventMouseButton or not event.pressed:
 		return
-	for part: Control in [button, panel]:
-		if part.get_global_rect().has_point(event.position):
-			return
-	close()
+	if not has_point(event.position):
+		close()
+
+
+# Whether this is on the button or on the open list.
+func has_point(at: Vector2) -> bool:
+	return [button, panel].any(func(part: Control) -> bool:
+		return part.is_visible_in_tree() and part.get_global_rect().has_point(at))
 
 
 func is_open() -> bool:
@@ -97,6 +110,18 @@ func show_phrases(now: Array[Dictionary], new_one: String = "") -> void:
 	new_phrase = new_one
 	if is_open():
 		_show_rows()
+	_look_for_news()
+
+
+# With the list open, you see them all.
+func _look_for_news() -> void:
+	var listed: Array = Run.life.get("listed", [])
+	var news: Array = phrases.map(func(phrase: Dictionary) -> String: return phrase["name"]).filter(
+		func(phrase_name: String) -> bool: return not phrase_name in listed)
+	has_news = not news.is_empty() and not is_open()
+	if is_open():
+		Run.life["listed"] = listed + news
+	bubble.queue_redraw()
 
 
 func layout(wide: bool, height: float) -> void:
@@ -118,7 +143,7 @@ func _on_toggled(open: bool) -> void:
 	picked = ""
 	copied = ""
 	panel.visible = open
-	bubble.queue_redraw()
+	_look_for_news()
 	if open:
 		_show_rows()
 		opened.emit()
@@ -126,8 +151,14 @@ func _on_toggled(open: bool) -> void:
 
 func _pick(phrase_name: String) -> void:
 	picked = phrase_name
+	if not picked.is_empty() and not _is_looked_up(picked):
+		Run.life["looked_up"] = Run.life.get("looked_up", []) + [picked]
 	copied = ""
 	_show_rows()
+
+
+func _is_looked_up(phrase_name: String) -> bool:
+	return phrase_name in Run.life.get("looked_up", [])
 
 
 func _copy(says: String) -> void:
@@ -255,6 +286,10 @@ func _add_english(phrase: Dictionary) -> void:
 	var is_new: bool = phrase["name"] == new_phrase
 	var lines: VBoxContainer = _add_row(&"NewPhraseRow" if is_new else &"PhraseRow", ROW_HEIGHT[size_now], _pick.bind(phrase["name"]))
 	var area: Button = lines.get_parent().get_parent().get_child(0)
+	if not _is_looked_up(phrase["name"]):
+		lines.get_parent().add_theme_constant_override("margin_right", 14 + int(IN_LIST) * 2 + 8)
+		area.draw.connect(func() -> void:
+			area.draw_circle(Vector2(area.size.x - 18, area.size.y / 2), IN_LIST, RED, true, -1, true))
 	var labels: Array[Label] = [_add_label(lines, &"PhraseName", phrase["name"], [17, 19][size_now])]
 	if not phrase["detail"].is_empty():
 		labels.append(_add_label(lines, &"PhraseDetail", phrase["detail"], [14, 15][size_now]))
@@ -337,3 +372,5 @@ func _draw_bubble() -> void:
 		bubble.draw_rect(part, color)
 	for line: Rect2 in [Rect2(4, 4, 11, 2), Rect2(4, 8, 7, 2)]:
 		bubble.draw_rect(line, GOLD if is_gold else DARK)
+	if has_news:   # on the corner of the button
+		bubble.draw_circle(Vector2(button.size.x - 3, 3) - bubble.position, ON_BUTTON, RED, true, -1, true)

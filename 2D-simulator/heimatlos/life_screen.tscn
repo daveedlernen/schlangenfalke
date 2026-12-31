@@ -83,6 +83,11 @@ offset_top = -4.0
 mouse_filter = 2
 color = Color(0.07059, 0.04314, 0.0549, 1)
 
+[node name="BehindText" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+
 [node name="Bottom" type="ColorRect" parent="."]
 visible = false
 layout_mode = 0

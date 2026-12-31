@@ -5,6 +5,9 @@ extends ColorRect
 # It has a z_index of 12 in life_screen.tscn, above everything else in a life, and what stays bright
 # is above that. The Menu always works, so in main.tscn it's above both and in the group "menu".
 
+# Something was pressed, before it's clear whether that works. It can also get light again first.
+signal pressed(event: InputEvent)
+
 const BRIGHT: int = 13
 
 # What stays bright, and the z_index that each one has otherwise.
@@ -38,6 +41,9 @@ func show_only(new_parts: Array, new_working: Array = [], new_keys: Keys = Keys.
 
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed():
+		return
+	pressed.emit(event)
+	if not visible:
 		return
 	var is_allowed: bool = keys == Keys.ALL or keys == Keys.ENTER and event.is_action("ui_text_submit")
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
