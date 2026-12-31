@@ -339,7 +339,7 @@ func _test_strip() -> void:
 	root.add_child(strip)
 	strip.size = Vector2(390, 78)
 	_check("only Gesundheit has a bar, over the whole width", [strip.meters.map(func(meter: Label) -> bool: return meter.visible), strip._meter(2).size.x], [[false, false, true], 358.0])
-	Engine.time_scale = 10
+	Engine.time_scale = 2
 	strip.show_shift(7, true)
 	_check("first it's as it was", [strip.money.text, strip.blinking, strip.blink_color], ["$1", 3, strip.HEALTH])
 	var colors: Array = []
