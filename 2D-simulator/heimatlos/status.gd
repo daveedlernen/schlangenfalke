@@ -4,7 +4,8 @@ extends Control
 #
 # A part of your Gesundheit that you lose blinks yellow before it's gone, and a new one blinks green
 # before it stays. Everything changes in hard steps, like the pixel art. You hear each of them
-# start, every step of the money, and also the bite when you eat.
+# start, every step of the money, and also the bite when you eat. The money also blinks when you see it
+# for the first time ever.
 
 # Nothing is moving anymore.
 signal finished
@@ -45,6 +46,25 @@ var blink_color: Color = EMPTY
 # The dollars that aren't in the number yet.
 var missing: int = 0
 var _tween: Tween = null
+var _money_tween: Tween = null
+# Whether you see your money. When it's new, it blinks before it stays.
+var has_money: bool = true:
+	set(value):
+		if value == has_money:
+			return
+		has_money = value
+		if _money_tween != null:
+			_money_tween.kill()
+		money.hide()
+		if has_money:
+			_money_tween = create_tween()
+			_money_tween.tween_interval(BEFORE)
+			for i: int in BLINKS:
+				_money_tween.tween_callback(money.show)
+				_money_tween.tween_interval(BLINK)
+				_money_tween.tween_callback(money.hide)
+				_money_tween.tween_interval(BLINK)
+			_money_tween.tween_callback(money.show)
 
 
 func _ready() -> void:

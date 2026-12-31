@@ -1,13 +1,17 @@
 extends LifeScene
-# Your house: the kitchen with the fridge and the stove, the living room with the armchair,
-# the book and the window with the cat, and your phone. The phone is only for the job ads, so
-# it's off together with the cashier, see has_cashier in run.gd.
+# Your house: the living room with the armchair, the book and the window with the cat, the kitchen
+# with the fridge and the stove, the foyer with the front door, and your phone. The phone is only for
+# the job ads, so it's off together with the cashier, see has_cashier in run.gd.
 #
 # You only see the room you're in. You stay where you did the last thing, and in the evening
-# you sit down in the living room.
+# you sit down in the living room. The arrows take you from room to room.
 #
-# On your very first morning there's a tutorial. You read about the apple, you eat it, and then you
-# look up in the list with the phrases how to get to work. After that you can do what you want.
+# In the foyer hangs what you can tap to go somewhere: the vest for work, and from the second day on
+# the bag for the store. Everything else there is only background.
+#
+# On your very first morning there's a tutorial. You read about the apple, you eat it, you read why
+# you need money, and then you look up in the list with the phrases how to get to work. After that you
+# can do what you want.
 
 # The ads on your phone, one after the other, and what you think of each.
 const ADS: Array[Array] = [
@@ -26,13 +30,18 @@ const ADS: Array[Array] = [
 ]
 # What you boil. Everything else that's raw goes in the pan.
 const BOILED: Array[String] = ["noodles", "rice"]
-# What a phone shows of the kitchen, for where you are, and of the living room. By day that's
-# the side with the book, and in the evening the one with the cat.
+# What a phone shows of the kitchen, for where you are, and of the other rooms.
 const KITCHEN_ON_PHONE: Dictionary = { "fridge": Rect2(0, -5, 65, 69), "stove": Rect2(31, -5, 65, 69) }
-const BOOK_SIDE: Rect2 = Rect2(31, -5, 65, 69)
-const CAT_SIDE: Rect2 = Rect2(8, -5, 65, 69)
-# Where the vest hangs. The second one is for the side with the cat.
-const VEST_AT: Array[int] = [73, 60]
+const LIVING_ROOM_ON_PHONE: Rect2 = Rect2(8, -5, 65, 69)
+const FOYER_ON_PHONE: Rect2 = Rect2(2.5, -5, 65, 69)
+# The foyer is further to the left than the other rooms, so a wide screen shows another part of it.
+const FOYER_WIDE: Rect2 = Rect2(-15, 1, 100, 62)
+# The rooms from left to right.
+const LIVING_ROOM: int = 0
+const KITCHEN: int = 1
+const FOYER: int = 2
+# How far around something you can still tap it, in pixels of the drawing.
+const TAP_MARGIN: float = 2
 # What Settings.tips has for the tutorial.
 const TIP: String = "kitchen"
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
@@ -45,10 +54,12 @@ const IN_PAN: Vector2 = Vector2(86.5, 28)
 @export var kitchen_by_night: Texture2D
 @export var living_room_by_day: Texture2D
 @export var living_room_by_night: Texture2D
+@export var foyer_by_day: Texture2D
+@export var foyer_by_night: Texture2D
 @export var fridge_open: Texture2D
 @export var fridge_closed: Texture2D
 
-# Where you are: at the "fridge" or the "stove" in the kitchen, or in the "armchair".
+# Where you are: at the "fridge" or the "stove" in the kitchen, in the "armchair", or in the "foyer".
 var _at: String = "fridge"
 # What you're doing in the picture: "", "cooking", "reading" or "with the cat".
 var _doing: String = ""
@@ -60,6 +71,8 @@ var _ready_text: String = ""
 #   "eat"       you read how to say that you eat it, and nothing else works
 #   "eaten"     you've just said it
 #   "full"      you read that you've eaten it, and hit Next
+#   "costs"     you read that food costs money, and hit Next
+#   "stipend"   you read where money comes from, now you see yours, and you hit Next
 #   "look up"   you have to open the list with the phrases
 #   "go"        you've opened it, and can do what you want
 var _lesson: String = ""
@@ -75,8 +88,8 @@ func _init() -> void:
 func _ready() -> void:
 	if _cat_is_here():
 		_at = "armchair"
-	elif not Run.life["pan"].is_empty() and not Run.life["fridge_open"]:
-		_at = "stove"
+	else:
+		_at = _place_in_kitchen()
 	if Run.life["day"] == 1 and Run.life["block"] == 0 and Run.needs_tip(TIP):
 		# Without the apple, you came back after you ate it.
 		_lesson = "hungry" if Run.has("apple") else "look up"
@@ -141,6 +154,60 @@ func phrases() -> Array[Dictionary]:
 	if Run.life["block"] < Run.EVENING and not Run.has_schedule:
 		result.append(_phrase("Wait", ["Ich warte.", "Ich mache eine Pause."], "Until %s" % ["10:00", "14:00", "18:00"][Run.life["block"]]))
 	return result
+
+
+# Moving around
+
+func _room() -> int:
+	match _at:
+		"armchair":
+			return LIVING_ROOM
+		"foyer":
+			return FOYER
+	return KITCHEN
+
+
+func _place_in_kitchen() -> String:
+	return "stove" if not Run.life["pan"].is_empty() and not Run.life["fridge_open"] else "fridge"
+
+
+# In the tutorial you stay in the kitchen.
+func ways() -> Array[int]:
+	if not _lesson in ["", "go"]:
+		return []
+	match _room():
+		LIVING_ROOM:
+			return [1]
+		FOYER:
+			return [-1]
+	return [-1, 1]
+
+
+func move(way: int) -> String:
+	_doing = ""
+	_at = ["armchair", _place_in_kitchen(), "foyer"][_room() + way]
+	_draw_now()
+	match _room():
+		LIVING_ROOM:
+			return "You're in the living room."
+		FOYER:
+			return "You're at the front door."
+	return _whats_in_fridge()
+
+
+func shortcuts() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _room() == FOYER:
+		for shortcut: Array in [[$Foyer/Vest, "work"], [$Foyer/ShoppingBag, "store"]]:
+			var thing: Sprite2D = shortcut[0]
+			if thing.visible:
+				result.append({ "at": Rect2(thing.position, thing.texture.get_size()).grow(TAP_MARGIN), "place": shortcut[1] })
+	return result
+
+
+# On the first day you haven't been to the store yet.
+func _has_bag() -> bool:
+	return Run.life["day"] > 1
 
 
 func _set_fridge(open: bool) -> String:
@@ -347,12 +414,16 @@ func read_phrases() -> void:
 
 
 func is_feedback() -> bool:
-	return _lesson in ["hungry", "full"]
+	return _lesson in ["hungry", "full", "costs", "stipend"]
 
 
 func go_on() -> bool:
-	_lesson = "eat" if _lesson == "hungry" else "look up"
+	_lesson = { "hungry": "eat", "full": "costs", "costs": "stipend", "stipend": "look up" }[_lesson]
 	return true
+
+
+func shows_money() -> bool:
+	return not _lesson in ["hungry", "eat", "eaten", "full", "costs"]
 
 
 func finish_turn() -> void:
@@ -392,6 +463,13 @@ func opening() -> String:
 
 
 func what_is_next() -> String:
+	match _lesson:
+		"costs":
+			return "That was all the food you had. More of it costs money."
+		"stipend":
+			if Run.life["stipend"]:
+				return "The government gives you $%d a day. For the rest, you have to go to work." % Run.STIPEND
+			return "The government gives you nothing. For money, you have to go to work."
 	if not _time_moved_on:
 		return ""
 	_time_moved_on = false
@@ -427,10 +505,19 @@ func describe() -> PackedStringArray:
 	if not Run.life["pan"].is_empty():
 		lines.append("Cooked and ready to eat in the pan on the stove: %s." % _list(Run.life["pan"]))
 	lines.append("The cat is sitting at the window." if _cat_is_here() else "The cat isn't here. It only comes in the evening.")
-	lines.append("The house has a kitchen with a fridge and a stove, and a living room with an armchair and a book on the table. There's nothing else in it.")
+	lines.append("The house has a living room with an armchair and a book on the table, a kitchen with a fridge and a stove, and a foyer with %s. There's nothing else in it." % _whats_in_foyer())
 	if Run.has_cashier:
 		lines.append("The player has a phone.")
 	return lines
+
+
+func _whats_in_foyer() -> String:
+	var things: PackedStringArray = ["the front door"]
+	if _has_vest():
+		things.append("the red vest for work")
+	if _has_bag():
+		things.append("a shopping bag")
+	return " and ".join(things) if things.size() < 3 else "%s, %s and %s" % Array(things)
 
 
 func _cat_is_here() -> bool:
@@ -465,7 +552,7 @@ func _width_of(items: Array) -> int:
 
 func tags() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not Run.life["fridge_open"] or _at == "armchair":
+	if not Run.life["fridge_open"] or _room() != KITCHEN:
 		return result
 	var places: Dictionary = _in_fridge()
 	for item: String in places:
@@ -479,22 +566,30 @@ func tags() -> Array[Dictionary]:
 
 func draw() -> void:
 	var evening: bool = _cat_is_here()
-	$Kitchen.visible = _at != "armchair"
-	$LivingRoom.visible = not $Kitchen.visible
-	if $Kitchen.visible:
-		view_tall = KITCHEN_ON_PHONE[_at]
-		$Room.texture = kitchen_by_night if evening else kitchen_by_day
-		_draw_fridge()
-		_draw_pan()
-		$Kitchen/Heimatlos.frame_coords = Vector2i(_eyes_column(), 1 if _doing == "cooking" else 0)
-	else:
-		view_tall = CAT_SIDE if evening else BOOK_SIDE
-		$Room.texture = living_room_by_night if evening else living_room_by_day
-		$LivingRoom/Vest.visible = _has_vest()
-		$LivingRoom/Vest.position.x = VEST_AT[1 if evening and not wide else 0]
-		$LivingRoom/Cat.visible = evening and _doing != "with the cat"
-		$LivingRoom/Book.visible = _doing != "reading"
-		$LivingRoom/Heimatlos.frame_coords = Vector2i(_eyes_column(), maxi(["", "reading", "with the cat"].find(_doing), 0))
+	var room: int = _room()
+	$LivingRoom.visible = room == LIVING_ROOM
+	$Kitchen.visible = room == KITCHEN
+	$Foyer.visible = room == FOYER
+	view_wide = FOYER_WIDE if room == FOYER else WIDE
+	match room:
+		LIVING_ROOM:
+			view_tall = LIVING_ROOM_ON_PHONE
+			$Room.texture = living_room_by_night if evening else living_room_by_day
+			$LivingRoom/Cat.visible = evening and _doing != "with the cat"
+			$LivingRoom/Book.visible = _doing != "reading"
+			$LivingRoom/Heimatlos.frame_coords = Vector2i(_eyes_column(), maxi(["", "reading", "with the cat"].find(_doing), 0))
+		KITCHEN:
+			view_tall = KITCHEN_ON_PHONE[_at]
+			$Room.texture = kitchen_by_night if evening else kitchen_by_day
+			_draw_fridge()
+			_draw_pan()
+			$Kitchen/Heimatlos.frame_coords = Vector2i(_eyes_column(), 1 if _doing == "cooking" else 0)
+		FOYER:
+			view_tall = FOYER_ON_PHONE
+			$Room.texture = foyer_by_night if evening else foyer_by_day
+			$Foyer/Vest.visible = _has_vest()
+			$Foyer/ShoppingBag.visible = _has_bag()
+			$Foyer/Heimatlos.frame_coords = Vector2i(_eyes_column(), 1)
 
 
 func _draw_fridge() -> void:

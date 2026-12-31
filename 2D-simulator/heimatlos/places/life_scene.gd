@@ -277,6 +277,33 @@ func what_is_next() -> String:
 	return ""
 
 
+# Whether you know about your money yet. Until then it isn't on the strip.
+func shows_money() -> bool:
+	return true
+
+
+# Where the arrows can take you, in a place with more than one room: -1 is the room on the left, and
+# 1 the one on the right.
+func ways() -> Array[int]:
+	return []
+
+
+# You've tapped one of them. Returns what you read in the other room. It never takes any time.
+func move(_way: int) -> String:
+	return ""
+
+
+# What you can tap in the picture to go somewhere, instead of saying it, like
+# [{ "at": Rect2(5, 11, 10, 12), "place": "work" }].
+func shortcuts() -> Array[Dictionary]:
+	return []
+
+
+# You've tapped one of them. Returns "" when you've gone there, and otherwise why not.
+func take_shortcut(place: String) -> String:
+	return _go(place)
+
+
 # The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }]. One can
 # also have the "gender" of its noun, for its color, and a "width" that it has to fit in.
 func tags() -> Array[Dictionary]:

@@ -35,6 +35,7 @@ const SMALLEST_TAG: int = 10
 
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
+@onready var arrows: Array[Button] = [$Left, $Right]
 @onready var side: Panel = $Side
 @onready var behind_menu: ColorRect = $BehindMenu
 @onready var bottom: ColorRect = $Bottom
@@ -89,6 +90,9 @@ func _ready() -> void:
 	talk_button.failed.connect(_on_talk_failed)
 	talk_button.went_back.connect(_stop_typing)
 	keyboard_button.pressed.connect(_start_typing)
+	picture.gui_input.connect(_on_picture_input)
+	for arrow: Button in arrows:
+		arrow.pressed.connect(_move.bind(arrow))
 	box.text_submitted.connect(func(_text: String) -> void:
 		if _can_type() or scene.is_feedback():   # Enter goes on from there
 			Typewriter.clack()
@@ -146,6 +150,8 @@ func _resize_text(event: InputEventMouseButton) -> void:
 # doesn't wait while you look at the phrases or the rulebook.
 func _process(delta: float) -> void:
 	stats_menu.visible = scene.is_timed() and not popup.visible
+	for arrow: Button in arrows:
+		arrow.disabled = not _can_move()
 	rulebook.visible = stats_menu.visible
 	var has_room_for_tip: bool = not popup.visible and not busy and not rulebook.is_open() and not phrase_menu.is_open()
 	var help: Dictionary = scene.tip() if has_room_for_tip else {}
@@ -342,7 +348,7 @@ func _new_turn(sentence: String) -> VBoxContainer:
 func _next() -> void:
 	var was_result: bool = scene.is_result()
 	if scene.go_on():
-		if was_result:
+		if was_result or scene.is_feedback():
 			_add_next(text.new_turn(), scene.what_is_next())
 		_show_life()
 		layout(wide)
@@ -362,7 +368,49 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 	text.show_text(output, line)
 
 
-# Your sentence took you somewhere else. You read what it's like there, and nothing from before.
+# You can't move around while anything else is going on.
+func _can_move() -> bool:
+	return not (busy or is_bedtime or popup.visible or talk_button.is_talking or scene.is_feedback()) and needs.is_empty()
+
+
+# You've tapped an arrow, and see another room of the same place.
+func _move(arrow: Button) -> void:
+	if not _can_move():
+		return
+	var line: String = scene.move(arrow.way)
+	page_turn.play()
+	_close_menus()
+	text.clear()
+	_add_next(text.new_turn(), line)
+	_show_life()
+	layout(wide)
+
+
+# You've tapped something in the picture that takes you somewhere, like the vest.
+func _on_picture_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT or not _can_move():
+		return
+	var at: Vector2 = (event.position - scene.position) / scene.scale
+	for shortcut: Dictionary in scene.shortcuts():
+		if shortcut["at"].has_point(at):
+			_take_shortcut(shortcut["place"])
+			return
+
+
+func _take_shortcut(place: String) -> void:
+	var why_not: String = scene.take_shortcut(place)
+	if why_not.is_empty():
+		if is_typing:
+			_stop_typing()
+		_set_box("")
+		_leave_place()
+		return
+	text.clear()
+	_add_next(text.new_turn(), why_not)
+	layout(wide)
+
+
+# Your sentence or a tap took you somewhere else. You read what it's like there, and nothing from before.
 func _leave_place() -> void:
 	scene.finish_turn()
 	if Run.life["place"] == "bed":
@@ -498,6 +546,7 @@ func _open_place() -> void:
 
 
 func _show_stats() -> void:
+	status.has_money = scene.shows_money()
 	status.show_life()
 	stats_menu.show_life()
 
@@ -697,6 +746,11 @@ func layout(is_wide: bool) -> void:
 	else:
 		popup.layout(false, below_picture, size.y - phrases.end.y - popup.MARGIN / 2)
 	_place_bubble()
+	for arrow: Button in arrows:
+		arrow.visible = arrow.way in scene.ways() and not is_bedtime
+		arrow.size = Vector2.ONE * arrow.SIZE
+		var margin: float = phrase_menu.button.position.x
+		arrow.position = Vector2(margin if arrow.way < 0 else picture.size.x - margin - arrow.SIZE, picture.size.y - margin - arrow.SIZE)
 	tags.size = picture.size
 	_show_tags()
 

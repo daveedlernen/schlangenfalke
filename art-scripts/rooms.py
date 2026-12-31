@@ -145,6 +145,33 @@ def sill_cat():
             c=ZS[y][x]
             if c in '#KYm':g.box(x,y,x,y,c)
     return g.box(14,22,14,23,'Y').box(18,22,18,23,'Y')
+# --- the foyer -------------------------------------------------------------------------------------------
+def foyer_(day):   # the vest and the shopping bag are their own pictures, and hang on the first and the last hook
+    g=walls()
+    for y in range(47,55):   # light on the floor
+        for x in range(91-y,104-y):
+            if (x+y)%2:g.box(x,y,x,y,'C')
+    g.box(47,4,69,40,'D').box(47,4,47,40,'C').box(50,7,66,40,'A').box(51,8,65,40,'B').box(46,41,70,41,'A')
+    g.box(53,10,63,20,'D').box(54,11,62,19,'L' if day else 'A')
+    if day:
+        g.box(54,16,57,19,'C').box(58,14,60,19,'C').box(61,17,62,19,'C')
+        for x,y in((55,17),(59,15),(59,17)):g.box(x,y,x,y,'D')
+    else:
+        g.put('.DD\nD..\nD..\n.DD',58,12)
+        for x,y in((55,13),(57,17),(61,18)):g.box(x,y,x,y,'C')
+    g.box(53,25,63,37,'A').box(54,26,63,37,'C').box(54,26,62,36,'B').box(52,22,53,22,'L').box(52,23,52,23,'D')
+    g.box(48,43,68,45,'A')   # the mat
+    for x in range(49,68,2):g.box(x,44,x,44,'C')
+    for x in(3,9):g.box(x,42,x+1,43,'A').box(x,44,x+4,45,'A').box(x+2,43,x+2,43,'A')   # shoes
+    g.box(4,7,44,8,'D').box(4,9,44,9,'A')
+    for x in(10,27,40):g.box(x,10,x,11,'L').box(x+1,11,x+1,11,'L')
+    return g
+def shopping_bag():   # purple isn't the color of a gender here, so it stays the same in every version of the colors
+    g=G()
+    for y,r in enumerate(['...2222...']+['..2....2..']*3+['2112112112']+['2111111111']*9+['2222222222']):
+        for x,c in enumerate(r):
+            if c!='.':g.box(x,y,x,y,{'1':'7d4590','2':'532c66'}[c])
+    return g
 # --- the store -------------------------------------------------------------------------------------------
 SHELVES=(15,33,52)   # the rows with the food's feet
 def store_():
@@ -308,6 +335,7 @@ def everything():
     sheet([sitting,reading_,petting_],GRAYS,LIVING_BOX,'heimatlos_living')
     save(picture(vest(),GRAYS,73,9,82,20),'vest');save(picture(sill_cat(),GRAYS,13,19,24,38),'cat')
     b=G();b.put('5555555555\n6XXXXXXXXX\n5555555555',0,0);save(picture(b,GRAYS,0,0,9,2),'book')
+    room_(foyer_(True),GRAYS,'foyer_day');room_(foyer_(False),GRAYS,'foyer_night');save(picture(shopping_bag(),GRAYS,0,0,9,14),'shopping_bag')
     room_(store_(),GRAYS,'store');sheet([shopper(True),shopper(False)],GRAYS,SHOP_BOX,'heimatlos_store')
     save(picture(carrying_arm(),GRAYS,11,42,24,49),'basket_arm')
     save(picture(basket_('handle'),GRAYS,0,0,13,5),'basket_handle');save(picture(basket_('front'),GRAYS,0,0,13,5),'basket')

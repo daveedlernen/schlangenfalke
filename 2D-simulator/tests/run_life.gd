@@ -282,23 +282,23 @@ func _test_health() -> void:
 	_new_life()
 	_check("nothing costs energy", [_list().any(func(phrase: String) -> bool: return "energy" in phrase), run.cost("work")], [false, 0])
 	_check("nobody is hungry", ["hungry" in "\n".join(place.describe()), "hungry" in place.opening()], [false, false])
-	_check("you start with 3", run.life["health"], 3)
+	_check("you start with 4", run.life["health"], 4)
 	_do("apple", "eaten")
-	_check("the apple gives 1", run.life["health"], 4)
+	_check("the apple gives 1", run.life["health"], 5)
 	_do("player", "goes_work")
 	for i: int in 3:
 		run.life["person"] = _customer("arrives")
 		_do("customer", "hello")
-	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [4, 3])
+	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [5, 3])
 	_pass_time(30)
-	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [4, 3, {}])
+	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [5, 3, {}])
 	_pass_time(30)
-	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [3, 4, 0])
+	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [4, 5, 0])
 	_check("you read how it went", place.take_result(), { "rows": [{ "name": "Customers greeted", "count": 3, "earned": 3 }], "earned": 3 })
 	_check("only once", place.take_result(), {})
 	_do("player", "goes_cafeteria")
 	_do("soup", "ordered")
-	_check("the soup gives 1", run.life["health"], 4)
+	_check("the soup gives 1", run.life["health"], 5)
 	run.life["health"] = 5
 	run.life["fridge"] = { "apple": 1 }
 	run.eat("apple")
@@ -454,7 +454,7 @@ func _test_second_shift() -> void:
 	_check("the first day: one place after the other", steps, [
 		["work", "10:00"], ["cafeteria", "14:00"], ["work", "15:00"], ["store", "17:00"], ["home", "18:00"], ["bed", "18:00"]])
 	_check("the first day: every level", levels, [1, 2, 3, 4])
-	_check("the first day: the second shift costs no energy", energy, [3, 3, 3, 2, 2, 2])
+	_check("the first day: the second shift costs no energy", energy, [4, 4, 4, 3, 3, 3])
 	_check("the first day: and makes you no hungrier", run.life["hunger"], mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER))
 	_check("the first day: both shifts pay", run.life["today"]["earned"], 12)
 	run.sleep()
@@ -511,10 +511,10 @@ func _test_two_sides_of_the_coin() -> void:
 	# The store has other food every day, so each of these is ten lives.
 	skill = 0.0
 	skill_after = 0.0
-	_check("no stipend and every sentence wrong: dead on day 3", _all_lives(false, true, 60), [3])
+	_check("no stipend and every sentence wrong: dead on day 4", _all_lives(false, true, 60), [4])
 	skill = 1.0
 	skill_after = 1.0
-	_check("a stipend and no work: dead on day 3", _all_lives(true, false, 60), [3])
+	_check("a stipend and no work: dead on day 6", _all_lives(true, false, 60), [6])
 	_check("a stipend and every sentence right at work: alive after 14 days", _all_lives(true, true, 14), [14])
 
 
@@ -528,8 +528,8 @@ func _all_lives(stipend: bool, goes_to_work: bool, most_days: int) -> Array:
 
 func _test_food() -> void:
 	_new_life()
-	_check("a life starts with $1", run.life["money"], 1)
-	_check("a life starts with 7 energy", run.life["energy"], 7)
+	_check("a life starts with $2", run.life["money"], 2)
+	_check("a life starts with 8 energy", run.life["energy"], 8)
 	_do("apple", "eaten")
 	_check("the apple takes off 2", run.life["hunger"], 2)
 	_check("the apple is gone", run.life["fridge"], {})
@@ -540,7 +540,7 @@ func _test_food() -> void:
 	_check("a closed fridge", _do("sausage", "cooked"), "The fridge is closed.")
 	_do("fridge", "open")
 	_do("sausage", "cooked")
-	_check("cooking costs 1 energy", run.life["energy"], 6)
+	_check("cooking costs 1 energy", run.life["energy"], 7)
 	_do("sausage", "eaten")
 	_check("the sausage takes off 5", run.life["hunger"], 4)
 	run.life["day"] = 8
@@ -574,28 +574,28 @@ func _test_work() -> void:
 	for job: String in ["greeter", "guard", "cashier"]:
 		_new_life(true, job)
 		_do("player", "goes_work")
-		_check("%s: work costs 4 energy" % job, run.life["energy"], 3)
+		_check("%s: work costs 4 energy" % job, run.life["energy"], 4)
 		var customers: int = 0
 		while place._is_serving():
 			_serve()
 			customers += 1
 		var expected: int = 4 if job == "greeter" else 8
 		_check("%s: there are %d customers" % [job, expected], customers, expected)
-		_check("%s: each one pays" % job, run.life["money"], 1 + expected * run.WAGES[job])
+		_check("%s: each one pays" % job, run.life["money"], 2 + expected * run.WAGES[job])
 	_do("player", "works_on")
 	while place._is_serving():
 		_serve()
-	_check("working through lunch is 2 more", run.life["money"], 1 + 10 * 2)
+	_check("working through lunch is 2 more", run.life["money"], 2 + 10 * 2)
 	_check("after that it's 14:00", run.clock(), "14:00")
 	run.has_overtime = false
 
 	_new_life()
 	_do("player", "goes_work")
 	_make_mistake()
-	_check("a customer who gets a mistake doesn't pay", run.life["money"], 1)
+	_check("a customer who gets a mistake doesn't pay", run.life["money"], 2)
 	run.life["person"] = _customer("arrives")
 	place.apply([{ "node": "customer", "to": "good_day" }, { "node": "customer", "to": "hello" }])
-	_check("two greetings in one sentence pay once", run.life["money"], 2)
+	_check("two greetings in one sentence pay once", run.life["money"], 3)
 	run.life["money"] = 1
 	run.life["person"] = _customer("leaves")
 	_do("customer", "good_day")
@@ -626,7 +626,7 @@ func _test_greeter() -> void:
 	for i: int in 20:
 		_do("customer", place.right_words()[0])
 	_check("there are more than 8 customers", place._is_serving(), true)
-	_check("and each one pays", run.life["money"], 21)
+	_check("and each one pays", run.life["money"], 22)
 	_check("talking doesn't take any time", [run.clock(), place.seconds_left()], ["10:00", 120.0])
 	for i: int in 60:
 		place.pass_time(1)
@@ -1010,7 +1010,7 @@ func _test_kitchen() -> void:
 	_check("the kitchen: and that's true", place._how_hungry(), "full")
 	place.finish_turn()
 	_check("the kitchen: you read that", [place.is_feedback(), place.tip(), run.clock()], [true, {}, "06:24"])
-	_check("the kitchen: then you have to look up how to get to work", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }])
+	_check("the kitchen: after two more texts you have to look up how to get to work", [place.go_on() and place.go_on() and place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }])
 	_check("the kitchen: which is marked", [place.new_phrase(), _list().any(func(phrase: String) -> bool: return phrase.begins_with(place.new_phrase()))], ["Go to work", true])
 	_open_place()
 	_check("the kitchen: also if you come back", [place.tip().get("needs"), run.needs_tip("kitchen")], ["phrases", true])
@@ -1284,7 +1284,7 @@ func _test_store() -> void:
 	run.life["block"] = run.AFTERNOON
 	run.life["stock"] = ["apple", "cheese"]
 	_do("player", "goes_store")
-	_check("the store costs 1 energy", run.life["energy"], 6)
+	_check("the store costs 1 energy", run.life["energy"], 7)
 	_do("cheese", "in_basket")
 	_check("the basket can't cost more than you have", _do("cheese", "in_basket"), "It's $4 for the cheese, and you have $3 left.")
 	_do("apple", "in_basket")
@@ -1380,7 +1380,7 @@ func _test_night() -> void:
 	run.life["block"] = run.EVENING
 	run.life["hunger"] = 3
 	_do("cat", "has_company")
-	_check("the cat costs 1 energy", run.life["energy"], 6)
+	_check("the cat costs 1 energy", run.life["energy"], 7)
 	_do("book", "read")
 	_check("the book is for once a day", _do("book", "read"), "That's enough reading for today.")
 	_do("player", "goes_bed")
@@ -1643,7 +1643,7 @@ func _test_better_job() -> void:
 	for i: int in 3:
 		_do("job_ad", "read")
 	_do("application", "sent")
-	_check("three ads and an application cost 4 energy", run.life["energy"], 3)
+	_check("three ads and an application cost 4 energy", run.life["energy"], 4)
 	_do("player", "goes_bed")
 	run.sleep()
 	_open_place()

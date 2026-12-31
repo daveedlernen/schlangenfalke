@@ -30,7 +30,7 @@ const SHIFT_SECONDS: float = 120
 # The same for a shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
 const SHORT_SHIFT_SECONDS: float = 60
 
-const STIPEND: int = 1
+const STIPEND: int = 2
 # What a customer who got the right words pays you.
 const WAGES: Dictionary = { "greeter": 1, "guard": 1, "cashier": 2 }
 # And what a compliment that fits brings the greeter on top of that.
@@ -43,7 +43,7 @@ const MAX_HUNGER: int = 10
 # Going to bed with more than this is a hungry night.
 const HUNGRY: int = 5
 
-const START_HEALTH: int = 3
+const START_HEALTH: int = 4
 const MAX_HEALTH: int = 5
 const BASE_ENERGY: int = 4
 const MAX_ENERGY: int = 10
