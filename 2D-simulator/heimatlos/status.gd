@@ -2,7 +2,7 @@ extends Control
 # The strip that shows the day, the time, your money and how you're doing. Energy and hunger are
 # only there while they're on in run.gd.
 #
-# A part of your Gesundheit that you lose blinks yellow before it's gone, and a new one blinks green
+# A part of your health that you lose blinks yellow before it's gone, and a new one blinks green
 # before it stays. Everything changes in hard steps, like the pixel art. You hear each of them
 # start, every step of the money, and also the bite when you eat. The money also blinks when you see it
 # for the first time ever.
@@ -34,13 +34,15 @@ const MONEY_STEPS: int = 7
 
 @onready var time: Label = $Time
 @onready var money: Label = $Money
-@onready var meters: Array[Label] = [$Energy, $Hunger, $Gesundheit]
+@onready var health: Label = $Health
+@onready var meters: Array[Label] = [$Energy, $Hunger, health]
+@onready var bars: Control = $Bars
 @onready var bite: AudioStreamPlayer = $Bite
 @onready var health_up: AudioStreamPlayer = $HealthUp
 @onready var health_down: AudioStreamPlayer = $HealthDown
 @onready var money_tick: AudioStreamPlayer = $MoneyTick
 
-# The part of your Gesundheit that blinks, or -1, and its color right now.
+# The part of your health that blinks, or -1, and its color right now.
 var blinking: int = -1
 var blink_color: Color = EMPTY
 # The dollars that aren't in the number yet.
@@ -69,6 +71,7 @@ var has_money: bool = true:
 
 func _ready() -> void:
 	resized.connect(_place)
+	bars.draw.connect(_draw_bars)
 
 
 func show_life() -> void:
@@ -77,14 +80,14 @@ func show_life() -> void:
 	var life: Dictionary = Run.life
 	time.text = "Day %d · %s" % [life["day"], Run.clock()]
 	_show_money()
-	queue_redraw()
+	bars.queue_redraw()
 
 
 func _show_money() -> void:
 	money.text = "$%d" % (Run.life["money"] - Run.unpaid() - missing)
 
 
-# The shift is over. You've already lost the Gesundheit, and have the money.
+# The shift is over. You've already lost the health, and have the money.
 func show_shift(earned: int, lost_health: bool) -> void:
 	_start()
 	missing = earned
@@ -104,7 +107,7 @@ func show_shift(earned: int, lost_health: bool) -> void:
 
 
 # You've eaten. The bite comes after "wait" seconds, once whatever you still hear is over. If you got
-# any Gesundheit, you already have it, and it doesn't blink before the bite is over.
+# any health, you already have it, and it doesn't blink before the bite is over.
 func show_meal(got_health: bool, wait: float) -> void:
 	_start()
 	bite.stream = bite_sounds.pick_random()
@@ -113,6 +116,8 @@ func show_meal(got_health: bool, wait: float) -> void:
 	_tween.tween_callback(bite.play)
 	if got_health:
 		_blink(Run.life["health"] - 1, EMPTY, HEALTH, HEALTH, health_up, maxf(BEFORE - wait, bite.stream.get_length()))
+	_tween.tween_interval(AFTER)
+	_tween.tween_callback(finished.emit)
 	show_life()
 
 
@@ -139,7 +144,7 @@ func _blink(which: int, before: Color, color: Color, after: Color, sound: AudioS
 
 func _show_blink(color: Color) -> void:
 	blink_color = color
-	queue_redraw()
+	bars.queue_redraw()
 
 
 func _place() -> void:
@@ -149,7 +154,7 @@ func _place() -> void:
 		meters[i].visible = i in _shown()
 		if meters[i].visible:
 			meters[i].position = Vector2(_meter(i).position.x, 35)
-	queue_redraw()
+	bars.queue_redraw()
 
 
 func _shown() -> Array[int]:
@@ -171,6 +176,10 @@ func _meter(i: int) -> Rect2:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0f080b"))
+
+
+# They're on their own, so that they can stay bright while the rest is dark.
+func _draw_bars() -> void:
 	if not Run.exists():
 		return
 	var life: Dictionary = Run.life
@@ -190,4 +199,4 @@ func _draw_meter(which: int, value: int, highest: int, color_of: Callable) -> vo
 	for i: int in highest:
 		var from: float = roundf(bar.position.x + i * step)
 		var to: float = roundf(bar.position.x + (i + 1) * step) - 2
-		draw_rect(Rect2(from, bar.position.y, to - from, bar.size.y), color_of.call(i) if i < value else EMPTY)
+		bars.draw_rect(Rect2(from, bar.position.y, to - from, bar.size.y), color_of.call(i) if i < value else EMPTY)

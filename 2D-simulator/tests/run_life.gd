@@ -293,7 +293,7 @@ func _list_of_places() -> Array:
 	return _list().filter(func(phrase: String) -> bool: return phrase.begins_with("Go "))
 
 
-# Without energy and hunger there's only Gesundheit: a shift takes 1, and eating gives 1.
+# Without energy and hunger there's only health: a shift takes 1, and eating gives 1.
 func _test_health() -> void:
 	_new_life()
 	_check("nothing costs energy", [_list().any(func(phrase: String) -> bool: return "energy" in phrase), run.cost("work")], [false, 0])
@@ -354,7 +354,7 @@ func _test_strip() -> void:
 	var strip: Control = load("res://heimatlos/status.tscn").instantiate()
 	root.add_child(strip)
 	strip.size = Vector2(390, 78)
-	_check("only Gesundheit has a bar, over the whole width", [strip.meters.map(func(meter: Label) -> bool: return meter.visible), strip._meter(2).size.x], [[false, false, true], 358.0])
+	_check("only health has a bar, over the whole width", [strip.meters.map(func(meter: Label) -> bool: return meter.visible), strip._meter(2).size.x], [[false, false, true], 358.0])
 	Engine.time_scale = 2
 	strip.show_shift(7, true)
 	_check("first it's as it was", [strip.money.text, strip.blinking, strip.blink_color], ["$1", 3, strip.HEALTH])
@@ -1014,6 +1014,7 @@ func _test_kitchen() -> void:
 	settings.tips = []
 	_new_life()
 	_check("the kitchen: first there's only something to read", [place.is_feedback(), place.tip(), place.opening()], [true, {}, "The house is empty, and you're hungry. There's one apple in the fridge."])
+	run.life["looked_up"] = ["Eat the apple"]
 	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }])
 	for change: Dictionary in [{ "node": "player", "to": "goes_work" }, { "node": "apple", "to": "given_to_cat" }, { "node": "fridge", "to": "closed" }]:
 		var result: Dictionary = place.apply([change])
@@ -1360,7 +1361,7 @@ func _test_night() -> void:
 	_check("the evening makes you 2 hungrier", run.life["hunger"], 5)
 	run.sleep()
 	_check("the cat and the book are good for you", run.life["health"], 5)
-	_check("more Gesundheit is more energy", run.life["energy"], 9)
+	_check("more health is more energy", run.life["energy"], 9)
 	_check("the night makes you 2 hungrier", run.life["hunger"], 7)
 	_open_place()
 	_do("player", "goes_bed")

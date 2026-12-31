@@ -71,9 +71,9 @@ var _doing: String = ""
 var _ready_text: String = ""
 # Where you are in the tutorial, or "" without one:
 #   "hungry"    you read about the apple, and hit Next
-#   "eat"       you read how to say that you eat it, and nothing else works
+#   "eat"       you look up how to say that you eat it, and say it, and nothing else works
 #   "eaten"     you've just said it
-#   "full"      you read that you've eaten it, and hit Next
+#   "full"      you read that you've eaten it, and then what your health is for, and hit Next
 #   "costs"     you read that food costs money, and hit Next
 #   "stipend"   you read where money comes from, now you see yours, and you hit Next
 #   "leave"     you have to tap the arrow to the foyer
@@ -146,7 +146,10 @@ func phrases() -> Array[Dictionary]:
 			if item in Food.DRINKS:
 				result.append(_phrase("Drink the %s" % Food.english(item), ["Ich trinke %s." % food, "Ich möchte %s trinken." % food]))
 			else:
-				result.append(_phrase("Eat the %s" % Food.english(item), ["Ich esse %s." % food, "Ich möchte %s essen." % food]))
+				var says: Array = ["Ich esse %s." % food]
+				if item != "apple":   # the first phrase there is has only one way to say it
+					says.append("Ich möchte %s essen." % food)
+				result.append(_phrase("Eat the %s" % Food.english(item), says))
 		if Food.is_raw(item) and _why_not_cook(item).is_empty():
 			var ways: Array = ["Ich koche %s."] if item in BOILED else ["Ich brate %s.", "Ich koche %s."]
 			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food), _costs("cook")))
@@ -431,19 +434,17 @@ func tip() -> Dictionary:
 				# The space before the last word keeps the "to" with it.
 				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
 		"eat":
+			if not "Eat the apple" in Run.life.get("looked_up", []):
+				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "answer", "is_text_bright": true }
 			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }
+		"full":
+			if not Run.has_hunger:   # with that, the apple does nothing for your health
+				return { "text": "Heimatlos dies if their health goes to 0.\nEating food restores health.", "says": "", "needs": "health" }
 		"leave":
 			return { "text": "Click to head to work.", "says": "", "needs": "arrow" }
 		"vest":
 			return { "text": "This is your greeter vest.\nClick it to go to work.", "says": "", "needs": "shortcut" }
 	return {}
-
-
-func phrases_tip() -> Dictionary:
-	if _lesson != "eat":
-		return {}
-	var text: String = "Use the phrasebook to figure out what to do and how to say it. You can %s each phrase."
-	return { "text": text % ("hear" if Settings.voice_mode else "copy"), "says": "", "is_at_bottom": true }
 
 
 func highlights() -> Array[CanvasItem]:
@@ -495,7 +496,7 @@ func opening() -> String:
 			if Run.life["used"] > 0:
 				return "It's %s. %s" % [Run.clock(), _whats_in_fridge()]
 			if Run.life["day"] == 1 and Run.has("apple"):
-				return "The house is empty, and %s. There's one apple in the fridge." % ("you're hungry" if Run.has_hunger else "you don't feel well")
+				return "The house is empty, and %s. There's one apple in the fridge." % ("you're hungry" if Run.has_hunger else "you don't feel your best")
 			return "It's a new day. %s" % _whats_in_fridge()
 		Run.EVENING:
 			return "You're home, and it's getting dark. %s" % _where_is_cat()

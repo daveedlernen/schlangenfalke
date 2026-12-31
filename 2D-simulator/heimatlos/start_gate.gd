@@ -17,6 +17,9 @@ const GAP: float = 16   # between the paper and the error
 # much as in life_screen.gd.
 const BOTTOM_PART: float = 0.2525
 
+# It opens with one of these. The jail is there right away, and you still hear it.
+@export var right_sounds: Array[AudioStream]
+
 @onready var paper: PanelContainer = $Paper
 @onready var how: Label = $Paper/Lines/How
 @onready var error: Label = $Error
@@ -101,6 +104,7 @@ func _send() -> void:
 
 func _check(sentence: String, how_it_came: String) -> void:
 	if is_right(sentence):
+		LastingSound.play_one_of(right_sounds, get_tree())
 		passed.emit()
 	else:
 		# This space keeps the two words on the same line.

@@ -1,6 +1,6 @@
 extends Node
 # The life you're in: the day, the clock, your money, your hunger, your energy, your
-# Gesundheit and what you own. The numbers of the game are at the top of this file, except
+# health and what you own. The numbers of the game are at the top of this file, except
 # for the food, which is in food.gd. Only this file changes a life. A place asks whether something is allowed, and then
 # tells this file that you did it.
 
@@ -81,12 +81,12 @@ var has_overtime: bool = false
 var has_schedule: bool = true
 # Every week, food gets more expensive and the soup fills you up less, see WEEK.
 var has_weekly_prices: bool = false
-# The cat and the book cost energy and are good for your Gesundheit. While this is off you can
+# The cat and the book cost energy and are good for your health. While this is off you can
 # still spend time with them, but it doesn't do anything.
 var has_comfort: bool = false
 # Work and most other things cost energy, and without enough of it you're too tired.
 var has_energy: bool = false
-# You get hungry during the day, and going to bed hungry takes 1 Gesundheit. While this is off, every
+# You get hungry during the day, and going to bed hungry takes 1 health. While this is off, every
 # shift as a greeter takes 1, and anything you eat gives 1 back.
 var has_hunger: bool = false
 # The job as a security guard. While this is off, everyone is a greeter.
@@ -452,7 +452,7 @@ func unpaid() -> int:
 
 
 # The greeter's shift is over. Returns how many customers got the right words, how many of them paid
-# extra for a compliment, and what you've earned with that. It takes Gesundheit, and that can be the end of your life, see is_over().
+# extra for a compliment, and what you've earned with that. It takes health, and that can be the end of your life, see is_over().
 func end_shift() -> Dictionary:
 	var result: Dictionary = {
 		"greeted": life.get("greeted", 0), "compliments": life.get("compliments", 0), "earned": unpaid(),

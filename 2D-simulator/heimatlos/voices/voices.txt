@@ -96,7 +96,6 @@ Reinhard, Johanna, man: Ich möchte die Erdbeere essen.
 Matthias, Heike, man: Ich möchte den Keks essen.
 Bastian, Franziska, woman: Ich möchte den Tee trinken.
 Josef, Annika, woman: Ich möchte den Kaffee trinken.
-Kilian, Miriam, man: Ich möchte den Apfel essen.
 Jannik, Heidi, woman: Ich möchte die Birne essen.
 Fabian, Johanna, woman: Ich möchte die Banane essen.
 Reinhard, Annika, man: Ich möchte die Orange essen.

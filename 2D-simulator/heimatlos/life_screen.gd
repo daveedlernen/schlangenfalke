@@ -66,8 +66,8 @@ var scene: LifeScene
 var wide: bool = true
 var busy: bool = false
 var is_bedtime: bool = false
-# Your shift is over, and your money is still going up. Next only works after that, so you don't
-# miss it when you were just about to hit Send.
+# Your shift is over, and your money is still going up, or you've eaten, and your health is. Next only
+# works after that, so you don't miss it when you were just about to hit Send.
 var is_counting: bool = false
 # You're on the way to another place, and it's getting dark or light again. Nothing else works.
 var is_leaving: bool = false
@@ -177,14 +177,11 @@ func _process(delta: float) -> void:
 		_stop_talking("")
 
 
-# While the list with the phrases is open, there's only room for a tip about the list. But what was
-# dark stays dark.
+# While the list with the phrases is open, there's no room for a tip. But what was dark stays dark.
 func _show_help() -> void:
-	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not rulebook.is_open()
+	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not is_counting and not rulebook.is_open()
 	if has_room_for_tip and phrase_menu.is_open() and not needs.is_empty():
-		tip.show_tip(scene.phrases_tip())
-		if tip.get_global_rect().intersects(phrase_menu.panel.get_global_rect()):   # on a small phone
-			tip.hide()
+		tip.show_tip({})
 		return
 	var help: Dictionary = scene.tip() if has_room_for_tip and not phrase_menu.is_open() else {}
 	tip.show_tip(help)
@@ -217,6 +214,8 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 			spotlight.show_only(scene.highlights() + [tip], [shortcut])
 		"next":
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
+		"health":
+			spotlight.show_only([status.bars, status.health, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"answer":
 			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
 			var to_read: Array = [behind_text, text, status] if is_text_bright else []
@@ -335,6 +334,8 @@ func _send() -> void:
 			_finish_turn(turn)
 		if has_eaten:
 			status.show_meal(Run.life["health"] > health, scene.sound_left())
+			if scene.is_feedback():
+				_wait_for_status()
 	_set_busy(false)
 
 
@@ -554,16 +555,20 @@ func _go_on() -> void:
 # Your shift is over. You see what you earned until you hit Next, unless it was the end of your life.
 func _show_result(result: Dictionary) -> void:
 	text.add_sums(text.new_turn(), result["rows"], result["earned"])
-	is_counting = true
-	send_button.disabled = true
 	_show_life()
 	layout(wide)
 	status.show_shift(result["earned"], not Run.has_hunger)
+	await _wait_for_status()
+	if Run.is_over():
+		day_over.emit()
+
+
+func _wait_for_status() -> void:
+	is_counting = true
+	send_button.disabled = true
 	await status.finished
 	is_counting = false
 	send_button.disabled = busy
-	if Run.is_over():
-		day_over.emit()
 
 
 # So you can type right away, and Enter sends it. With a touchscreen, focusing the box would
@@ -823,6 +828,7 @@ func layout(is_wide: bool) -> void:
 		shortcut.position = scene.position + first["at"].position * scene.scale
 		shortcut.size = first["at"].size * scene.scale
 	tip.shortcut = Rect2(shortcut.position, shortcut.size)
+	tip.health = Rect2(status.position + status.health.position, Vector2(status.size.x, status.size.y - status.health.position.y))
 	if is_timed:
 		tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
 	else:   # there's no button with the rulebook, and nobody to read about

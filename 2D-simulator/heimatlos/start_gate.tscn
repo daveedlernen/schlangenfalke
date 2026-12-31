@@ -4,6 +4,10 @@
 [ext_resource type="Script" path="res://heimatlos/equalizer.gd" id="2"]
 [ext_resource type="Script" path="res://heimatlos/talk_button.gd" id="3"]
 [ext_resource type="Script" path="res://heimatlos/keyboard_button.gd" id="4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_two_notes_up.wav" id="two_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_three_notes_up.wav" id="three_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_soft_bell.wav" id="soft_bell"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_coin_in_the_till.wav" id="coin_in_the_till"]
 
 [node name="StartGate" type="Control"]
 layout_mode = 3
@@ -11,6 +15,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1")
+right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("soft_bell"), ExtResource("coin_in_the_till")])
 
 [node name="Paper" type="PanelContainer" parent="."]
 layout_mode = 0

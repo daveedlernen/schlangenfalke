@@ -202,15 +202,11 @@ func read_rulebook() -> void:
 # everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
 # With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
 # "phrases" for the list with the phrases, "next" for Next, with the timer, "arrow" for the arrow to the
-# right, where it stays bright, or "shortcut" for the first one in shortcuts(). The text for those last
-# two is next to them. With "is_at_next", the text is at Next. With
-# "is_text_bright", the text and the bar with your Gesundheit stay bright too. Without any help, it's {}.
+# right, where it stays bright, "shortcut" for the first one in shortcuts(), or "health" for Next, with the
+# bar with your health. The text for those last three is next to them. With "is_at_next", the text is
+# at Next. With "is_text_bright", the text and the bar with your health stay bright too. Without any
+# help, it's {}.
 func tip() -> Dictionary:
-	return {}
-
-
-# The same while the list with the phrases is open. It's at the bottom of the picture.
-func phrases_tip() -> Dictionary:
 	return {}
 
 
@@ -281,7 +277,7 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
-# Something is over that you see on the strip with your money and your Gesundheit: { "rows",
+# Something is over that you see on the strip with your money and your health: { "rows",
 # "earned" }, see sum_list.gd. Otherwise it's {}, and it's only there once.
 func take_result() -> Dictionary:
 	return {}
