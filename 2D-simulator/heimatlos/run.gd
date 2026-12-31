@@ -19,9 +19,10 @@ const MORNING_TIME: String = "06:00"
 const TIMES: Dictionary = {
 	"work": "10:00", "cafeteria": "14:00", "store": "15:00", "home": "18:00", "bed": "18:00",
 }
-# Where you go from each place. From home it's work in the morning and bed in the evening.
+# Where you go from each place, see next_place(). From home it's work in the morning and bed in the
+# evening.
 const NEXT: Dictionary = { "work": "cafeteria", "cafeteria": "store", "store": "home" }
-# On your first day as a greeter you go back to work after the cafeteria, and only then to the store.
+# As a greeter you go back to work after the cafeteria, and only then to the store.
 const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
 # The end of the midday block is lunch, or two more customers.
 const LUNCH_SENTENCES: int = 2
@@ -74,9 +75,9 @@ var has_cashier: bool = false
 # Working through lunch. It still works too, but while this is off you can't pick it, because
 # it isn't an interesting choice yet.
 var has_overtime: bool = false
-# Every day is the same: home, work, cafeteria, store, home, bed. There's only one place to go to,
-# and sentences take no time. While this is off you go where you want, every sentence takes time,
-# places have opening hours, and you can wait.
+# Every day is the same: home, work, cafeteria, work, store, home, bed. Once you've gone to work, the
+# day takes you to the next place by itself, and sentences take no time. While this is off you go
+# where you want, every sentence takes time, places have opening hours, and you can wait.
 var has_schedule: bool = true
 # Every week, food gets more expensive and the soup fills you up less, see WEEK.
 var has_weekly_prices: bool = false
@@ -92,6 +93,8 @@ var has_hunger: bool = false
 var has_guard: bool = false
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
+# What save() has saved, or "" without a life.
+var _saved: String = ""
 
 
 func _ready() -> void:
@@ -147,11 +150,11 @@ func start_made_up_life(job: String) -> void:
 	new_life("nonbinary", job, true)
 
 
+# Your own life, as it was when you got to the place you're in. So that place starts over.
 func back_to_your_life() -> void:
-	if is_made_up:
-		is_made_up = false
-		life = {}
-		_load()
+	is_made_up = false
+	life = {}
+	_read(_saved)
 
 
 func _wake_up() -> void:
@@ -221,7 +224,7 @@ func has_second_shift() -> bool:
 
 
 func _is_second_shift_next() -> bool:
-	return (has_schedule and life["job"] == "greeter" and life["day"] == 1 and life["block"] == MIDDAY
+	return (has_schedule and life["job"] == "greeter" and life["block"] == MIDDAY
 			and life["today"]["worked"] and not has_second_shift())
 
 
@@ -465,8 +468,16 @@ func drop_tip(tip: String) -> void:
 	if not needs_tip(tip):
 		return
 	life["tips"].append(tip)
-	if saves and not is_made_up:
-		Settings.tips = PackedStringArray(life["tips"])
+
+
+# From now on you've had them in any life.
+func _save_tips() -> void:
+	var is_new: bool = false
+	for tip: String in life.get("tips", []):
+		if not tip in Settings.tips:
+			Settings.tips.append(tip)
+			is_new = true
+	if is_new:
 		Settings.save()
 
 
@@ -548,6 +559,8 @@ func is_over() -> bool:
 # Returns how many days you lived.
 func end_life() -> int:
 	var days: int = life["day"]
+	if saves and not is_made_up:
+		_save_tips()
 	life = {}
 	save()
 	return days
@@ -564,27 +577,34 @@ func sleep() -> int:
 	return 0
 
 
-# Saving. In a browser every branch's page shares the same storage, so the name has the
-# page's folder in it.
+# Saving. It's only saved when you get to a place, together with the tips. So when you come back in
+# the middle of one, it starts over. In a browser every branch's page shares the same storage, so the
+# name has the page's folder in it.
 
 func save() -> void:
-	if not saves or is_made_up:
+	if is_made_up:
 		return
-	var text: String = "" if life.is_empty() else JSON.stringify(life)
+	_saved = "" if life.is_empty() else JSON.stringify(life)
+	if not saves:
+		return
+	_save_tips()
 	if Web.in_browser:
-		Web.save_text("localStorage", SAVED_NAME + Web.folder(), text)
+		Web.save_text("localStorage", SAVED_NAME + Web.folder(), _saved)
 		return
 	var file: FileAccess = FileAccess.open(SAVED_FILE, FileAccess.WRITE)
 	if file != null:
-		file.store_string(text)
+		file.store_string(_saved)
 
 
 func _load() -> void:
-	var text: String = ""
 	if Web.in_browser:
-		text = Web.load_text("localStorage", SAVED_NAME + Web.folder())
+		_saved = Web.load_text("localStorage", SAVED_NAME + Web.folder())
 	elif FileAccess.file_exists(SAVED_FILE):
-		text = FileAccess.get_file_as_string(SAVED_FILE)
+		_saved = FileAccess.get_file_as_string(SAVED_FILE)
+	_read(_saved)
+
+
+func _read(text: String) -> void:
 	if text.is_empty():
 		return
 	var saved: Variant = JSON.parse_string(text)

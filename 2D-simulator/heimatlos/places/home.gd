@@ -410,7 +410,6 @@ func read_phrases() -> void:
 	if _lesson == "look up":
 		_lesson = "go"
 		Run.drop_tip(TIP)
-		Run.save()
 
 
 func is_feedback() -> bool:

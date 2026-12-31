@@ -32,6 +32,8 @@ const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 var _sound_ends: float = 0
 # The neighbour's question comes with your soup.
 var _neighbour_asks: bool = false
+# You've answered it.
+var _has_answered: bool = false
 
 
 func _init() -> void:
@@ -74,12 +76,15 @@ func phrases() -> Array[Dictionary]:
 	return result
 
 
-# You only go to work from here for your second shift.
+# With a schedule, the day goes on by itself once you've answered your neighbour.
+func leads_to() -> String:
+	return Run.next_place() if Run.has_schedule and _has_answered else ""
+
+
 func _places() -> Array[String]:
-	var places: Array[String] = ["store", "interview", "home"]
-	if Run.has_schedule and Run.next_place() == "work":
-		places.push_front("work")
-	return places
+	if Run.has_schedule:
+		return []
+	return ["store", "interview", "home"]
 
 
 func _is_open() -> bool:
@@ -117,6 +122,7 @@ func _order() -> String:
 
 
 func _talk() -> String:
+	_has_answered = _has_asked()
 	_tell("The player says that to the person next to them, who answers.")
 	return ""
 

@@ -6,7 +6,7 @@ extends SceneTree
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
 # PACE=8 lets them take 8 seconds for each customer as a greeter.
 
-const ALL_TIPS: PackedStringArray = ["kitchen", "lunch", "level_1", "level_2", "level_3", "level_4"]
+const ALL_TIPS: PackedStringArray = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
 
 var run: Node
 var place: Node = null
@@ -51,7 +51,6 @@ func _start() -> void:
 	_test_tips()
 	_test_kitchen()
 	_test_highlights()
-	_test_lunch()
 	_test_clothes()
 	_test_debug()
 	_test_sounds()
@@ -121,11 +120,26 @@ func _customer(kind: String) -> Dictionary:
 # A sentence without a mistake. Returns why it wasn't possible, or "".
 func _do(node: String, to: String) -> String:
 	var before: String = run.life["place"]
+	if to.begins_with("goes_") and run.has_schedule and before in ["work", "cafeteria"]:
+		_go_on()
+		return ""
 	var result: Dictionary = place.apply([{ "node": node, "to": to }])
 	place.finish_turn()
 	if run.life["place"] != before:
 		_open_place()
 	return result["refused"]
+
+
+# With a schedule, Next takes you on once you're done. In the cafeteria, that's after your answer.
+func _go_on() -> void:
+	if _is_at("cafeteria") and place.leads_to().is_empty():
+		if not run.life["today"]["soup"]:
+			_do("soup", "ordered")
+		place.what_is_next()
+		_do("neighbour", "talked_to")
+	run.go(place.leads_to())
+	place.finish_turn()
+	_open_place()
 
 
 func _make_mistake() -> void:
@@ -367,26 +381,27 @@ func _test_schedule() -> void:
 			_make_mistake()
 		var steps: Array = []
 		run.life["day"] = 2   # the first day is in _test_second_shift()
-		for next: String in ["work", "cafeteria", "store", "home", "bed"]:
+		var shifts: Array = ["work", "cafeteria", "work"] if job == "greeter" else ["work", "cafeteria"]
+		for next: String in shifts + ["store", "home", "bed"]:
 			steps.append([run.life["place"], run.clock(), _list_of_places().size()])
 			for other: String in ["work", "cafeteria", "store", "home", "bed"]:
 				if other != next and run.why_not_go(other).is_empty():
 					steps.append("also " + other)
 			_do("player", "goes_" + next)
 			if next == "work":
-				_check(name + "it's 10:00 at work", run.clock(), "10:00")
 				var customers: int = 0
 				while place._is_serving():
 					_serve()
 					customers += 1
-				var expected: int = 4 if job == "greeter" else 8
+				var expected: int = 4 if run.life["shifts"] == 1 and job == "greeter" else 8
 				_check(name + "there are %d customers" % expected, customers, expected)
 			for i: int in 30:
 				if next != "bed":
 					_make_mistake()
-		_check(name + "one place after the other", steps, [
-			["home", "06:00", 1], ["work", "10:00", 1], ["cafeteria", "14:00", 1], ["store", "15:00", 1], ["home", "18:00", 1]])
-		_check(name + "a day makes you as hungry as before", [run.life["place"], run.life["hunger"]], ["bed", mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER)])
+		var second: Array = [["work", "15:00", 0], ["store", "17:00", 1]] if job == "greeter" else [["store", "15:00", 1]]
+		_check(name + "one place after the other", steps,
+			[["home", "06:00", 1], ["work", "10:00", 0], ["cafeteria", "14:00", 0]] + second + [["home", "18:00", 1]])
+		_check(name + "a day makes you as hungry as before", [run.life["place"], run.life["hunger"]], ["bed", 4 + 4 * run.BLOCK_HUNGER - run.SOUP])
 		run.sleep()
 		_open_place()
 		_check(name + "then it's morning again", [run.life["day"], run.life["place"], run.clock()], [3, "home", "06:00"])
@@ -409,7 +424,7 @@ func _test_schedule() -> void:
 		run.life["used"] = 9
 		run._update_old_life()
 		_open_place()
-		for i: int in 4:
+		for i: int in 5:
 			if not _is_at("home"):
 				_do("player", "goes_" + run.next_place())
 		_check("a saved life at %s in block %d gets to the evening" % where, [run.life["block"], run.clock(), run.next_place()], [run.EVENING, "18:00", "bed"])
@@ -436,9 +451,7 @@ func _test_second_shift() -> void:
 	var levels: Array = []
 	var energy: Array = []
 	for next: String in ["work", "cafeteria", "work", "store", "home", "bed"]:
-		_check("the first day: only %s is next" % next, [_list_of_places().size(), run.next_place()], [1, next])
-		if _is_at("cafeteria"):
-			_check("the first day: the list has the second shift", _list_of_places(), ["Go to work (Starts at 15:00)"])
+		_check("the first day: only %s is next" % next, [_list_of_places().size(), run.next_place()], [int(_is_at("home") or _is_at("store")), next])
 		_do("player", "goes_" + next)
 		steps.append([run.life["place"], run.clock()])
 		energy.append(run.life["energy"])
@@ -449,13 +462,13 @@ func _test_second_shift() -> void:
 		if _is_at("work"):
 			var is_second: bool = run.has_second_shift()
 			_check("the first day: after shift %d" % run.life["shifts"], [place.what_is_next(), place.tip().is_empty()],
-				["Time to go shopping." if is_second else "Time to go to the cafeteria.", is_second])
+				["Time to go shopping." if is_second else "Time to go to the cafeteria.", true])
 	settings.tips = ALL_TIPS
 	_check("the first day: one place after the other", steps, [
 		["work", "10:00"], ["cafeteria", "14:00"], ["work", "15:00"], ["store", "17:00"], ["home", "18:00"], ["bed", "18:00"]])
 	_check("the first day: every level", levels, [1, 2, 3, 4])
 	_check("the first day: the second shift costs no energy", energy, [4, 4, 4, 3, 3, 3])
-	_check("the first day: and makes you no hungrier", run.life["hunger"], mini(run.MAX_HUNGER, 4 + 4 * run.BLOCK_HUNGER))
+	_check("the first day: and makes you no hungrier", run.life["hunger"], 4 + 4 * run.BLOCK_HUNGER - run.SOUP)
 	_check("the first day: both shifts pay", run.life["today"]["earned"], 12)
 	run.sleep()
 	_open_place()
@@ -463,7 +476,7 @@ func _test_second_shift() -> void:
 	_check("the second day: all the rules from the start", [rules.level(), rules.has_new_rules()], [4, false])
 	_do_shift()
 	_do("player", "goes_cafeteria")
-	_check("the second day: no second shift", run.next_place(), "store")
+	_check("the second day: a second shift too", run.next_place(), "work")
 
 	_new_life(true, "guard")
 	_do("player", "goes_work")
@@ -947,6 +960,7 @@ func _test_tips() -> void:
 	run.life["money"] = 77
 	var expected: Dictionary = run.life.duplicate(true)
 	expected["tips"] = []
+	run.save()
 	_check("before you clear them, you know them all", run.life["tips"], Array(ALL_TIPS))
 	run.clear_tips()
 	_check("clearing them changes nothing else in your life", run.life, expected)
@@ -956,6 +970,7 @@ func _test_tips() -> void:
 	_new_life()
 	_check("and in a new one", Array(ALL_TIPS).all(run.needs_tip), true)
 	run.life = {}
+	run.save()
 	run.clear_tips()
 	_check("you don't need a life for that", run.life, {})
 	settings.tips = ALL_TIPS
@@ -1071,44 +1086,6 @@ func _test_highlights() -> void:
 		screen._process(0)
 		_check(name + "it's bright again once you've said something", screen.spotlight.visible, false)
 		screen.free()
-	settings.tips = ALL_TIPS
-
-
-# Your very first lunch break.
-func _test_lunch() -> void:
-	const LUNCH: String = "Time to go to the cafeteria."
-	const REMINDER: String = "Remember, the phrasebook shows you where you can go and what you can do there."
-	var settings: Node = root.get_node("Settings")
-	for job: String in ["greeter", "guard"]:
-		settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
-		_new_life()
-		run.life["job"] = job
-		_do("player", "goes_work")
-		var name: String = "the first lunch break as a %s: " % job
-		_check(name + "there's no reminder during the shift", place.tip().get("text") == REMINDER, false)
-		while place._is_serving():
-			_serve()
-		var clock: String = run.clock()
-		_check(name + "what you read", [place.what_is_next(), place.tip()], [LUNCH, { "text": REMINDER, "says": "" }])
-		_check(name + "there's only the cafeteria", [_list(), place.deeds().size()], [["Go to the cafeteria"], 1])
-		for change: Dictionary in [{ "node": "player", "to": "goes_home" }, { "node": "not_listed", "to": "not_listed" }]:
-			_check(name + "nothing else works", place.line(place.apply([change]), false), LUNCH)
-			place.finish_turn()
-		_check(name + "also not with a mistake", place.line(place.apply_mistake(), true), LUNCH)
-		place.finish_turn()
-		_check(name + "and the clock stands still", [run.life["place"], run.clock(), run.needs_tip("lunch")], ["work", clock, true])
-		_open_place()
-		_check(name + "also when you come back", [place.opening(), place.tip().get("text")], [LUNCH, REMINDER])
-		_do("player", "goes_cafeteria")
-		_check(name + "then you're in the cafeteria", [run.life["place"], run.clock(), run.needs_tip("lunch"), place.tip()], ["cafeteria", clock, false, {}])
-		_check(name + "where you can do what you want", _list(), ["Ask for the soup", "Go shopping (1 energy)", "Go home"])
-	settings.tips = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
-	_new_life()
-	run.life["day"] = 2
-	_do("player", "goes_work")
-	while place._is_serving():
-		_serve()
-	_check("on the second day, the lunch break is a normal one", [_list().size(), place.tip()], [3, {}])
 	settings.tips = ALL_TIPS
 
 
@@ -1714,10 +1691,10 @@ func _test_phrases() -> void:
 	_check("after the soup", _list()[0], "Answer your neighbor")
 	run.life["stock"] = ["apple", "cheese"]
 	_do("player", "goes_store")
-	_check("the store", _list(), ["Take something", "Go home"])
+	_check("the store", _list(), ["Take something", "Check out", "Go home"])
 	run.life["money"] = 4
 	_do("cheese", "in_basket")
-	_check("with an empty wallet and a full basket", _list(), ["Put something back", "Go home ($4 for your basket)"])
+	_check("with an empty wallet and a full basket", _list(), ["Put something back", "Check out ($4 for your basket)", "Go home ($4 for your basket)"])
 	_do("player", "goes_home")
 	run.life["fridge"] = { "ham": 1, "sausage": 1, "milk": 1 }
 	_check("the evening", _list(), [

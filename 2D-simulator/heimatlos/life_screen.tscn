@@ -17,6 +17,11 @@
 [ext_resource type="Script" path="res://heimatlos/spotlight.gd" id="15"]
 [ext_resource type="Script" path="res://heimatlos/arrow_button.gd" id="16"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/page_turn.wav" id="page_turn"]
+[ext_resource type="Script" path="res://heimatlos/darkness.gd" id="darkness"]
+[ext_resource type="Shader" path="res://heimatlos/darkness.gdshader" id="darkness_shader"]
+
+[sub_resource type="ShaderMaterial" id="darkness"]
+shader = ExtResource("darkness_shader")
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -36,14 +41,24 @@ layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 
+[node name="Darkness" type="ColorRect" parent="."]
+visible = false
+z_index = 6
+material = SubResource("darkness")
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("darkness")
+
 [node name="Left" type="Button" parent="."]
 visible = false
+z_index = 6
 layout_mode = 0
 focus_mode = 0
 script = ExtResource("16")
 
 [node name="Right" type="Button" parent="."]
 visible = false
+z_index = 6
 layout_mode = 0
 focus_mode = 0
 script = ExtResource("16")

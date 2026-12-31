@@ -309,7 +309,7 @@ func read_rulebook() -> void:
 
 func tip() -> Dictionary:
 	if not _is_serving():
-		return {} if is_result() else super()
+		return {}
 	if _is_going or _is_missed or Run.life["person"].is_empty():
 		return {}
 	if not _tutorial().is_empty():
@@ -345,7 +345,6 @@ func go_on() -> bool:
 		return false
 	Run.life["person"].erase("tutorial")
 	_finish_lesson()
-	Run.save()
 	return true
 
 
@@ -420,7 +419,6 @@ func _stop() -> void:
 	_since_step = 0
 	_is_going = false
 	Run.life["person"] = {}
-	Run.save()
 	_draw_now()
 
 
@@ -454,7 +452,7 @@ func is_timed() -> bool:
 
 
 func is_feedback() -> bool:
-	return _is_going or _is_missed or _is_about_timer() or is_result()
+	return _is_going or _is_missed or _is_about_timer() or is_result() or super()
 
 
 func opening() -> String:
@@ -535,7 +533,6 @@ func _let_go(was_right: bool) -> void:
 		Run.life["person"].erase("tutorial")
 		Run.life["person"].erase("is_missed")
 		_is_going = true
-	Run.save()
 	_draw_now()
 
 

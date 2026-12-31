@@ -81,6 +81,8 @@ var _news: Array[String] = []
 var _is_free: bool = false
 # Whether you ate something with this sentence.
 var has_eaten: bool = false
+# Which place this is, see "place" in run.gd.
+var _here: String = Run.life.get("place", "")
 
 
 # The place you're in now.
@@ -238,7 +240,12 @@ func understand(_sentence: String, changes: Array) -> Array:
 
 # Whether there's only something to read, like how your words went, and you hit Next to go on.
 func is_feedback() -> bool:
-	return false
+	return not leads_to().is_empty()
+
+
+# Where Next takes you, once there's nothing left to do here. Otherwise it's "".
+func leads_to() -> String:
+	return ""
 
 
 # You've hit Next. Returns whether that was all, so no time passes and nothing else happens.
@@ -380,7 +387,6 @@ func finish_turn() -> void:
 	if not _is_free and takes_time():
 		Run.use_sentence()
 	_is_free = false
-	Run.save()
 	_draw_now()
 
 
@@ -432,10 +438,7 @@ func _is_time_for(place: String) -> bool:
 func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
-		if Run.next_place() == "work" and Run.life["place"] == "cafeteria":
-			about.append("Starts at %s" % Run.SECOND_SHIFT_TIMES["work"])
-		else:
-			about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
+		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
 	elif place == "interview":
 		about.append("Starts at 14:00")
 	elif place == "home" and Run.basket_total() > 0:
@@ -516,6 +519,11 @@ func _clear(parent: Node2D) -> void:
 		old.free()
 
 
+# Once you've gone somewhere else, you still see it as you left it, until it's dark. See darkness.gd.
+func is_left() -> bool:
+	return Run.life.get("place") != _here
+
+
 func _draw_now() -> void:
-	if is_inside_tree() and Run.exists():
+	if is_inside_tree() and Run.exists() and not is_left():
 		draw()
