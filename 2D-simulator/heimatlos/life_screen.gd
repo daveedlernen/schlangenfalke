@@ -177,11 +177,14 @@ func _process(delta: float) -> void:
 		_stop_talking("")
 
 
-# While the list with the phrases is open, there's no room for a tip. But what was dark stays dark.
+# While the list with the phrases is open, there's only room for a tip about the list. But what was
+# dark stays dark.
 func _show_help() -> void:
 	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not rulebook.is_open()
 	if has_room_for_tip and phrase_menu.is_open() and not needs.is_empty():
-		tip.show_tip({})
+		tip.show_tip(scene.phrases_tip())
+		if tip.get_global_rect().intersects(phrase_menu.panel.get_global_rect()):   # on a small phone
+			tip.hide()
 		return
 	var help: Dictionary = scene.tip() if has_room_for_tip and not phrase_menu.is_open() else {}
 	tip.show_tip(help)

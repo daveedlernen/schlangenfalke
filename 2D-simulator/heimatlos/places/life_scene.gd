@@ -209,6 +209,11 @@ func tip() -> Dictionary:
 	return {}
 
 
+# The same while the list with the phrases is open. It's at the bottom of the picture.
+func phrases_tip() -> Dictionary:
+	return {}
+
+
 # What a tip with something to say is about. It stays bright.
 func highlights() -> Array[CanvasItem]:
 	return []

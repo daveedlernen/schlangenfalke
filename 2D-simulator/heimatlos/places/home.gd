@@ -190,7 +190,7 @@ func _place_in_kitchen() -> String:
 
 # You don't have the list with the phrases until the tutorial gets to the first one.
 func has_phrases() -> bool:
-	return _lesson != "hungry"
+	return _lesson in ["", "eat"]
 
 
 # In the tutorial you can only go to the foyer, and only once you know why.
@@ -437,6 +437,13 @@ func tip() -> Dictionary:
 		"vest":
 			return { "text": "This is your greeter vest.\nClick it to go to work.", "says": "", "needs": "shortcut" }
 	return {}
+
+
+func phrases_tip() -> Dictionary:
+	if _lesson != "eat":
+		return {}
+	var text: String = "Use the phrasebook to figure out what to do and how to say it. You can %s each phrase."
+	return { "text": text % ("hear" if Settings.voice_mode else "copy"), "says": "", "is_at_bottom": true }
 
 
 func highlights() -> Array[CanvasItem]:

@@ -1,7 +1,7 @@
 extends PanelContainer
 # Help for the first time you do something, next to the button with the rulebook, or in its place
 # where there's none. With "is_at_next" it's at Next, and if you need the arrow or a shortcut, it's next
-# to that. See tip() in places/life_scene.gd.
+# to that. With "is_at_bottom" it's at the bottom of the picture. See tip() in places/life_scene.gd.
 #
 # It has a z_index of 7 in tip.tscn, above the scene and below the rulebook.
 
@@ -9,6 +9,8 @@ const GAP: float = 10      # to the button, and to the lower edge of the picture
 const MARGIN: float = 12   # to the right edge of the picture
 # A text that needs two lines gets them about equally long.
 const HALF: float = 0.6
+# How wide a long text is at the bottom of the picture.
+const LONG_TEXT: float = 294
 # How much there has to be below Next for a text to go there.
 const ROOM_BELOW_NEXT: float = 90
 
@@ -57,6 +59,8 @@ func _fit() -> void:
 	if shown.get("is_at_next", false):   # below Next it's next to the big mic, so it's narrow
 		var two_lines: Vector2 = font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, one_line * HALF, font_size)
 		text.custom_minimum_size.x = ceilf(two_lines.x + 2 if _has_room_below_next() else one_line)
+	elif shown.get("is_at_bottom", false):
+		text.custom_minimum_size.x = minf(LONG_TEXT, widest)
 	else:
 		text.custom_minimum_size.x = ceilf(one_line if one_line <= widest else minf(one_line * HALF, widest))
 	_place()
@@ -80,5 +84,5 @@ func _place() -> void:
 			position = Vector2(shortcut.end.x, shortcut.get_center().y - size.y / 2).round()
 			return
 	position = Vector2(button.end.x + GAP, button.position.y)
-	if position.y + size.y > heads:
+	if position.y + size.y > heads or shown.get("is_at_bottom", false):
 		position.y = picture.y - GAP - size.y
