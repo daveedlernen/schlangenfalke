@@ -24,13 +24,13 @@ const ON_PHONE: Dictionary = {
 const WITH_HEIMATLOS: Array[Texture2D] = [CELL, OFFICE]
 
 # The button that every press on the pages for a new life sounds like, a little higher or lower.
-@export var knob_sounds: Array[AudioStream]
+@export var click_sounds: Array[AudioStream]
 
 @onready var picture: Control = $Picture
 @onready var drawing: Sprite2D = $Picture/Drawing
 @onready var scroll: ScrollContainer = $Scroll
 @onready var column: VBoxContainer = $Scroll/Column
-@onready var knob: AudioStreamPlayer = $Knob
+@onready var click: AudioStreamPlayer = $Click
 
 var wide: bool = true
 
@@ -61,17 +61,17 @@ func show_new_life() -> void:
 		button.custom_minimum_size.y = 46
 		button.add_theme_font_size_override("font_size", 15)
 		button.pressed.connect(func() -> void:
-			_play_knob()
+			_play_click()
 			_pick_gender(which))
 		choices.add_child(button)
 	_add_button("Start this life", func() -> void:
-		_play_knob()
+		_play_click()
 		show_release())
 
 
-func _play_knob() -> void:
-	knob.stream = knob_sounds.pick_random()
-	knob.play()
+func _play_click() -> void:
+	click.stream = click_sounds.pick_random()
+	click.play()
 
 
 func _pick_gender(which: String) -> void:
@@ -99,7 +99,7 @@ func show_release() -> void:
 	_add_row(card, "Health", "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
 	_add_row(card, "Bonus", "None")
 	_add_button("Sign and leave", func() -> void:
-		LastingSound.play_one_of(knob_sounds, get_tree())
+		LastingSound.play_one_of(click_sounds, get_tree())
 		Run.new_life(gender, job, stipend, eyes)
 		life_goes_on.emit())
 
@@ -204,7 +204,7 @@ func _add_row(card: VBoxContainer, row_name: String, value: String, change: Call
 		button.custom_minimum_size.y = 44
 		button.add_theme_font_size_override("font_size", 14)
 		button.pressed.connect(func() -> void:
-			_play_knob()
+			_play_click()
 			change.call())
 		row.add_child(button)
 

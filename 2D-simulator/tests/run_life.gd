@@ -759,8 +759,8 @@ func _test_levels() -> void:
 	run.life["person"]["wears"] = ["bowler"]
 	var understood: Array = ["Super, Hut!", "toller hut", "Ich liebe deinen Hut.", "Hallo, super Hut!", "Hallo!", "Super Melone!", "Tschüss, super Hut!", "Super Hut?", "Hallo?"].map(func(sentence: String) -> Array:
 		return place.understand(sentence, from_llm).map(func(change: Dictionary) -> String: return change["to"]))
-	_check("the game decides what's the right thing", understood, [["compliment"], ["compliment"], ["compliment"], ["compliment"], ["hello"], [], [], [], []])
-	_check("however it's punctuated, but not as a question", ["Super, Hut.", "Super. Hut!", "super hut", "super hut?"].map(place.forgives), [true, true, true, false])
+	_check("the game decides what's the right thing", understood, [["compliment"], ["compliment"], ["compliment"], ["compliment"], ["hello"], [], [], ["compliment"], ["hello"]])
+	_check("however it's punctuated", ["Super, Hut.", "Super. Hut!", "super hut", "super hut?"].map(place.forgives), [true, true, true, true])
 	_check("but not with other words", place.forgives("Super, Choker."), false)
 	run.life["person"] = _customer("leaves")
 	run.life["person"]["wears"] = ["shopping_bag", "bowler"]
@@ -880,7 +880,7 @@ func _test_tips() -> void:
 	var settings: Node = root.get_node("Settings")
 	var levels: Array = [
 		{
-			"wrong": "Hallo?", "kind": "arrives", "phrase": "Say hello", "pays": 1,
+			"wrong": "Tschüss!", "kind": "arrives", "phrase": "Say hello", "pays": 1,
 			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
 			"then": "There are other ways to say hello. Check the phrasebook. Try them out!",
 		},
@@ -1077,7 +1077,7 @@ func _test_highlights() -> void:
 			return part is Node2D)
 		_check(name + "what's bright in the picture", bright.map(func(part: Node) -> String: return part.name),
 			["Fridge", "InFridge"] if level == 0 else ["Customer"])
-		_check(name + "you can type", screen.box.get_cursor_shape(), Control.CURSOR_IBEAM)
+		_check(name + "you can type, but not before you've looked up the apple", screen.box.get_cursor_shape(), Control.CURSOR_ARROW if level == 0 else Control.CURSOR_IBEAM)
 		_check(name + "you can open the phrases", screen.phrase_menu.button in screen.spotlight.working, true)
 		screen._set_busy(true)
 		screen._process(0)

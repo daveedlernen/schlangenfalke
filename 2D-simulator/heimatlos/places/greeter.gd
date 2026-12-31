@@ -19,7 +19,7 @@ extends "res://heimatlos/places/work.gd"
 # your first wrong sentence.
 #
 # Any hello or goodbye that fits is right. A compliment that fits brings extra money, with one of
-# them or alone. None of these count as a question, like "Hallo?"
+# them or alone. All of these always end with a "!", see as_meant().
 #
 # There's more to say from shift to shift, see rules.gd. When there's a new rule in the middle of a
 # shift, everything stops until you've read it.
@@ -41,8 +41,7 @@ const FROM_THE_SIDE: Rect2 = Rect2(10, 0, 14, 32)
 # How many seconds Heimatlos is alone after Start, before the first customer.
 const ALONE: float = 1.5
 
-# More ways to say hello and goodbye than the list has, and what they are in MEANS. As a question
-# they don't count either.
+# More ways to say hello and goodbye than the list has, and what they are in MEANS.
 const OTHER_GREETINGS: Dictionary = {
 	"Willkommen": "hello", "Hi": "hello", "Hey": "hello", "Moin": "hello", "Servus": "hello", "Grüß Gott": "hello",
 	"Guten Morgen": "good_morning", "Guten Abend": "good_evening", "Gute Nacht": "good_evening",
@@ -266,10 +265,12 @@ func _greetings() -> Array:
 	return PHRASES["Say hello" if _is_coming("arrives") else "Say goodbye"]
 
 
-# Whether a hello, a goodbye or a compliment is a question, like "Hallo?" A real one is fine, like
-# "Kann ich Ihnen helfen?"
-func _is_question(sentence: String) -> bool:
-	return Rules.asks_one_of(sentence, PHRASES["Say hello"] + PHRASES["Say goodbye"] + OTHER_GREETINGS.keys() + Rules.all_ways())
+# A hello, a goodbye and a compliment always end with a "!", like "Hallo!" for "Hallo" or "Hallo?" The
+# voice input writes its own punctuation. A real question stays one, like "Kann ich Ihnen helfen?"
+func as_meant(sentence: String) -> String:
+	if not _is_serving():
+		return sentence
+	return Rules.as_exclamations(sentence, PHRASES["Say hello"] + PHRASES["Say goodbye"] + OTHER_GREETINGS.keys() + Rules.all_ways())
 
 
 func _words() -> Array:
@@ -467,8 +468,6 @@ func what_is_next() -> String:
 func understand(sentence: String, changes: Array) -> Array:
 	if not _is_serving():
 		return changes
-	if _is_question(sentence):
-		return []
 	var is_tutorial: bool = not _tutorial().is_empty()
 	var said: Array = []
 	if not is_tutorial and not Rules.is_made_of(sentence, Rules.all_ways()):
@@ -492,7 +491,7 @@ func _other_greetings_in(sentence: String) -> Array:
 # "Hallo" and "Hallo." are as good as "Hallo!" The right compliment is never a mistake, and neither
 # is what the list has in a tutorial.
 func forgives(sentence: String, correction: String = "") -> bool:
-	if not _is_serving() or _is_question(sentence):
+	if not _is_serving():
 		return false
 	if _without_marks(sentence) == _without_marks(correction):
 		return true

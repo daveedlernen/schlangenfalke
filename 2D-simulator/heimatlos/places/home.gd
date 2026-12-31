@@ -44,7 +44,7 @@ const TAP_MARGIN: float = 2
 # What Settings.tips has for the tutorial.
 const TIP: String = "kitchen"
 # How many seconds you have for the first Next, until a tip tells you to hit it.
-const PATIENCE: float = 5
+const PATIENCE: float = 10
 # What you think on your way out, on that first morning.
 const PARTING_THOUGHT: String = "I hope people smile back."
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
@@ -435,7 +435,7 @@ func tip() -> Dictionary:
 				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
 		"eat":
 			if not "Eat the apple" in Run.life.get("looked_up", []):
-				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "answer", "is_text_bright": true }
+				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "phrasebook" }
 			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }
 		"full":
 			if not Run.has_hunger:   # with that, the apple does nothing for your health

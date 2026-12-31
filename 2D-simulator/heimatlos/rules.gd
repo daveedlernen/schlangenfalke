@@ -31,8 +31,6 @@ const BACKGROUND: Array[String] = [
 	"round_glasses", "choker", "tie", "neckerchief", "hair_bow", "flower", "headscarf", "headband",
 ]
 const WITH_ANYTHING: String = "earrings"
-# Stands for a question mark, see asks_one_of().
-const QUESTION: String = "¿"
 # What the rulebook shows for all hats.
 const HAT_PICTURE: String = "bowler"
 
@@ -139,10 +137,17 @@ static func is_made_of(sentence: String, phrases: Array) -> bool:
 	return rest.strip_edges().is_empty()
 
 
-# Whether one of these phrases is a question in a sentence, like "Hallo?"
-static func asks_one_of(sentence: String, phrases: Array) -> bool:
-	return has_one_of(sentence.replace("?", " %s " % QUESTION), phrases.map(func(phrase: String) -> String:
-		return "%s %s" % [phrase, QUESTION]))
+# The same sentence with a "!" at the end of everything that has one of these phrases in it, like
+# "Hallo! Super Hut!" for "Hallo. Super Hut" A "?" only stays if it isn't right after one of them.
+static func as_exclamations(sentence: String, phrases: Array) -> String:
+	var result: String = ""
+	for part: RegExMatch in RegEx.create_from_string("[^.!?…]+[.!?…]*").search_all(sentence):
+		var words: String = part.get_string().rstrip(".!?… ")
+		var ends_with_one: bool = phrases.any(func(phrase: String) -> bool:
+			return (" " + _letters(result + words)).ends_with(" " + _letters(phrase)))
+		var is_exclamation: bool = ends_with_one or has_one_of(words, phrases) and not "?" in part.get_string()
+		result += words.rstrip(",") + "!" if is_exclamation else part.get_string()
+	return result
 
 
 # Just the words, in lowercase. The voice input writes its own punctuation. Not everyone has an

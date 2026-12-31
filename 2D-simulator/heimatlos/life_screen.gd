@@ -205,11 +205,14 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 	needs = now
 	behind_text.visible = is_text_bright
 	phrase_menu.mark(needs == "phrases")
-	scene.set_dark(spotlight.color.a if needs == "answer" else 0.0)
+	scene.set_dark(spotlight.color.a if needs in ["answer", "phrasebook"] else 0.0)
 	match needs:
 		"phrases":
 			_close_keyboard()
 			spotlight.show_only([phrase_menu, tip], [phrase_menu.button, phrase_menu.panel])
+		"phrasebook":
+			_close_keyboard()
+			spotlight.show_only(scene.highlights() + [tip, phrase_menu], [phrase_menu.button, phrase_menu.panel])
 		"shortcut":
 			spotlight.show_only(scene.highlights() + [tip], [shortcut])
 		"next":
@@ -277,7 +280,7 @@ func _send() -> void:
 			sends_what_you_say = true
 			talk_button.stop()
 		return
-	var sentence: String = box.text.strip_edges()
+	var sentence: String = scene.as_meant(box.text.strip_edges())
 	if busy or sentence.is_empty() or not scene.can_talk():
 		return
 	var is_timed: bool = scene.is_timed()
@@ -351,7 +354,7 @@ func _on_talking(status: String) -> void:
 
 func _on_heard(said: String) -> void:
 	var sends_now: bool = sends_what_you_say or Settings.send_speech or _has_big_button()
-	_stop_talking(said)
+	_stop_talking(scene.as_meant(said.strip_edges()))
 	if sends_now:
 		_send()
 
