@@ -73,7 +73,8 @@ var _doing: String = ""
 var _ready_text: String = ""
 # Where you are in the tutorial, or "" without one:
 #   "hungry"    you read about the apple, and hit Next
-#   "eat"       you look up how to say that you eat it, and say it, and nothing else works
+#   "eat"       you say that you eat it, and nothing else works. Without any German you have to look up
+#               how to say that first
 #   "eaten"     you've just said it
 #   "full"      you read that you've eaten it, and then what your health is for, and hit Next
 #   "costs"     you read that food costs money, and hit Next
@@ -150,7 +151,7 @@ func phrases() -> Array[Dictionary]:
 				result.append(_phrase("Drink the %s" % Food.english(item), ["Ich trinke %s." % food, "Ich möchte %s trinken." % food]))
 			else:
 				var says: Array = ["Ich esse %s." % food]
-				if item != "apple":   # the first phrase there is has only one way to say it
+				if item != "apple" or Run.knows_german():   # without any German, the first phrase has only one way
 					says.append("Ich möchte %s essen." % food)
 				result.append(_phrase("Eat the %s" % Food.english(item), says))
 		if Food.is_raw(item) and _why_not_cook(item).is_empty():
@@ -443,6 +444,8 @@ func tip() -> Dictionary:
 				# The space before the last word keeps the "to" with it.
 				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
 		"eat":
+			if Run.knows_german():
+				return { "text": "Eat the apple. " + Rules.YOUR_OWN_WAY, "says": "", "needs": "answer", "is_text_bright": true }
 			if not "Eat the apple" in Run.life.get("looked_up", []):
 				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "phrasebook" }
 			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }

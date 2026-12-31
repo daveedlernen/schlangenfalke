@@ -110,7 +110,7 @@ const SAYS: Dictionary = {
 const PHRASES: Dictionary = {
 	"Say hello": ["Guten Tag!", "Hallo!", "Herzlich willkommen!"],
 	"Say the price": ["Das macht … Dollar.", "… Dollar, bitte."],
-	"Say goodbye": ["Auf Wiedersehen!", "Tschüss!", "Schönen Tag noch!"],
+	"Say goodbye": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!"],
 	"Say you're welcome": ["Bitte schön!", "Gern geschehen!", "Kein Problem!"],
 	"Tell them to stop": ["Halt!", "Stehen bleiben!"],
 	"Tell them not to smoke": ["Nicht rauchen!", "Rauchen verboten!", "Machen Sie die Zigarette aus!"],

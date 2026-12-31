@@ -14,12 +14,13 @@ extends "res://heimatlos/places/work.gd"
 #
 # The first customer after a new rule doesn't go until you've got it right. The very first time,
 # that's a tutorial with one to three customers, see tutorial() in rules.gd. Each of them stays until
-# you say what you read, or one of the other ways in the list with the phrases. There's no timer
-# until it's over. In a later life you can say anything that fits, and the time stands still from
-# your first wrong sentence.
+# you say what you read, or one of the other ways in the list with the phrases. If you know some German,
+# anything that fits is right there too. There's no timer until it's over. In a later life you can say
+# anything that fits, and the time stands still from your first wrong sentence.
 #
 # Any hello or goodbye that fits is right. A compliment that fits brings extra money, with one of
-# them or alone. All of these always end with a "!", see as_meant().
+# them or alone. All of these always end with a "!", see as_meant(). If you know some German, a
+# compliment can also be your own, as long as it names the right thing.
 #
 # There's more to say from shift to shift, see rules.gd. When there's a new rule in the middle of a
 # shift, everything stops until you've read it.
@@ -128,9 +129,19 @@ func introduction() -> Dictionary:
 	}
 
 
-# From the level with a new rule on, there's also how to say that.
+# On your first shift, the list comes with the first customer.
+func has_phrases() -> bool:
+	return not _is_serving() or Rules.level() > 1 or not Run.life["person"].is_empty()
+
+
+# From the level with a new rule on, there's also how to say that: hello on level 1, goodbye on level 2,
+# and then the compliments.
 func phrases() -> Array[Dictionary]:
 	var result: Array[Dictionary] = super()
+	if _is_serving():
+		result = result.slice(0, Rules.level())
+		if _has_one_way():
+			result[-1]["says"] = result[-1]["says"].slice(0, 1)
 	if _is_serving() and Rules.has_things():
 		result.append(_phrase("Compliment a hat", Rules.HAT_WAYS))
 	if _is_serving() and Rules.has_item():
@@ -138,12 +149,16 @@ func phrases() -> Array[Dictionary]:
 	return result
 
 
-# Also every compliment there is, not only the ones for the rules you have.
+# Without any German, a new greeting only has one way to say it until the second customer it's for.
+func _has_one_way() -> bool:
+	return not Run.knows_german() and not Rules.has_things() and Run.needs_tip(_tip_now()) and _lesson < 2
+
+
+# Also what isn't in the list yet, and every compliment there is, not only the ones for the rules you have.
 func expected() -> PackedStringArray:
-	var result: PackedStringArray = super()
-	if _is_serving():
-		result.append_array(Rules.all_ways())
-	return result
+	if not _is_serving():
+		return super()
+	return PackedStringArray(PHRASES["Say hello"] + PHRASES["Say goodbye"] + Rules.all_ways())
 
 
 # Heimatlos is alone until you hit Start, also when you come back to a saved life.
@@ -291,7 +306,7 @@ func rulebook() -> Array[Dictionary]:
 	if _is_new_rule_for_them():
 		for part: Dictionary in parts:
 			for rule: Dictionary in part["rules"]:
-				rule["is_marked"] = rule["detail"] == _wanted()[0]
+				rule["is_marked"] = rule["picture"] == (Rules.HAT_PICTURE if _wanted() == Rules.HAT_WAYS else Rules.item())
 	return parts
 
 
@@ -312,10 +327,22 @@ func tip() -> Dictionary:
 	if _is_going or _is_missed or Run.life["person"].is_empty():
 		return {}
 	if not _tutorial().is_empty():
-		return {} if _has_looked and _tutorial().get("needs") == "phrases" else _tutorial()
+		return _tutorial_now()
 	if _is_new_rule_for_them() and not Run.life["person"].get("has_read", false):
 		return { "text": "Check the rulebook to see what pays extra.", "says": "" }
 	return {}
+
+
+# Once you've looked at the list, there's nothing left to read, or what you've looked up.
+func _tutorial_now() -> Dictionary:
+	var after: Dictionary = _tutorial().get("after", {})
+	if not _has_looked:
+		return _tutorial()
+	if _tutorial().get("needs") == "phrases":
+		return {}
+	if after.is_empty() or not after["phrase"] in Run.life.get("looked_up", []):
+		return _tutorial()
+	return { "text": "Say:", "says": after["says"] }
 
 
 func highlights() -> Array[CanvasItem]:
@@ -463,21 +490,24 @@ func what_is_next() -> String:
 
 
 # Only the game decides whether a compliment fits. The LLM would let any thing you name count, and
-# it can miss the hello next to a compliment. In a tutorial, only what the list has is right, and if
-# it's about a compliment, a hello isn't enough.
+# it can miss the hello next to a compliment. If it's one of your own, the LLM decides whether it's a
+# compliment, and the game whether it names the right thing. In a tutorial, only what the list has is
+# right, unless you know some German, and if it's about a compliment, a hello isn't enough.
 func understand(sentence: String, changes: Array) -> Array:
 	if not _is_serving():
 		return changes
 	var is_tutorial: bool = not _tutorial().is_empty()
 	var said: Array = []
-	if not is_tutorial and not Rules.is_made_of(sentence, Rules.all_ways()):
+	if (not is_tutorial or Run.knows_german()) and not Rules.is_made_of(sentence, Rules.all_ways()):
 		said = changes.filter(func(change: Dictionary) -> bool: return change["to"] != "compliment")
 		if Rules.has_one_of(sentence, Rules.all_ways()):
 			said += _other_greetings_in(sentence)
 	if Rules.has_one_of(sentence, _greetings()):
 		said.append({ "node": "customer", "to": "hello" if _is_coming("arrives") else "goodbye" })
 	var is_greeting: bool = said.any(func(change: Dictionary) -> bool: return _fits(change["to"]))
-	if Rules.says(sentence, _wanted()) or is_greeting and Rules.has_one_of(sentence, _wanted()):
+	var is_your_own: bool = Run.knows_german() and Rules.names_thing_of(Run.life["person"], sentence) and changes.any(
+		func(change: Dictionary) -> bool: return change["to"] == "compliment")
+	if Rules.says(sentence, _wanted()) or is_greeting and Rules.has_one_of(sentence, _wanted()) or is_your_own:
 		return [{ "node": "customer", "to": "compliment" }]
 	return [] if is_tutorial and not _wanted().is_empty() else said
 

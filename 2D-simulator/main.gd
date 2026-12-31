@@ -15,6 +15,7 @@ const SCHLANGENFALKE_THEME: Theme = preload("res://schlangenfalke/theme.tres")
 const TEXT_SIMULATOR: PackedScene = preload("res://text_simulator/text_simulator.tscn")
 const TEXT_SIMULATOR_THEME: Theme = preload("res://text_simulator/theme.tres")
 const LIFE_SCREEN: PackedScene = preload("res://heimatlos/life_screen.tscn")
+const LEVEL_PAGE: PackedScene = preload("res://heimatlos/level_page.tscn")
 const MODE_PAGE: PackedScene = preload("res://heimatlos/mode_page.tscn")
 const START_GATE: PackedScene = preload("res://heimatlos/start_gate.tscn")
 const LIFE_PAGE: PackedScene = preload("res://heimatlos/life_page.tscn")
@@ -134,20 +135,31 @@ func show_lives() -> void:
 	_show(page, HEIMATLOS_THEME, true)
 
 
-# Before the first page of a life, you pick voice or text, and then you say or type "Start Game".
+# Before the first page of a life, you pick whether you know any German, then voice or text, and then
+# you say or type "Start Game", or "Spiel starten".
 func show_new_life() -> void:
+	var page: Control = LEVEL_PAGE.instantiate()
+	page.picked.connect(_show_modes)
+	_show(page, HEIMATLOS_THEME, false)
+
+
+func _show_modes(knows_german: bool) -> void:
 	var page: Control = MODE_PAGE.instantiate()
 	page.picked.connect(func(is_voice: bool) -> void:
 		Settings.voice_mode = is_voice
 		Settings.save()
 		_show_picked()
-		_show_start_gate())
+		_show_start_gate(knows_german))
 	_show(page, HEIMATLOS_THEME, false)
 
 
-func _show_start_gate() -> void:
+func _show_start_gate(knows_german: bool) -> void:
 	var gate: Control = START_GATE.instantiate()
-	gate.passed.connect(func() -> void: _show_life_page().show_new_life())
+	gate.knows_german = knows_german
+	gate.passed.connect(func() -> void:
+		var page: Control = _show_life_page()
+		page.knows_german = knows_german
+		page.show_new_life())
 	_show(gate, HEIMATLOS_THEME, false)
 
 

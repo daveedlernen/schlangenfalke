@@ -111,8 +111,9 @@ func exists() -> bool:
 
 
 # "eyes" is 50 or 100. Without it, it's one that goes with the gender.
-func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void:
+func new_life(gender: String, job: String, stipend: bool, eyes: int = 0, with_german: bool = false) -> void:
 	life = {
+		"knows_german": with_german,   # what you picked in level_page.gd
 		"gender": gender,
 		"eyes": eyes if eyes > 0 else Person.eyes_of_heimatlos(gender),
 		"job": job,
@@ -149,6 +150,18 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 	}
 	_wake_up()
 	save()
+
+
+# Whether you know some German. Without any, you read off everything you say for the first time. With
+# some, the game's texts only tell you what to do, and more of your own German counts. A life from
+# before you could pick that goes on without.
+func knows_german() -> bool:
+	return life.get("knows_german", false)
+
+
+# What your health is called.
+func health_name(in_german: bool = knows_german()) -> String:
+	return "Gesundheit" if in_german else "Health"
 
 
 func start_made_up_life(job: String) -> void:

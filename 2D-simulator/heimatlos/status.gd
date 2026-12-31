@@ -79,6 +79,7 @@ func show_life() -> void:
 		return
 	var life: Dictionary = Run.life
 	time.text = "Day %d · %s" % [life["day"], Run.clock()]
+	health.text = Run.health_name()
 	_show_money()
 	bars.queue_redraw()
 

@@ -201,11 +201,12 @@ func read_rulebook() -> void:
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
 # everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
 # With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
-# "phrases" for the list with the phrases, "phrasebook" for the same with the highlights() bright too,
-# "next" for Next, with the timer, "arrow" for the arrow to the right, where it stays bright, "shortcut"
-# for the first one in shortcuts(), or "health" for Next, with the bar with your health. The text for
-# those last three is next to them. With "is_at_next", the text is at Next. With "is_text_bright", the
-# text and the bar with your health stay bright too. Without any help, it's {}.
+# "answer" for what you answer with, "phrases" for the list with the phrases, "phrasebook" for the same
+# with the highlights() bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
+# where it stays bright, "shortcut" for the first one in shortcuts(), or "health" for Next, with the bar
+# with your health. The text for those last three is next to them. With "is_at_next", the text is at
+# Next. With "stays", it's still there while the list with the phrases is open. With "is_text_bright",
+# the text and the bar with your health stay bright too. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
 

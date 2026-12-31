@@ -39,6 +39,8 @@ var gender: String = GENDERS.keys().pick_random()
 var eyes: int = Person.eyes_of_heimatlos(gender)
 var job: String = _roll_job()
 var stipend: bool = [true, false].pick_random()
+# You've already picked this one, see level_page.gd.
+var knows_german: bool = false
 
 
 func _roll_job() -> String:
@@ -96,11 +98,11 @@ func show_release() -> void:
 		stipend = not stipend
 		show_release())
 	_add_row(card, "Currency", "Ausdollar (AUSD)")
-	_add_row(card, "Health", "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
+	_add_row(card, Run.health_name(knows_german), "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
 	_add_row(card, "Bonus", "None")
 	_add_button("Sign and leave", func() -> void:
 		LastingSound.play_one_of(click_sounds, get_tree())
-		Run.new_life(gender, job, stipend, eyes)
+		Run.new_life(gender, job, stipend, eyes, knows_german)
 		life_goes_on.emit())
 
 
@@ -121,16 +123,17 @@ func show_day_over() -> void:
 	_add_row(money, "Money now", "$%d" % life["money"])
 
 	var night: VBoxContainer = _add_card()
+	var health: String = Run.health_name()
 	if Run.has_hunger:
 		_add_row(night, "Hunger", "%d of %d" % [life["hunger"], Run.MAX_HUNGER])
 	if Run.is_hungry_night():
-		_add_row(night, "You go to bed hungry", "− 1 Health")
+		_add_row(night, "You go to bed hungry", "− 1 " + health)
 	else:
 		if today["cat"] and Run.has_comfort:
-			_add_row(night, "Evening with the cat", "+ 1 Health")
+			_add_row(night, "Evening with the cat", "+ 1 " + health)
 		if today["book"] and Run.has_comfort:
-			_add_row(night, "Evening with the book", "+ 1 Health")
-	_add_row(night, "Health", "%d of %d" % [Run.health_after_night(), Run.MAX_HEALTH])
+			_add_row(night, "Evening with the book", "+ 1 " + health)
+	_add_row(night, health, "%d of %d" % [Run.health_after_night(), Run.MAX_HEALTH])
 
 	_add_button("Go to sleep", func() -> void:
 		var days: int = Run.sleep()

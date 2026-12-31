@@ -882,21 +882,25 @@ func _test_tips() -> void:
 		{
 			"wrong": "Tschüss!", "kind": "arrives", "phrase": "Say hello", "pays": 1,
 			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
-			"then": "There are other ways to say hello. Check the phrasebook. Try them out!",
+			"first": "A customer is coming in, greet them by saying hello.",
+			"then": "There are multiple ways to say hello, try them all!",
 		},
 		{
 			"wrong": "Hallo!", "kind": "leaves", "phrase": "Say goodbye", "pays": 1,
 			"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
-			"then": "There are other ways to say goodbye. Check the phrasebook. Try them out!",
+			"first": "A customer is leaving, say goodbye to them.",
+			"then": "There are multiple ways to say goodbye, try them all!",
 		},
 		{
 			"wrong": "Guten Tag!", "kind": "arrives", "phrase": "", "pays": 2,
 			"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
+			"first": "A hat pays $1 extra. Say:Super Hut!",
 			"then": "Remember, you can find other ways to say it in the phrasebook.",
 		},
 		{
 			"wrong": "Super Hut!", "kind": "leaves", "phrase": "", "pays": 2,
 			"right": ["Schönes Skateboard!", "Tolles Skateboard!", "Ich liebe dein Skateboard!", "Schoenes Skateboard"],
+			"first": "A Skateboard pays $1 extra. Say:Schönes Skateboard!",
 			"then": "",
 		},
 	]
@@ -906,7 +910,7 @@ func _test_tips() -> void:
 		_start_tutorial(level)
 		var seconds: float = _seconds_on(level)
 		var name: String = "tutorial %d: " % level
-		_check(name + "you read what to say", [place.tip().get("says"), place.tip().has("needs"), place.new_phrase()], [words["right"][0], false, ""])
+		_check(name + "you read what to say", [place.tip().get("text") + place.tip().get("says"), place.tip().get("needs", "answer"), place.new_phrase()], [words["first"], "answer", ""])
 		_check_lesson(name, words, 0)
 		if words["then"].is_empty():
 			_check(name + "after that it's over", [place.tip(), run.needs_tip(tip_name)], [{}, false])
@@ -939,7 +943,7 @@ func _test_tips() -> void:
 	_say("Hallo!")
 	place.finish_turn()
 	_open_place()
-	_check("if you come back in the middle, it starts over", [place.tip().get("says"), place.is_timer_hidden()], ["Hallo!", true])
+	_check("if you come back in the middle, it starts over", [place.tip().get("text"), place.is_timer_hidden()], [levels[0]["first"], true])
 	place._get_ready()
 	place.begin()
 	_check("there's no timer before the first customer either", [place.is_timer_hidden(), place.is_clock_stopped(), place.tip()], [true, true, {}])
@@ -968,7 +972,7 @@ func _test_tips() -> void:
 	_check("clearing them changes nothing else in your life", run.life, expected)
 	run.life["block"] = run.MIDDAY
 	_do("player", "goes_work")
-	_check("then they come back in your life", place.tip().get("says"), "Hallo!")
+	_check("then they come back in your life", place.tip().get("text"), levels[0]["first"])
 	_new_life()
 	_check("and in a new one", Array(ALL_TIPS).all(run.needs_tip), true)
 	run.life = {}
@@ -1675,7 +1679,7 @@ func _test_phrases() -> void:
 	_do("fridge", "closed")
 	_check("a closed fridge comes first", _list()[0], "Open the fridge")
 	_do("player", "goes_work")
-	_check("the greeter", _list(), ["Say hello", "Say goodbye"])
+	_check("the greeter", _list(), ["Say hello"])
 	while place._is_serving():
 		_serve()
 	_check("the lunch break", _list(), ["Go to the cafeteria", "Go shopping (1 energy)", "Go home"])

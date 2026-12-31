@@ -1,5 +1,6 @@
 extends Control
-# After you've picked voice or text, you have to say or type "Start Game" before a new life starts.
+# After you've picked voice or text, you have to say or type "Start Game" before a new life starts, or
+# "Spiel starten" if you know some German.
 # That way you know that your mic works, and what talking to the game is like. With anything else,
 # you read what it heard, and try again.
 # The controls work like the ones in life_screen.gd.
@@ -9,9 +10,9 @@ signal passed
 
 const LIFE_SCREEN: GDScript = preload("res://heimatlos/life_screen.gd")
 
-const SENTENCE: String = "Start Game"
-# You say it in English, although the game is about German.
-const LANGUAGE: String = "en"
+# What you say, by whether you know some German, and the language that the game listens for.
+const SENTENCES: Dictionary = { false: "Start Game", true: "Spiel starten" }
+const LANGUAGES: Dictionary = { false: "en", true: "de" }
 const GAP: float = 16   # between the paper and the error
 # How much of the screen the darker part with the big button gets. On a phone that's about as
 # much as in life_screen.gd.
@@ -30,6 +31,7 @@ const BOTTOM_PART: float = 0.2525
 @onready var keyboard_button: Button = $Keyboard
 @onready var send_button: Button = $Send
 
+var knows_german: bool = false
 var wide: bool = true
 # In voice mode, you've brought the box to type it instead.
 var is_typing: bool = false
@@ -42,9 +44,9 @@ var keeps_keyboard: bool = false
 
 
 func _ready() -> void:
-	$Paper/Lines/Sentence.text = SENTENCE
-	talk_button.talk_language = LANGUAGE
-	talk_button.expected = [SENTENCE]
+	$Paper/Lines/Sentence.text = _sentence()
+	talk_button.talk_language = LANGUAGES[knows_german]
+	talk_button.expected = [_sentence()]
 	talk_button.set_active(true)
 	talk_button.changed.connect(_on_talking)
 	talk_button.heard.connect(_on_heard)
@@ -78,9 +80,13 @@ func _input(event: InputEvent) -> void:
 		_close_keyboard()
 
 
+func _sentence() -> String:
+	return SENTENCES[knows_german]
+
+
 # Whether it's the sentence. Capitals and punctuation don't count, because the speech model adds its own.
-static func is_right(said: String) -> bool:
-	return _only_letters(said) == _only_letters(SENTENCE)
+func is_right(said: String) -> bool:
+	return _only_letters(said) == _only_letters(_sentence())
 
 
 static func _only_letters(said: String) -> String:
@@ -108,7 +114,7 @@ func _check(sentence: String, how_it_came: String) -> void:
 		passed.emit()
 	else:
 		# This space keeps the two words on the same line.
-		_show_error("%s “%s”, not “%s”." % [how_it_came, sentence.trim_suffix("."), SENTENCE.replace(" ", "\u00a0")])
+		_show_error("%s “%s”, not “%s”." % [how_it_came, sentence.trim_suffix("."), _sentence().replace(" ", "\u00a0")])
 
 
 func _show_error(problem: String) -> void:

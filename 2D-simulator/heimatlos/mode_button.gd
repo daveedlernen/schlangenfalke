@@ -1,5 +1,5 @@
 extends Button
-# Voice or Text on the first page of a new life, with a mic or a keyboard above the name.
+# Voice or Text on the second page of a new life, with a mic or a keyboard above the name.
 
 const TALK_BUTTON: GDScript = preload("res://heimatlos/talk_button.gd")
 const KEYBOARD_BUTTON: GDScript = preload("res://heimatlos/keyboard_button.gd")

@@ -20,6 +20,8 @@ const SEATS: Array[Vector2] = [
 const BOWL_AT: Vector2 = Vector2(2, 19)
 # The SEATS right next to you.
 const NEXT_TO_YOU: Array[int] = [3, 4]
+# What you read on the first day once your neighbour has asked you something, if you know some German.
+const TIP: String = "There's no right answer here. You can say anything you want in German, in your own words!"
 # What a phone shows: you and the ones next to you.
 const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 
@@ -74,6 +76,22 @@ func phrases() -> Array[Dictionary]:
 			result.append(_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."]))
 	result.append_array(_phrases_for_going_to(_places()))
 	return result
+
+
+func tip() -> Dictionary:
+	return { "text": TIP, "says": "", "stays": true } if _is_about_your_own_words() else {}
+
+
+# Whether your neighbour waits for an answer on your first day, and you know some German. Then anything
+# you say to them is right.
+func _is_about_your_own_words() -> bool:
+	return Run.knows_german() and Run.life["day"] == 1 and _is_open() and _has_asked() and not _has_answered
+
+
+func understand(sentence: String, changes: Array) -> Array:
+	if not _is_about_your_own_words():
+		return super(sentence, changes)
+	return [{ "node": "neighbour", "to": "talked_to" }]
 
 
 # With a schedule, the day goes on by itself once you've answered your neighbour.

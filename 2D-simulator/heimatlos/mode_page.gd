@@ -1,5 +1,5 @@
 extends Control
-# The first page of a new life: the language of the game on top, and whether you play with your
+# The second page of a new life: the language of the game on top, and whether you play with your
 # voice or with text. You can change voice or text later in the Menu.
 
 # You've picked Voice or Text.
