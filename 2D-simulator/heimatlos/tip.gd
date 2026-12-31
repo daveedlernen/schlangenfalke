@@ -1,6 +1,6 @@
 extends PanelContainer
 # Help for the first time you do something, next to the button with the rulebook, or in its place
-# where there's none. See tip() in places/life_scene.gd.
+# where there's none. With "is_at_next" it's at Next. See tip() in places/life_scene.gd.
 #
 # It has a z_index of 7 in tip.tscn, above the scene and below the rulebook.
 
@@ -8,6 +8,8 @@ const GAP: float = 10      # to the button, and to the lower edge of the picture
 const MARGIN: float = 12   # to the right edge of the picture
 # A text that needs two lines gets them about equally long.
 const HALF: float = 0.6
+# How much there has to be below Next for a text to go there.
+const ROOM_BELOW_NEXT: float = 90
 
 @onready var text: Label = $Lines/Text
 @onready var says: Label = $Lines/Says
@@ -17,6 +19,8 @@ var shown: Dictionary = {}
 var button: Rect2          # the one with the rulebook
 var picture: Vector2       # how big the picture is
 var heads: float = 0       # how far down the heads in it start
+var next: Rect2            # the button that says Next
+var lowest: float = 0      # where the screen ends
 
 
 func _ready() -> void:
@@ -47,13 +51,24 @@ func _fit() -> void:
 	var font_size: int = text.get_theme_font_size("font_size")
 	var one_line: float = font.get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 2
 	var widest: float = picture.x - MARGIN - button.end.x - GAP - get_theme_stylebox("panel").get_minimum_size().x
-	text.custom_minimum_size.x = ceilf(one_line if one_line <= widest else minf(one_line * HALF, widest))
+	if shown.get("is_at_next", false):   # below Next it's next to the big mic, so it's narrow
+		var two_lines: Vector2 = font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, one_line * HALF, font_size)
+		text.custom_minimum_size.x = ceilf(two_lines.x + 2 if _has_room_below_next() else one_line)
+	else:
+		text.custom_minimum_size.x = ceilf(one_line if one_line <= widest else minf(one_line * HALF, widest))
 	_place()
+
+
+func _has_room_below_next() -> bool:
+	return lowest - next.end.y > ROOM_BELOW_NEXT
 
 
 # In a small picture it's at the bottom, so that you can see who it's about.
 func _place() -> void:
 	size = Vector2.ZERO
+	if shown.get("is_at_next", false):
+		position = Vector2(next.end.x - size.x, next.end.y + GAP if _has_room_below_next() else next.position.y - GAP - size.y)
+		return
 	position = Vector2(button.end.x + GAP, button.position.y)
 	if position.y + size.y > heads:
 		position.y = picture.y - GAP - size.y

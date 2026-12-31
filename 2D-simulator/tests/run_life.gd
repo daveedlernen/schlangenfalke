@@ -1077,12 +1077,7 @@ func _test_highlights() -> void:
 		_check(name + "what's bright in the picture", bright.map(func(part: Node) -> String: return part.name),
 			["Fridge", "InFridge"] if level == 0 else ["Customer"])
 		_check(name + "you can type", screen.box.get_cursor_shape(), Control.CURSOR_IBEAM)
-		var click: InputEventMouseButton = InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = true
-		click.position = screen.phrase_menu.button.get_global_rect().get_center()
-		root.push_input(click)
-		_check(name + "you can't open the phrases", screen.phrase_menu.is_open(), false)
+		_check(name + "you can open the phrases", screen.phrase_menu.button in screen.spotlight.working, true)
 		screen._set_busy(true)
 		screen._process(0)
 		_check(name + "it's bright again once you've said something", screen.spotlight.visible, false)

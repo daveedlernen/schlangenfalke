@@ -3,9 +3,9 @@ extends Control
 # with a page where you pick something: an opening, a world, a life or a scene. The Menu
 # button is here because it's on every screen.
 #
-# The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
+# The Menu, its panel and the dimming have a z_index of 14 in main.tscn. The things
 # in a scene use 1 to 6, and would be drawn on top of the Menu otherwise. The page with
-# the typewriters has 11, because it covers everything.
+# the typewriters has 15, because it covers everything.
 
 const MAIN_MENU: PackedScene = preload("res://menu/main_menu.tscn")
 const MENU_PAGE: PackedScene = preload("res://menu/menu_page.tscn")
@@ -81,10 +81,6 @@ func show_main_menu() -> void:
 	menu.heimatlos_picked.connect(show_lives)
 	menu.simulator_picked.connect(show_scenes)
 	menu.debug_picked.connect(show_debug_list)
-	# The key prompt covers everything, so the Menu waits until it's gone.
-	menu.prompt_changed.connect(func(open: bool) -> void:
-		menu_button.disabled = open
-		menu_button.modulate = Color(0.45, 0.45, 0.45) if open else Color.WHITE)
 	_show(menu, null, true)
 	main_menu_row.hide()
 

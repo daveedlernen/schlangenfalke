@@ -44,6 +44,8 @@ const FOYER: int = 2
 const TAP_MARGIN: float = 2
 # What Settings.tips has for the tutorial.
 const TIP: String = "kitchen"
+# How many seconds you have for the first Next, until a tip tells you to hit it.
+const PATIENCE: float = 5
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
 const SHELVES: Array[Vector2] = [Vector2(11, 30), Vector2(11, 47)]
 const SHELF_WIDTH: int = 25
@@ -77,6 +79,8 @@ var _ready_text: String = ""
 #   "go"        you've opened it, and can do what you want
 var _lesson: String = ""
 var _time_moved_on: bool = false
+# How many seconds you've been on the first screen of the tutorial.
+var _waited: float = 0
 
 
 func _init() -> void:
@@ -94,6 +98,11 @@ func _ready() -> void:
 		# Without the apple, you came back after you ate it.
 		_lesson = "hungry" if Run.has("apple") else "look up"
 	super()
+
+
+func _process(delta: float) -> void:
+	if _lesson == "hungry":
+		_waited += delta
 
 
 func deeds() -> Array[Dictionary]:
@@ -391,6 +400,10 @@ func apply_mistake() -> Dictionary:
 
 func tip() -> Dictionary:
 	match _lesson:
+		"hungry":
+			if _waited >= PATIENCE:
+				# The space before the last word keeps the "to" with it.
+				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
 		"eat":
 			return { "text": "Say:", "says": "Ich esse den Apfel." }
 		"look up":

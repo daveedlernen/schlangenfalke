@@ -8,7 +8,6 @@ signal text_simulator_picked
 signal heimatlos_picked
 signal simulator_picked
 signal debug_picked
-signal prompt_changed(open: bool)
 
 @onready var page: Control = $Page
 @onready var dim: ColorRect = $Dim
@@ -66,7 +65,6 @@ func _open_prompt(problem: String) -> void:
 		return
 	dim.show()
 	prompt.show()
-	prompt_changed.emit(true)
 	if not DisplayServer.is_touchscreen_available():
 		key_box.grab_focus()
 		key_box.select_all()
@@ -108,7 +106,6 @@ func _check(key: String) -> void:
 	Settings.save()
 	dim.hide()
 	prompt.hide()
-	prompt_changed.emit(false)
 	_show_cards()
 
 

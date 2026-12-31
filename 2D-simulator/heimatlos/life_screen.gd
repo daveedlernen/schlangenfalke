@@ -189,8 +189,8 @@ func _set_needs(now: String) -> void:
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"answer":
 			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
-			spotlight.show_only(scene.highlights() + [tip, equalizer] + for_answer, for_answer, spotlight.Keys.ALL,
-				[phrase_menu, rulebook, stats_menu])
+			spotlight.show_only(scene.highlights() + [tip, equalizer, phrase_menu] + for_answer,
+				for_answer + [phrase_menu.button], spotlight.Keys.ALL, [rulebook, stats_menu])
 		_:
 			spotlight.show_only([])
 	_show_whether_you_can_type()
@@ -764,6 +764,8 @@ func layout(is_wide: bool) -> void:
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
 	rulebook.layout(wide, phrases, size.y)
+	tip.next = Rect2(send_button.position, send_button.size)
+	tip.lowest = size.y
 	if is_timed:
 		tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
 	else:   # there's no button with the rulebook, and nobody to read about

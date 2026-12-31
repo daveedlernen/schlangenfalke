@@ -199,9 +199,9 @@ func read_rulebook() -> void:
 
 # Help for the first time you do something, next to the button with the rulebook or where that
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
-# everything goes dark but that, the highlights() and what you answer with. With "needs", everything
-# else goes dark until you hit that: "phrases" for the list with the phrases, or "next" for Next,
-# with the timer. Without any help, it's {}.
+# everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
+# With "needs", everything else goes dark until you hit that: "phrases" for the list with the phrases,
+# or "next" for Next, with the timer. With "is_at_next", the text is at Next. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
 
