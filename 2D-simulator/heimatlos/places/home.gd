@@ -10,8 +10,7 @@ extends LifeScene
 # the bag for the store. Everything else there is only background.
 #
 # On your very first morning there's a tutorial. You read about the apple, you eat it, you read why
-# you need money, and then you look up in the list with the phrases how to get to work. After that you
-# can do what you want.
+# you need money, and then you go to the foyer and tap the vest there.
 
 # The ads on your phone, one after the other, and what you think of each.
 const ADS: Array[Array] = [
@@ -46,6 +45,8 @@ const TAP_MARGIN: float = 2
 const TIP: String = "kitchen"
 # How many seconds you have for the first Next, until a tip tells you to hit it.
 const PATIENCE: float = 5
+# What you think on your way out, on that first morning.
+const PARTING_THOUGHT: String = "I hope people smile back."
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
 const SHELVES: Array[Vector2] = [Vector2(11, 30), Vector2(11, 47)]
 const SHELF_WIDTH: int = 25
@@ -75,8 +76,11 @@ var _ready_text: String = ""
 #   "full"      you read that you've eaten it, and hit Next
 #   "costs"     you read that food costs money, and hit Next
 #   "stipend"   you read where money comes from, now you see yours, and you hit Next
-#   "look up"   you have to open the list with the phrases
-#   "go"        you've opened it, and can do what you want
+#   "leave"     you have to tap the arrow to the foyer
+#   "door"      you read what goes through your head there, and hit Next
+#   "outside"   the same
+#   "greeter"   the same
+#   "vest"      you have to tap the vest
 var _lesson: String = ""
 var _time_moved_on: bool = false
 # How many seconds you've been on the first screen of the tutorial.
@@ -96,7 +100,7 @@ func _ready() -> void:
 		_at = _place_in_kitchen()
 	if Run.life["day"] == 1 and Run.life["block"] == 0 and Run.needs_tip(TIP):
 		# Without the apple, you came back after you ate it.
-		_lesson = "hungry" if Run.has("apple") else "look up"
+		_lesson = "hungry" if Run.has("apple") else "leave"
 	super()
 
 
@@ -146,14 +150,14 @@ func phrases() -> Array[Dictionary]:
 		if Food.is_raw(item) and _why_not_cook(item).is_empty():
 			var ways: Array = ["Ich koche %s."] if item in BOILED else ["Ich brate %s.", "Ich koche %s."]
 			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food), _costs("cook")))
-	if _lesson in ["hungry", "eat"]:   # nothing else works yet
+	if not _lesson.is_empty():   # nothing else works yet
 		return result
 	if _why_not_cat().is_empty():
 		result.append(_phrase("Spend time with the cat", ["Ich streichle die Katze.", "Ich spiele mit der Katze."], _costs("cat")))
 		for item: String in _food_here():
 			if item in Food.CAT_LIKES and _why_not_take(item).is_empty():
 				result.append(_phrase("Give the cat the %s" % Food.english(item), ["Ich gebe der Katze %s." % Food.accusative(item)], _costs("cat")))
-	if _why_not_read_book().is_empty():
+	if Run.lists_all_phrases and _why_not_read_book().is_empty():
 		result.append(_phrase("Read the book", ["Ich lese das Buch.", "Ich möchte das Buch lesen."], _costs("book")))
 	# The phone waits until work is over.
 	if Run.has_cashier and Run.life["block"] >= Run.AFTERNOON:
@@ -161,7 +165,9 @@ func phrases() -> Array[Dictionary]:
 			result.append(_phrase("Read a job ad", ["Ich lese die Anzeige.", "Ich suche eine neue Arbeit."], _costs("ad")))
 		if _why_not_apply().is_empty():
 			result.append(_phrase("Apply for the job", ["Ich bewerbe mich.", "Ich bewerbe mich um die Stelle."], "Cashier, " + _costs("apply")))
-	result.append_array(_phrases_for_going_to(["work", "cafeteria", "store", "interview", "bed"]))
+	if Run.lists_all_phrases:
+		result.append_array(_phrases_for_going_to(["work"]))
+	result.append_array(_phrases_for_going_to(["cafeteria", "store", "interview", "bed"]))
 	if Run.life["block"] < Run.EVENING and not Run.has_schedule:
 		result.append(_phrase("Wait", ["Ich warte.", "Ich mache eine Pause."], "Until %s" % ["10:00", "14:00", "18:00"][Run.life["block"]]))
 	return result
@@ -182,10 +188,15 @@ func _place_in_kitchen() -> String:
 	return "stove" if not Run.life["pan"].is_empty() and not Run.life["fridge_open"] else "fridge"
 
 
-# In the tutorial you stay in the kitchen.
+# You don't have the list with the phrases until the tutorial gets to the first one.
+func has_phrases() -> bool:
+	return _lesson != "hungry"
+
+
+# In the tutorial you can only go to the foyer, and only once you know why.
 func ways() -> Array[int]:
-	if not _lesson in ["", "go"]:
-		return []
+	if not _lesson.is_empty():
+		return [1] if _lesson == "leave" else []
 	match _room():
 		LIVING_ROOM:
 			return [1]
@@ -198,6 +209,9 @@ func move(way: int) -> String:
 	_doing = ""
 	_at = ["armchair", _place_in_kitchen(), "foyer"][_room() + way]
 	_draw_now()
+	if _lesson == "leave":
+		_lesson = "door"
+		return "You're at the front door. You pause for a moment."
 	match _room():
 		LIVING_ROOM:
 			return "You're in the living room."
@@ -214,6 +228,16 @@ func shortcuts() -> Array[Dictionary]:
 			if thing.visible:
 				result.append({ "at": Rect2(thing.position, thing.texture.get_size()).grow(TAP_MARGIN), "place": shortcut[1] })
 	return result
+
+
+func parting_thought() -> String:
+	return PARTING_THOUGHT if _lesson == "vest" else ""
+
+
+func take_shortcut(place: String) -> String:
+	if _lesson == "vest":   # that was the last step
+		Run.drop_tip(TIP)
+	return super(place)
 
 
 # On the first day you haven't been to the store yet.
@@ -407,32 +431,27 @@ func tip() -> Dictionary:
 				# The space before the last word keeps the "to" with it.
 				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
 		"eat":
-			return { "text": "Say:", "says": "Ich esse den Apfel.", "is_text_bright": true }
-		"look up":
-			return { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }
+			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }
+		"leave":
+			return { "text": "Click to head to work.", "says": "", "needs": "arrow" }
+		"vest":
+			return { "text": "This is your greeter vest.\nClick it to go to work.", "says": "", "needs": "shortcut" }
 	return {}
 
 
 func highlights() -> Array[CanvasItem]:
-	return [$Kitchen/Fridge, $Kitchen/InFridge]
-
-
-func new_phrase() -> String:
-	return GOING["work"]["name"] if _lesson in ["look up", "go"] else ""
-
-
-func read_phrases() -> void:
-	if _lesson == "look up":
-		_lesson = "go"
-		Run.drop_tip(TIP)
+	return [$Foyer/Vest] if _lesson == "vest" else [$Kitchen/Fridge, $Kitchen/InFridge]
 
 
 func is_feedback() -> bool:
-	return _lesson in ["hungry", "full", "costs", "stipend"]
+	return _lesson in ["hungry", "full", "costs", "stipend", "door", "outside", "greeter"]
 
 
 func go_on() -> bool:
-	_lesson = { "hungry": "eat", "full": "costs", "costs": "stipend", "stipend": "look up" }[_lesson]
+	_lesson = {
+		"hungry": "eat", "full": "costs", "costs": "stipend", "stipend": "leave",
+		"door": "outside", "outside": "greeter", "greeter": "vest",
+	}[_lesson]
 	return true
 
 
@@ -441,8 +460,8 @@ func shows_money() -> bool:
 
 
 func finish_turn() -> void:
-	if _lesson in ["eaten", "go"]:
-		_lesson = "full" if _lesson == "eaten" else ""
+	if _lesson == "eaten":
+		_lesson = "full"
 	var block: int = Run.life["block"]
 	super()
 	if Run.life["block"] != block:
@@ -484,6 +503,10 @@ func what_is_next() -> String:
 			if Run.life["stipend"]:
 				return "The government gives you $%d a day. For the rest, you have to go to work." % Run.STIPEND
 			return "The government gives you nothing. For money, you have to go to work."
+		"outside":
+			return "You realize this is your first day out in a very long time."
+		"greeter":
+			return "You're a greeter at a supermarket."
 	if not _time_moved_on:
 		return ""
 	_time_moved_on = false

@@ -33,6 +33,7 @@ func _start() -> void:
 	run.saves = false
 	# The tutorials have a test of their own, and are over for all the others.
 	run.repeats_tips = false
+	run.lists_all_phrases = true
 	root.get_node("Settings").tips = ALL_TIPS
 	_test_health()
 	await _test_strip()
@@ -437,7 +438,7 @@ func _test_schedule() -> void:
 	place.apply([{ "node": "apple", "to": "eaten" }])
 	place.finish_turn()
 	_open_place()
-	_check("after the apple you can come back to the tutorial", [run.clock(), place.tip().get("needs"), place.opening()], ["06:00", "phrases", "It's a new day. The fridge is empty."])
+	_check("after the apple you can come back to the tutorial", [run.clock(), place.tip().get("needs"), place.opening()], ["06:00", "arrow", "It's a new day. The fridge is empty."])
 	settings.tips = ALL_TIPS
 	_check("every sentence right: alive after 14 days", _all_lives(true, true, 14), [14])
 
@@ -1013,27 +1014,26 @@ func _test_kitchen() -> void:
 	settings.tips = []
 	_new_life()
 	_check("the kitchen: first there's only something to read", [place.is_feedback(), place.tip(), place.opening()], [true, {}, "The house is empty, and you're hungry. There's one apple in the fridge."])
-	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Say:", "says": "Ich esse den Apfel.", "is_text_bright": true }])
+	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }])
 	for change: Dictionary in [{ "node": "player", "to": "goes_work" }, { "node": "apple", "to": "given_to_cat" }, { "node": "fridge", "to": "closed" }]:
 		var result: Dictionary = place.apply([change])
 		_check("the kitchen: not %s" % change["to"], [place.line(result, false), run.life["place"], run.life["fridge_open"]], ["The apple is still in the fridge.", "home", true])
 		place.finish_turn()
 	place.line(place.apply_mistake(), true)
 	place.finish_turn()
-	_check("the kitchen: that takes no time", [run.clock(), place.tip().get("says")], ["06:00", "Ich esse den Apfel."])
+	_check("the kitchen: that takes no time", [run.clock(), place.tip().get("says")], ["06:00", "Ich esse den Apfel"])
 	var eaten: Dictionary = place.apply([{ "node": "apple", "to": "eaten" }])
 	_check("the kitchen: only eating the apple counts", [place.line(eaten, false), run.life["fridge"]], ["You eat the apple. You are full now.", {}])
 	_check("the kitchen: and that's true", place._how_hungry(), "full")
 	place.finish_turn()
 	_check("the kitchen: you read that", [place.is_feedback(), place.tip(), run.clock()], [true, {}, "06:24"])
-	_check("the kitchen: after two more texts you have to look up how to get to work", [place.go_on() and place.go_on() and place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Check the phrasebook to see how to get to work.", "says": "", "needs": "phrases" }])
-	_check("the kitchen: which is marked", [place.new_phrase(), _list().any(func(phrase: String) -> bool: return phrase.begins_with(place.new_phrase()))], ["Go to work", true])
+	_check("the kitchen: after two more texts you can only go to the foyer", [place.go_on() and place.go_on() and place.go_on(), place.is_feedback(), place.tip().get("needs"), place.ways()], [true, false, "arrow", [1]])
 	_open_place()
-	_check("the kitchen: also if you come back", [place.tip().get("needs"), run.needs_tip("kitchen")], ["phrases", true])
-	place.read_phrases()
-	_check("the kitchen: once you've looked, it's over", [place.tip(), place.is_feedback(), run.needs_tip("kitchen")], [{}, false, false])
-	_do("book", "read")
-	_check("the kitchen: and you can do what you want", [run.life["today"]["book"], place.new_phrase()], [true, ""])
+	_check("the kitchen: also if you come back", [place.tip().get("needs"), run.needs_tip("kitchen")], ["arrow", true])
+	_check("the foyer: you read three texts", [place.move(1), place.go_on(), place.what_is_next(), place.go_on(), place.what_is_next(), place.is_feedback(), place.ways()],
+		["You're at the front door. You pause for a moment.", true, "You realize this is your first day out in a very long time.", true, "You're a greeter at a supermarket.", true, []])
+	_check("the foyer: then you have to tap the vest", [place.go_on(), place.is_feedback(), place.tip().get("needs"), place.shortcuts().size(), place.parting_thought()], [true, false, "shortcut", 1, "I hope people smile back."])
+	_check("the foyer: which takes you to work, and it's over", [place.take_shortcut("work"), run.life["place"], run.needs_tip("kitchen")], ["", "work", false])
 	settings.tips = ALL_TIPS
 	_new_life()
 	_check("the kitchen: in the next life you know that", [place.is_feedback(), place.tip()], [false, {}])

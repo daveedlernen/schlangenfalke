@@ -29,6 +29,8 @@ const BIG_BUTTON_SIZE: float = 143
 const BIG_BUTTON_GAP: float = 8
 # How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
 const LETTER_STEP: float = 0.1
+# How many seconds you read what you think on your way out, see parting_thought() in places/life_scene.gd.
+const TIME_TO_READ: float = 3
 # The letters on a label in a dark color, and how small the ones on any label can get.
 const TAG_LETTERS: Color = Color("fbf0d2")
 const SMALLEST_TAG: int = 10
@@ -56,6 +58,7 @@ const SMALLEST_TAG: int = 10
 @onready var bubble: Control = $SpeechBubble
 @onready var timer: Control = $Timer
 @onready var spotlight: ColorRect = $Spotlight
+@onready var shortcut: Control = $Shortcut
 @onready var behind_text: ColorRect = $BehindText
 @onready var page_turn: AudioStreamPlayer = $PageTurn
 
@@ -207,6 +210,8 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 		"phrases":
 			_close_keyboard()
 			spotlight.show_only([phrase_menu, tip], [phrase_menu.button, phrase_menu.panel])
+		"shortcut":
+			spotlight.show_only(scene.highlights() + [tip], [shortcut])
 		"next":
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"answer":
@@ -402,7 +407,7 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 
 # You can't move around while anything else is going on.
 func _can_move() -> bool:
-	return not (busy or is_leaving or is_bedtime or popup.visible or talk_button.is_talking or scene.is_feedback()) and needs.is_empty()
+	return not (busy or is_leaving or is_bedtime or popup.visible or talk_button.is_talking or scene.is_feedback()) and needs in ["", "arrow", "shortcut"]
 
 
 # You've tapped an arrow, and see another room of the same place.
@@ -430,6 +435,17 @@ func _on_picture_input(event: InputEvent) -> void:
 
 
 func _take_shortcut(place: String) -> void:
+	var thought: String = scene.parting_thought()
+	if not thought.is_empty():
+		is_leaving = true
+		_show_whether_you_can_type()
+		text.clear()
+		_add_next(text.new_turn(), thought)
+		layout(wide)
+		var pause: Tween = create_tween()   # it's gone too if you leave this screen
+		pause.tween_interval(TIME_TO_READ)
+		await pause.finished
+		is_leaving = false
 	var why_not: String = scene.take_shortcut(place)
 	if why_not.is_empty():
 		if is_typing:
@@ -607,7 +623,7 @@ func _show_stats() -> void:
 
 func _show_life() -> void:
 	_show_stats()
-	phrase_menu.visible = not is_bedtime
+	phrase_menu.visible = not is_bedtime and scene.has_phrases()
 	phrase_menu.show_phrases(scene.phrases(), scene.new_phrase())
 	talk_button.expected = scene.expected()
 	rulebook.show_rules(scene.rulebook())
@@ -792,8 +808,18 @@ func layout(is_wide: bool) -> void:
 	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
 	rulebook.layout(wide, phrases, size.y)
+	for arrow: Button in arrows:
+		arrow.visible = arrow.way in scene.ways() and not is_bedtime
+		arrow.size = Vector2.ONE * arrow.SIZE
+		var margin: float = phrase_menu.button.position.x
+		arrow.position = Vector2(margin if arrow.way < 0 else picture.size.x - margin - arrow.SIZE, picture.size.y - margin - arrow.SIZE)
 	tip.next = Rect2(send_button.position, send_button.size)
 	tip.lowest = size.y
+	tip.arrow = Rect2(arrows[1].position, arrows[1].size)
+	for first: Dictionary in scene.shortcuts().slice(0, 1):
+		shortcut.position = scene.position + first["at"].position * scene.scale
+		shortcut.size = first["at"].size * scene.scale
+	tip.shortcut = Rect2(shortcut.position, shortcut.size)
 	if is_timed:
 		tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
 	else:   # there's no button with the rulebook, and nobody to read about
@@ -809,11 +835,6 @@ func layout(is_wide: bool) -> void:
 	else:
 		popup.layout(false, below_picture, size.y - phrases.end.y - popup.MARGIN / 2)
 	_place_bubble()
-	for arrow: Button in arrows:
-		arrow.visible = arrow.way in scene.ways() and not is_bedtime
-		arrow.size = Vector2.ONE * arrow.SIZE
-		var margin: float = phrase_menu.button.position.x
-		arrow.position = Vector2(margin if arrow.way < 0 else picture.size.x - margin - arrow.SIZE, picture.size.y - margin - arrow.SIZE)
 	tags.size = picture.size
 	darkness.size = picture.size
 	_show_tags()

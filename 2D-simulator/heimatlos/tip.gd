@@ -1,6 +1,7 @@
 extends PanelContainer
 # Help for the first time you do something, next to the button with the rulebook, or in its place
-# where there's none. With "is_at_next" it's at Next. See tip() in places/life_scene.gd.
+# where there's none. With "is_at_next" it's at Next, and if you need the arrow or a shortcut, it's next
+# to that. See tip() in places/life_scene.gd.
 #
 # It has a z_index of 7 in tip.tscn, above the scene and below the rulebook.
 
@@ -21,6 +22,8 @@ var picture: Vector2       # how big the picture is
 var heads: float = 0       # how far down the heads in it start
 var next: Rect2            # the button that says Next
 var lowest: float = 0      # where the screen ends
+var arrow: Rect2           # the one to the right
+var shortcut: Rect2        # what you can tap in the picture
 
 
 func _ready() -> void:
@@ -49,7 +52,7 @@ func layout(new_button: Rect2, new_picture: Vector2, new_heads: float) -> void:
 func _fit() -> void:
 	var font: Font = text.get_theme_font("font")
 	var font_size: int = text.get_theme_font_size("font_size")
-	var one_line: float = font.get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 2
+	var one_line: float = font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 2
 	var widest: float = picture.x - MARGIN - button.end.x - GAP - get_theme_stylebox("panel").get_minimum_size().x
 	if shown.get("is_at_next", false):   # below Next it's next to the big mic, so it's narrow
 		var two_lines: Vector2 = font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, one_line * HALF, font_size)
@@ -69,6 +72,13 @@ func _place() -> void:
 	if shown.get("is_at_next", false):
 		position = Vector2(next.end.x - size.x, next.end.y + GAP if _has_room_below_next() else next.position.y - GAP - size.y)
 		return
+	match shown.get("needs", ""):
+		"arrow":
+			position = arrow.position + Vector2(-GAP - size.x, arrow.size.y - size.y)
+			return
+		"shortcut":
+			position = Vector2(shortcut.end.x, shortcut.get_center().y - size.y / 2).round()
+			return
 	position = Vector2(button.end.x + GAP, button.position.y)
 	if position.y + size.y > heads:
 		position.y = picture.y - GAP - size.y

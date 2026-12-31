@@ -93,6 +93,9 @@ var has_hunger: bool = false
 var has_guard: bool = false
 # Every new life has all the tutorials again. While this is off, each of them is only there once ever.
 var repeats_tips: bool = true
+# Whether the list with the phrases at home also has the book and the way to work. Both still work
+# while this is off.
+var lists_all_phrases: bool = false
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
 # What save() has saved, or "" without a life.

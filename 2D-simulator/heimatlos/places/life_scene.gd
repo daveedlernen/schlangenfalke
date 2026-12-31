@@ -200,8 +200,10 @@ func read_rulebook() -> void:
 # Help for the first time you do something, next to the button with the rulebook or where that
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
 # everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
-# With "needs", everything else goes dark until you hit that: "phrases" for the list with the phrases,
-# or "next" for Next, with the timer. With "is_at_next", the text is at Next. With
+# With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
+# "phrases" for the list with the phrases, "next" for Next, with the timer, "arrow" for the arrow to the
+# right, where it stays bright, or "shortcut" for the first one in shortcuts(). The text for those last
+# two is next to them. With "is_at_next", the text is at Next. With
 # "is_text_bright", the text and the bar with your Gesundheit stay bright too. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
@@ -216,6 +218,11 @@ func set_dark(now_dark: float) -> void:
 	if now_dark != dark:
 		dark = now_dark
 		_draw_now()
+
+
+# Whether you have the list with the phrases yet.
+func has_phrases() -> bool:
+	return true
 
 
 # The name of the one in phrases() that you're learning now, or "". It's marked in the list.
@@ -305,6 +312,11 @@ func move(_way: int) -> String:
 # [{ "at": Rect2(5, 11, 10, 12), "place": "work" }].
 func shortcuts() -> Array[Dictionary]:
 	return []
+
+
+# What you still read for a moment when you've tapped one of them, before you go, or "".
+func parting_thought() -> String:
+	return ""
 
 
 # You've tapped one of them. Returns "" when you've gone there, and otherwise why not.
