@@ -61,6 +61,8 @@ const IN_PAN: Vector2 = Vector2(86.5, 28)
 @export var foyer_by_night: Texture2D
 @export var fridge_open: Texture2D
 @export var fridge_closed: Texture2D
+# What you hear on your way to the foyer, the same as when someone comes up to the greeter.
+@export var footstep_sounds: Array[AudioStream]
 
 # Where you are: at the "fridge" or the "stove" in the kitchen, in the "armchair", or in the "foyer".
 var _at: String = "fridge"
@@ -75,7 +77,8 @@ var _ready_text: String = ""
 #   "eaten"     you've just said it
 #   "full"      you read that you've eaten it, and then what your health is for, and hit Next
 #   "costs"     you read that food costs money, and hit Next
-#   "stipend"   you read where money comes from, now you see yours, and you hit Next
+#   "stipend"   you read what the government gives you, now you see your money, and you hit Next
+#   "wage"      you read that you have to work, and hit Next
 #   "leave"     you have to tap the arrow to the foyer
 #   "door"      you read what goes through your head there, and hit Next
 #   "outside"   the same
@@ -210,6 +213,8 @@ func ways() -> Array[int]:
 
 func move(way: int) -> String:
 	_doing = ""
+	if walks(way):
+		_play_one_of(footstep_sounds, $FootstepSound)
 	_at = ["armchair", _place_in_kitchen(), "foyer"][_room() + way]
 	_draw_now()
 	if _lesson == "leave":
@@ -221,6 +226,10 @@ func move(way: int) -> String:
 		FOYER:
 			return "You're at the front door."
 	return _whats_in_fridge()
+
+
+func walks(way: int) -> bool:
+	return _room() + way == FOYER
 
 
 func shortcuts() -> Array[Dictionary]:
@@ -452,12 +461,12 @@ func highlights() -> Array[CanvasItem]:
 
 
 func is_feedback() -> bool:
-	return _lesson in ["hungry", "full", "costs", "stipend", "door", "outside", "greeter"]
+	return _lesson in ["hungry", "full", "costs", "stipend", "wage", "door", "outside", "greeter"]
 
 
 func go_on() -> bool:
 	_lesson = {
-		"hungry": "eat", "full": "costs", "costs": "stipend", "stipend": "leave",
+		"hungry": "eat", "full": "costs", "costs": "stipend", "stipend": "wage", "wage": "leave",
 		"door": "outside", "outside": "greeter", "greeter": "vest",
 	}[_lesson]
 	return true
@@ -508,9 +517,9 @@ func what_is_next() -> String:
 		"costs":
 			return "That was all the food you had. More of it costs money."
 		"stipend":
-			if Run.life["stipend"]:
-				return "The government gives you $%d a day. For the rest, you have to go to work." % Run.STIPEND
-			return "The government gives you nothing. For money, you have to go to work."
+			return "The government gives you $%d a day." % Run.STIPEND if Run.life["stipend"] else "The government gives you nothing."
+		"wage":
+			return "For the rest, you have to go to work." if Run.life["stipend"] else "For money, you have to go to work."
 		"outside":
 			return "You realize this is your first day out in a very long time."
 		"greeter":

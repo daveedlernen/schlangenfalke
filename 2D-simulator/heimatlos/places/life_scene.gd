@@ -309,6 +309,11 @@ func move(_way: int) -> String:
 	return ""
 
 
+# Whether you hear your steps on the way there, and not the page that turns.
+func walks(_way: int) -> bool:
+	return false
+
+
 # What you can tap in the picture to go somewhere, instead of saying it, like
 # [{ "at": Rect2(5, 11, 10, 12), "place": "work" }].
 func shortcuts() -> Array[Dictionary]:

@@ -421,8 +421,9 @@ func _can_move() -> bool:
 func _move(arrow: Button) -> void:
 	if not _can_move():
 		return
+	if not scene.walks(arrow.way):
+		page_turn.play()
 	var line: String = scene.move(arrow.way)
-	page_turn.play()
 	_close_menus()
 	text.clear()
 	_add_next(text.new_turn(), line)

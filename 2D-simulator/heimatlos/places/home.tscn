@@ -18,6 +18,12 @@
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_kitchen.png" id="heimatlos_kitchen"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_living.png" id="heimatlos_living"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_store.png" id="heimatlos_store"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_sneakers.wav" id="sneakers"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_hard_heels.wav" id="hard_heels"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_heavy_boots.wav" id="heavy_boots"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_pixel_steps.wav" id="pixel_steps"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_squeaky_soles.wav" id="squeaky_soles"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_slippers.wav" id="slippers"]
 
 [node name="Home" type="Node2D"]
 texture_filter = 1
@@ -30,6 +36,7 @@ foyer_by_day = ExtResource("foyer_day")
 foyer_by_night = ExtResource("foyer_night")
 fridge_open = ExtResource("fridge_open")
 fridge_closed = ExtResource("fridge_closed")
+footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
 
 [node name="Room" type="Sprite2D" parent="."]
 position = Vector2(-112, -68)
@@ -104,3 +111,5 @@ centered = false
 hframes = 2
 vframes = 2
 frame = 2
+
+[node name="FootstepSound" type="AudioStreamPlayer" parent="."]

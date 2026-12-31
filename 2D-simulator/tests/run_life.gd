@@ -1028,7 +1028,7 @@ func _test_kitchen() -> void:
 	_check("the kitchen: and that's true", place._how_hungry(), "full")
 	place.finish_turn()
 	_check("the kitchen: you read that", [place.is_feedback(), place.tip(), run.clock()], [true, {}, "06:24"])
-	_check("the kitchen: after two more texts you can only go to the foyer", [place.go_on() and place.go_on() and place.go_on(), place.is_feedback(), place.tip().get("needs"), place.ways()], [true, false, "arrow", [1]])
+	_check("the kitchen: after three more texts you can only go to the foyer", [place.go_on() and place.go_on() and place.go_on() and place.go_on(), place.is_feedback(), place.tip().get("needs"), place.ways()], [true, false, "arrow", [1]])
 	_open_place()
 	_check("the kitchen: also if you come back", [place.tip().get("needs"), run.needs_tip("kitchen")], ["arrow", true])
 	_check("the foyer: you read three texts", [place.move(1), place.go_on(), place.what_is_next(), place.go_on(), place.what_is_next(), place.is_feedback(), place.ways()],
