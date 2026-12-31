@@ -5,6 +5,8 @@ extends Control
 
 # The page is done, and the life goes on at home.
 signal life_goes_on
+# Your life is over, and you want another one.
+signal wants_new_life
 
 const GENDERS: Dictionary = { "female": "Female", "male": "Male", "nonbinary": "Non-binary" }
 const JOBS: Dictionary = { "greeter": "Greeter", "guard": "Security guard" }
@@ -139,11 +141,7 @@ func show_day_over() -> void:
 
 func show_life_over(days: int = Run.life["day"]) -> void:
 	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"], &"StoryTitle")
-	_add_button("New life", func() -> void:
-		_pick_gender(GENDERS.keys().pick_random())
-		job = _roll_job()
-		stipend = [true, false].pick_random()
-		show_new_life())
+	_add_button("New life", func() -> void: wants_new_life.emit())
 
 
 # The parts of a page

@@ -229,20 +229,25 @@ func _draw_big() -> void:
 	var radius: float = BIG_SIZE / 2
 	var circle: Rect2 = Rect2(Vector2.ONE * -radius, Vector2.ONE * BIG_SIZE)
 	if grown < 1:
-		_draw_round(circle, radius, BIG_LIGHT)
+		_draw_round(self, circle, radius, BIG_LIGHT)
 	draw_set_transform(size / 2, 0, size / BIG_SIZE * lerpf(WAITING_PART, 1, grown))
-	_draw_round(circle, radius, face)
-	_draw_round(Rect2(-19, -54, 38, 66), 19, mic_color)   # the mic
-	draw_arc(Vector2(0, -7), 33, 0, PI, 48, mic_color, 7, true)   # the holder
+	_draw_round(self, circle, radius, face)
+	draw_mic(self, mic_color)
+
+
+# Voice on the page where you pick voice or text has the same one.
+static func draw_mic(on: CanvasItem, color: Color) -> void:
+	_draw_round(on, Rect2(-19, -54, 38, 66), 19, color)   # the mic
+	on.draw_arc(Vector2(0, -7), 33, 0, PI, 48, color, 7, true)   # the holder
 	for x: float in [-33.0, 33.0]:
-		_draw_round(Rect2(x - 3.5, -15, 7, 11), 3, mic_color)
-	_draw_round(Rect2(-3.5, 24, 7, 22), 0, mic_color)   # the stand
-	_draw_round(Rect2(-21, 42, 42, 7), 3, mic_color)
+		_draw_round(on, Rect2(x - 3.5, -15, 7, 11), 3, color)
+	_draw_round(on, Rect2(-3.5, 24, 7, 22), 0, color)   # the stand
+	_draw_round(on, Rect2(-21, 42, 42, 7), 3, color)
 
 
-func _draw_round(rect: Rect2, radius: float, color: Color) -> void:
+static func _draw_round(on: CanvasItem, rect: Rect2, radius: float, color: Color) -> void:
 	var shape: StyleBoxFlat = StyleBoxFlat.new()
 	shape.bg_color = color
 	shape.set_corner_radius_all(roundi(radius))
 	shape.corner_detail = 20
-	draw_style_box(shape, rect)
+	on.draw_style_box(shape, rect)

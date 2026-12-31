@@ -15,6 +15,8 @@ const SCHLANGENFALKE_THEME: Theme = preload("res://schlangenfalke/theme.tres")
 const TEXT_SIMULATOR: PackedScene = preload("res://text_simulator/text_simulator.tscn")
 const TEXT_SIMULATOR_THEME: Theme = preload("res://text_simulator/theme.tres")
 const LIFE_SCREEN: PackedScene = preload("res://heimatlos/life_screen.tscn")
+const MODE_PAGE: PackedScene = preload("res://heimatlos/mode_page.tscn")
+const START_GATE: PackedScene = preload("res://heimatlos/start_gate.tscn")
 const LIFE_PAGE: PackedScene = preload("res://heimatlos/life_page.tscn")
 const DEBUG: GDScript = preload("res://heimatlos/debug.gd")
 const HEIMATLOS_THEME: Theme = preload("res://heimatlos/theme.tres")
@@ -132,8 +134,21 @@ func show_lives() -> void:
 	_show(page, HEIMATLOS_THEME, true)
 
 
+# Before the first page of a life, you pick voice or text, and then you say or type "Start Game".
 func show_new_life() -> void:
-	_show_life_page().show_new_life()
+	var page: Control = MODE_PAGE.instantiate()
+	page.picked.connect(func(is_voice: bool) -> void:
+		Settings.voice_mode = is_voice
+		Settings.save()
+		_show_picked()
+		_show_start_gate())
+	_show(page, HEIMATLOS_THEME, false)
+
+
+func _show_start_gate() -> void:
+	var gate: Control = START_GATE.instantiate()
+	gate.passed.connect(func() -> void: _show_life_page().show_new_life())
+	_show(gate, HEIMATLOS_THEME, false)
 
 
 # Goes on wherever the life is: in one of its places, or in bed, or it's over.
@@ -152,6 +167,7 @@ func show_life() -> void:
 func _show_life_page() -> Control:
 	var page: Control = LIFE_PAGE.instantiate()
 	page.life_goes_on.connect(show_life)
+	page.wants_new_life.connect(show_new_life)
 	_show(page, HEIMATLOS_THEME, false)
 	return page
 
