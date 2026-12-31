@@ -117,8 +117,9 @@ const THINGS: Dictionary = {
 const CHANCES: Dictionary = { "head": 0.65, "eyes": 0.35, "neck": 0.35, "hand": 0.4, "mouth": 0.3 }
 const RARE: float = 0.15
 # A full shopping bag always means that someone is leaving, so nobody has one by chance. The
-# choker is only for the greeter's customers, and has no picture from the front.
-const NEVER_BY_CHANCE: Array[String] = ["shopping_bag", "choker"]
+# choker is only for the greeter's customers, and has no picture from the front. The chef's hat
+# is kept for a job.
+const NEVER_BY_CHANCE: Array[String] = ["shopping_bag", "choker", "chef_hat"]
 
 # The pictures of the new look are images/people/<name>.png. A person is 24 pixels wide and 32
 # tall and looks to the left, and there's more room around them for things that stick out.
@@ -328,9 +329,10 @@ func _cut(sprite: Sprite2D, first: float, last: float) -> void:
 
 
 # Puts something from the side, which looks to the left, on the neck of someone from the front.
+# The neck is one pixel higher there.
 func _turn_head(sprite: Sprite2D, turns: float) -> void:
 	sprite.flip_h = turns > 0
-	sprite.position.x += 5 if turns > 0 else -2
+	sprite.position += Vector2(5 if turns > 0 else -2, FRONT_HEAD_ENDS - SIDE_HEAD_ENDS)
 
 
 func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0, folder: String = "") -> Sprite2D:
