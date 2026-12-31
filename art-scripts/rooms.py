@@ -7,6 +7,7 @@ with contextlib.redirect_stdout(io.StringIO()):
     from env import *
     from kit import GRAYS
     import export
+    import skinny
 IMG=GAME+'images/'
 X0,Y0,WW,HH=-112,-68,320,200;X1,Y1=X0+WW-1,Y0+HH-1
 GREEN,OG,PURPLE=(ramp(WALLS[k]) for k in('greener','OG','purpler'))   # only for mockups, the game's pictures are in GRAYS
@@ -40,7 +41,7 @@ def shadow(g,d,X,Y):
     f=[x for (x,y),c in d.items() if y==31]
     for y,a,b in((31,min(f)-1,max(f)+1),(32,min(f)-2,max(f)+2),(33,min(f),max(f))):g.box(X+a,Y+y,X+b,Y+y,'A')
 # --- Heimatlos -------------------------------------------------------------------------------------------
-def side__(t,vest=False,stripes=False,arm=17):
+def side__(t,vest=False,stripes=False,arm=17,thin=True):
     p=base(E1 if t else E5,bool(t))
     if vest:
         for (x,y),c in cells(M()).items():
@@ -48,16 +49,21 @@ def side__(t,vest=False,stripes=False,arm=17):
         p.box(8,14,8,18,'#')
     if arm is not None:p.put(ARM,11,arm)
     if stripes:stripe(p)
-    return cells(p)
+    if t:return cells(p)
+    d=skinny.side(cells(p)) if thin else skinny.skull(cells(p))
+    if arm==17:d.update({k:c for k,c in cells(p).items() if 12<=k[0]<=14 and 24<=k[1]<=26})   # the hand stays as wide as it is
+    return d
 def head_(t):return {k:c for k,c in cells(fr(PLAIN,'tall') if t else front(E5[1],E5[1],E5[0])).items() if k[1]<=12 and k[0]<=15}
-def head_s(t):return {k:c for k,c in cells(base(E1 if t else E5,bool(t))).items() if k[1]<=13}
+def head_s(t):
+    d={k:c for k,c in cells(base(E1 if t else E5,bool(t))).items() if k[1]<=13}
+    return d if t else skinny.skull(d)
 def front__(t,vest=False,stripes=False,arms=True):
     p=fbase(bool(t),arms=arms)
     if vest:
         for (x,y),c in cells(fr(PLAIN,'tall')).items():
             if 14<=y<=23 and 4<=x<=13 and c in 'RrW':p.box(x,y,x,y,c)
     if stripes:stripe(p)
-    return p
+    return p if t else _sheet(skinny.pocket(skinny.front(cells(p))) if vest else skinny.front(cells(p)))
 # --- the kitchen -----------------------------------------------------------------------------------------
 def kitchen_(day):
     g=walls()
@@ -89,11 +95,10 @@ def standing(t):
     g=G();d=side__(t);shadow(g,d,36,26);draw(g,d,36,26);return g
 def cooking_(t):
     g=G()
-    for y,a,b in((57,52,67),(58,52,67),(59,54,65)):g.box(a,y,b,y,'A')
-    for y in range(31,58):
-        for x in range(48,74):
-            c=ZK[y][x]
-            if c in '#k' and (y>=39 and x<=66 or 33<=y<=44 and 59<=x<=70):g.box(x+4,y,x+4,y,c)
+    n=0 if t else skinny.SIDE
+    for y,a,b in((57,52,67),(58,52,67),(59,54,65)):g.box(a+n,y,b,y,'A')
+    d={(x+4,y):ZK[y][x] for y in range(31,58) for x in range(48,74) if ZK[y][x] in '#k' and (y>=39 and x<=66 or 33<=y<=44 and 59<=x<=70)}
+    draw(g,d if t else skinny.moved(skinny.body,d,71,-25,True),0,0)
     g.put('.WWW\nWWWW\nWWWs\n.WW.',72,28);draw(g,turn(head_s(t)),47,25);return g
 def pan():
     g=G();g.box(80,28,92,30,'#').box(79,28,93,28,'#').box(81,29,84,29,'k').box(74,29,79,29,'#');return g
@@ -118,17 +123,27 @@ def vest():
             if c!='C':g.box(x,y,x,y,c)
     return g
 def sit_(g,t):
+    d={}
     for y in range(32,58):
         for x in range(40,60):
             c=ZS[y][x]
-            if c in '#kWs':g.box(x,y,x,y,c)
-    draw(g,head_(t),40,19)
+            if c in '#kWs':d[x,y]=c
+    draw(g,d if t else sit_thin(d),0,0);draw(g,head_(t),40,19)
+def sit_thin(d):   # on the rows with the hands, the lap between them gets narrower
+    lap=lambda k:k[1] in(46,47) and any(c=='W' for a,c in d.items() if a[1]==46)
+    return {**skinny.moved(skinny.front,{k:c for k,c in d.items() if not lap(k)},-40,-19),
+     **skinny.moved(lambda e:skinny.front(e,[(8,9),(7,10)]),{k:c for k,c in d.items() if lap(k)},-40,-19)}
 def sitting(t):g=G();sit_(g,t);return g
 def reading_(t):
     m=G();real=scenes.living,scenes.sit
     scenes.living=lambda **k:m;scenes.sit=lambda g,hands=True:sit_(g,t)
-    try:return reading()
+    try:g=reading()
     finally:scenes.living,scenes.sit=real
+    if not t:
+        for y in(46,47):   # the lap under the book
+            row=g.g[y];xs=[x for x,c in enumerate(row) if c=='#']
+            for x in xs[:skinny.FRONT]+xs[len(xs)-skinny.FRONT:]:row[x]='.'
+    return g
 def petting_(t):
     m=G();real=scenes.living,scenes.sit
     scenes.living=lambda **k:m;scenes.sit=lambda g,hands=True:sit_(g,t)
@@ -137,6 +152,10 @@ def petting_(t):
     for r in g.g:
         for i,c in enumerate(r):
             if c=='D':r[i]='.'
+    if not t:   # the cat stays where it is, and next to it only the arm on the right moves in
+        old={(x,y):g.g[y][x] for y in range(33,58) for x in range(40,57) if g.g[y][x] and g.g[y][x]!='.' and (y<=37 or y>=50 or y<=41 and x>=51)}
+        for x,y in old:g.g[y][x]='.'
+        draw(g,skinny.moved(skinny.front,old,-40,-19),0,0)
     return g
 def sill_cat():
     g=G()
@@ -214,7 +233,7 @@ def cafeteria_():
     return g
 def at_table(vest):
     def f(t):
-        g=G();d=cells(front__(t,vest=vest));draw(g,d,38,21,upto=22);g.box(39,42,41,45,'W').box(39,45,39,45,'s').box(53,42,55,45,'W').box(55,45,55,45,'s');return g
+        g=G();d=cells(front__(t,vest=vest));draw(g,d,38,21,upto=22);n=0 if t else skinny.FRONT;g.box(39+n,42,41+n,45,'W').box(39+n,45,39+n,45,'s').box(53-n,42,55-n,45,'W').box(55-n,45,55-n,45,'s');return g
     return f
 def soup():   # an outline around the bowl, so that it stands out from the table, and bits of vegetables
     return G().put('''
@@ -237,9 +256,9 @@ def people_front():   # the same colors as the people from the side, see export.
                 X,Y=x+12+u*40,y+16;assert u*40<=X<u*40+40 and 0<=Y<50,(name,x,y);im.putpixel((X,Y),rgba(export.STENCIL[c]))
         save(im,'people/front/'+name)
     def body(u):
-        d={k:c for k,c in cells(fbase(bool(u))).items() if k[1]<=22}
-        for x in(1,2,3,15,16,17):
-            for y in range(21,25):d[x,y]='s' if y==24 and x in(1,17) else 'W'
+        d={k:c for k,c in cells(front__(u)).items() if k[1]<=22};n=0 if u else skinny.FRONT
+        for x in(1+n,2+n,3+n,15-n,16-n,17-n):
+            for y in range(21,25):d[x,y]='s' if y==24 and x in(1+n,17-n) else 'W'
         return {k:{'W':'w','s':'t'}.get(c,c) for k,c in d.items()}
     out('empty',body)
     n=0
@@ -248,7 +267,10 @@ def people_front():   # the same colors as the people from the side, see export.
             def thing(u,k=k):
                 p=S(x0=-16,y0=-20,w=52,h=58);(NEW[k][6] if k in NEW else FR[k])(p,u)
                 b=cells(fbase(bool(u)))
-                return {a:c for a,c in cells(p).items() if a[1]<=22 and not(c in 'WswtD' and b.get(a) in('W','s')) and c is not None}
+                d={a:c for a,c in cells(p).items() if a[1]<=22 and not(c in 'WswtD' and b.get(a) in('W','s')) and c is not None}
+                if u or k not in('apron','necklace'):return d
+                if k=='apron':return skinny.front(d)   # between the hands
+                return {**{a:c for a,c in d.items() if a[1]!=14},**skinny.front({a:c for a,c in d.items() if a[1]==14})}   # its ends, on the shoulders
             out(k,thing);n+=1
     print(n,'things from the front')
 # --- the interview, the prison, the release office and the end ------------------------------------------
@@ -262,10 +284,12 @@ def interview_():
     g.put('www\nwww\nwwt',62,40);return g
 def seated_(vest):
     def f(t):
-        real=scenes.side_;scenes.side_=lambda vest=False,arm=None,**k:_sheet(side__(t,vest=vest,arm=arm))
+        real=scenes.side_;scenes.side_=lambda vest=False,arm=None,**k:_sheet(side__(t,vest=vest,arm=arm,thin=False))
         try:d=seated(vest)
         finally:scenes.side_=real
-        g=G();g.box(7,38,8,50,'D').box(7,50,20,51,'D').box(8,52,8,57,'D').box(18,52,18,57,'D').box(7,52,19,52,'A').box(5,58,27,59,'A');draw(g,d,3,26);return g
+        n=0 if t else skinny.SIDE   # the chair stands closer
+        if n:d=skinny.seated(d)
+        g=G();g.box(7+n,38,8+n,50,'D').box(7+n,50,20,51,'D').box(8+n,52,8+n,57,'D').box(18,52,18,57,'D').box(7+n,52,19,52,'A').box(5+n,58,27,59,'A');draw(g,d,3,26);return g
     return f
 def _sheet(d):
     p=S()
@@ -283,12 +307,13 @@ def cell_(t):
     g.box(66,39,112,41,'D').box(66,42,112,42,'A').box(84,37,110,38,'L').box(68,43,69,50,'A').box(109,43,110,50,'A')
     for i in range(4):g.box(78+3*i,17,78+3*i,23,'L')
     for i in range(13):g.box(76+i,23-i//2,76+i,23-i//2,'L')
-    p=fbase(bool(t),arms=False);stripe(p);d=cells(p);shadow(g,d,39,24);draw(g,d,39,24)
+    d=cells(front__(t,stripes=True,arms=False));shadow(g,d,39,24);draw(g,d,39,24)
     for x0,x1 in((38,41),(54,57)):
         for y in range(39,45):
             for x in range(x0,x1+1):
                 if y>=39+(x0==38)*(41-x)//2+(x0==54)*(x-54)//2:g.box(x,y,x,y,'X' if (y-24)//2%2==1 else '#')
-    for x in(42,53):
+    n=0 if t else skinny.FRONT
+    for x in(42+n,53-n):
         for y in range(41,49):g.box(x,y,x,y,'x' if (y-24)//2%2==1 else 'k')
     for x in range(-106,X1,18):g.box(x,Y0,x+1,Y1,'#').box(x,Y0,x,Y1,'k')
     for y in(3,59):g.box(X0,y,X1,y+2,'#').box(X0,y,X1,y,'k')

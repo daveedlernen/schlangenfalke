@@ -1179,7 +1179,7 @@ func _test_clothes() -> void:
 	for i: int in 3000:
 		for thing: String in person.roll()["wears"]:
 			by_others[thing] = true
-	_check("everyone else has everything but the choker and the bag", by_others.size(), person.THINGS.size() - 2)
+	_check("everyone else has everything but the choker, the bag and the chef's hat", by_others.size(), person.THINGS.size() - 3)
 
 	_new_life()
 	run.life["rules"] = { "things": ["straw_hat"], "item": "choker" }
