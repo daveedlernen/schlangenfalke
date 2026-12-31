@@ -32,6 +32,7 @@ func _start() -> void:
 	run = root.get_node("Run")
 	run.saves = false
 	# The tutorials have a test of their own, and are over for all the others.
+	run.repeats_tips = false
 	root.get_node("Settings").tips = ALL_TIPS
 	_test_health()
 	await _test_strip()

@@ -105,12 +105,14 @@ func introduction() -> Dictionary:
 		1:
 			return {
 				"title": "Your shift as a greeter",
-				"text": "You put on the red vest and stand at the door of the supermarket.\n" + _in_words(parts[0]["rules"][0]),
+				"text": "You put on the red vest and stand at the door of the supermarket.",
+				"rules": newest,
 			}
 		2:
 			return {
 				"title": "A new rule",
-				"text": "Some customers are done with their shopping and want to leave.\n" + _in_words(parts[0]["rules"][1]),
+				"text": "Some customers are done with their shopping and want to leave.",
+				"rules": newest,
 				"button": "Continue",
 			}
 		3:
@@ -125,10 +127,6 @@ func introduction() -> Dictionary:
 		"rules": newest,
 		"button": "Continue",
 	}
-
-
-func _in_words(rule: Dictionary) -> String:
-	return "§ %d  %s" % [rule["number"], rule["text"]]
 
 
 # From the level with a new rule on, there's also how to say that.

@@ -91,6 +91,8 @@ var has_energy: bool = false
 var has_hunger: bool = false
 # The job as a security guard. While this is off, everyone is a greeter.
 var has_guard: bool = false
+# Every new life has all the tutorials again. While this is off, each of them is only there once ever.
+var repeats_tips: bool = true
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
 # What save() has saved, or "" without a life.
@@ -135,9 +137,8 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 		"compliments": 0,  # and how many of them paid extra
 		"shifts": 0,       # how many you've started
 		"rules": Rules.roll(),
-		# Which of the greeter's tips you don't need anymore. They're only there once ever, and not
-		# once in every life. A life from the debug list has all of them.
-		"tips": [] if is_made_up else Array(Settings.tips),
+		# Which tips you don't need anymore. A life from the debug list always has all of them.
+		"tips": [] if is_made_up or repeats_tips else Array(Settings.tips),
 		"person": {},      # who's in front of you at work
 		"today": {},
 	}
