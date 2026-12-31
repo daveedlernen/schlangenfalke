@@ -27,9 +27,11 @@ HATS={'beanie':18,'baseball_cap':14,'beret':14,'fur_hat':19,'bike_helmet':14,'bo
  'headband':14,'cowboy_hat':12,'hard_hat':16,'chef_hat':16,'crown':15,'top_hat':14,'tirol_hat':17,'eye_patch':17}
 LAST={'bike_helmet':2,'headscarf':99}
 ENDS={'straw_hat':range(-3,4),'tirol_hat':[1]}   # rows with a pattern, which get shorter at the end
+FORWARD={'hair_bow':1,'flower':2}   # these keep their shape and move away from the back of the head
 NECKS={'scarf':([14,15,16],13),'neckerchief':([14,15,16],13),'apron':([13,16,15],14)}   # and the first row
 def worn(k,d):
     if k in NECKS:return without(d,NECKS[k][0][:SIDE],NECKS[k][1])
+    if k in FORWARD and HEAD:return {(x-FORWARD[k],y):c for (x,y),c in d.items()}
     for i in range(HEAD):
         ends={(max(x for x,b in d if b==y),y) for y in ENDS.get(k,()) if any(b==y for a,b in d)}
         rest={a:c for a,c in d.items() if a[1] not in ENDS.get(k,())}
