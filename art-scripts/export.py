@@ -5,6 +5,7 @@ import io,contextlib,os,sys
 with contextlib.redirect_stdout(io.StringIO()):
     from accn import *
     from kit import empty_store,GRAYS
+    import skinny
 OUT=GAME+'images/'
 X0,Y0,WW,HH=-12,-16,40,50
 FIXED={'#':'0c0f1a','k':'252a3d','X':'ecedf0','x':'bec1ca','S':'a3abc5','e':'a8794f','f':'6a4c32','A':GRAYS['A']}
@@ -35,7 +36,9 @@ OLDROW={'head':'bowler top_hat tirol_hat hard_hat party_hat chef_hat sun_hat str
 ROW={'head':OLDROW['head']+HEAD,'eyes':OLDROW['eyes'],'mouth':OLDROW['mouth']+MOUTH,'neck':OLDROW['neck']+NECK,
  'hand':OLDROW['hand']+[k for k in NEW if k not in SCRAPPED+HEAD+MOUTH+NECK]}
 def base_(u):return own_(px(base(E1 if u else E5,bool(u))))
-def skull_(u):return {k:c for k,c in base_(u).items() if k[1]<=13}
+def skull_(u):
+    d={k:c for k,c in base_(u).items() if k[1]<=13}
+    return d if u else skinny.skull(d)
 TORSO={k:c for k,c in base_(1).items() if k[1]>=14}
 def creases(arm):return {(11+i,arm+j):'k' for j,r in enumerate(ARM.strip('\n').split('\n')) for i,c in enumerate(r) if c=='k'}
 def worn(k,u):   # on the head, the eyes, the mouth or the neck
@@ -73,11 +76,11 @@ def hand(k):   # (behind, in front), without the skull
 def everything():
     H={'empty':({**TORSO,**creases(17)},{**sleeve_(11,5,17,23),**{(x,y):'t' if (x,y)==(14,26) else 'w' for x in(12,13,14) for y in(24,25,26)}})}
     H.update({k:hand(k) for k in ROW['hand']})
-    for k,(bk,fo) in H.items():save('people/'+k,[[shadow({**bk,**skull_(u)}) for u in(0,1)],[fo]*2])
+    for k,(bk,fo) in H.items():save('people/'+k,[[shadow({**(bk if u else skinny.body(bk)),**skull_(u)}) for u in(0,1)],[skinny.held(k,fo),fo]])
     for row in('head','eyes','mouth','neck'):
-        for k in ROW[row]:save('people/'+k,[[worn(k,u) for u in(0,1)]])
+        for k in ROW[row]:save('people/'+k,[[skinny.worn(k,worn(k,0)),worn(k,1)]])
     h=lambda d:shadow({k:c for k,c in d.items()})
-    save('greeter_heimatlos',[[h(px(front(E5[1],E5[1],E5[0]))),h(px(fr(PLAIN,'tall')))],[h(px(W())),h(px(M()))]],GREETER)
+    save('greeter_heimatlos',[[h(skinny.greeter(px(front(E5[1],E5[1],E5[0])))),h(px(fr(PLAIN,'tall')))],[h(skinny.greeter_side(px(W()))),h(px(M()))]],GREETER)
 def rooms():
     g=empty_store();door={}
     for y in range(64):
