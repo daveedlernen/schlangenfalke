@@ -46,7 +46,9 @@ const TIP: String = "kitchen"
 # How many seconds you have for the first Next, until a tip tells you to hit it.
 const PATIENCE: float = 10
 # What you think on your way out, on that first morning.
-const PARTING_THOUGHT: String = "I hope people smile back."
+const PARTING_THOUGHT: String = "You hope people smile back."
+# What you say when you tap the vest, before that.
+const VEST_PHRASE: String = "Ich hoffe, die Leute lächeln zurück."
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
 const SHELVES: Array[Vector2] = [Vector2(11, 30), Vector2(11, 47)]
 const SHELF_WIDTH: int = 25
@@ -85,6 +87,7 @@ var _ready_text: String = ""
 #   "outside"   the same
 #   "greeter"   the same
 #   "vest"      you have to tap the vest
+#   "speaking"  you've tapped it and say your phrase, and hit Next
 var _lesson: String = ""
 var _time_moved_on: bool = false
 # How many seconds you've been on the first screen of the tutorial.
@@ -241,6 +244,21 @@ func shortcuts() -> Array[Dictionary]:
 			if thing.visible:
 				result.append({ "at": Rect2(thing.position, thing.texture.get_size()).grow(TAP_MARGIN), "place": shortcut[1] })
 	return result
+
+
+func vest_phrase() -> String:
+	return VEST_PHRASE if _lesson == "vest" else ""
+
+
+func set_speaking(speaking: bool) -> void:
+	_lesson = "speaking" if speaking else "vest"
+
+
+# Where Heimatlos's body is, so the bubble knows where the head is.
+func where_you_are() -> Rect2:
+	if _at != "foyer":
+		return Rect2()
+	return Rect2($Foyer/Heimatlos.position + Vector2(6, 3), Vector2(13, 34))
 
 
 func parting_thought() -> String:
@@ -464,7 +482,7 @@ func highlights() -> Array[CanvasItem]:
 
 
 func is_feedback() -> bool:
-	return _lesson in ["hungry", "full", "costs", "stipend", "wage", "door", "outside", "greeter"]
+	return _lesson in ["hungry", "full", "costs", "stipend", "wage", "door", "outside", "greeter", "speaking"]
 
 
 func go_on() -> bool:

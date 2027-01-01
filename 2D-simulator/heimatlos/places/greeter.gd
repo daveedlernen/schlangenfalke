@@ -79,10 +79,6 @@ var _has_looked: bool = false
 var _special: String = ""
 # How many seconds ago the clock went further.
 var _since_step: float = 0
-# How the shift went that has just ended, see take_result().
-var _result: Dictionary = {}
-# You're reading that.
-var _is_result: bool = false
 
 
 func _init() -> void:
@@ -364,9 +360,6 @@ func _is_about_timer() -> bool:
 
 
 func go_on() -> bool:
-	if is_result():
-		_is_result = false
-		return true
 	if not _is_about_timer():
 		return false
 	Run.life["person"].erase("tutorial")
@@ -415,28 +408,23 @@ func pass_time(seconds: float) -> void:
 			stopped.emit()
 			return
 	if not _is_serving():
-		_result = Run.end_shift()
 		_stop()
-		went_on.emit()
+		shift_over.emit()
 
 
-func take_result() -> Dictionary:
-	if _result.is_empty():
-		return {}
-	var compliments: int = _result["compliments"]
+func pay_out() -> Dictionary:
+	var result: Dictionary = Run.end_shift()
+	var compliments: int = result["compliments"]
 	var extra: int = compliments * Run.EXTRA_WAGE
-	var earned: int = _result["earned"]
-	var rows: Array = [{ "name": "Customers greeted", "count": _result["greeted"], "earned": earned - extra }]
+	var earned: int = result["earned"]
+	var rows: Array = [{ "name": "Customers greeted", "count": result["greeted"], "earned": earned - extra }]
 	if compliments > 0:
 		rows.append({ "name": "Compliments", "count": compliments, "earned": extra })
-	_result = {}
-	_is_result = true
 	return { "rows": rows, "earned": earned }
 
 
-# At the end of your life there's nothing to go on to.
-func is_result() -> bool:
-	return _is_result and not Run.is_over()
+func health_note() -> String:
+	return "Working reduces your health. Eat food to restore it."
 
 
 # It's time for the break or the end of the shift. Whoever is still there goes on without a word
@@ -478,7 +466,7 @@ func is_timed() -> bool:
 
 
 func is_feedback() -> bool:
-	return _is_going or _is_missed or _is_about_timer() or is_result() or super()
+	return _is_going or _is_missed or _is_about_timer() or super()
 
 
 func opening() -> String:

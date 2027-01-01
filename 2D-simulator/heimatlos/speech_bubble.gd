@@ -26,10 +26,12 @@ var looks_right: bool = true
 var room: Rect2                 # where it can be, on the left, on the right and at the top
 var block: float = 5
 var tail_at: float = 0
+var is_whole: bool = false   # the letters get smaller instead of cutting the end off
 
 
-func say(sentence: String) -> void:
+func say(sentence: String, whole: bool = false) -> void:
 	label.text = sentence
+	is_whole = whole
 	show()
 	_fit()
 
@@ -52,7 +54,8 @@ func _fit() -> void:
 	while true:
 		text_size = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, widest, font_size, LINES)
 		size.y = (ceilf(text_size.y / block) + TALLER) * block
-		if font_size == SMALLEST_FONT or size.y <= room_above:
+		var is_cut: bool = is_whole and font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, widest, font_size).y > text_size.y
+		if font_size == SMALLEST_FONT or size.y <= room_above and not is_cut:
 			break
 		font_size -= 1
 	label.add_theme_font_size_override("font_size", font_size)

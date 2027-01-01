@@ -88,12 +88,15 @@ func _show_money() -> void:
 	money.text = "$%d" % (Run.life["money"] - Run.unpaid() - missing)
 
 
-# The shift is over. You've already lost the health, and have the money.
-func show_shift(earned: int, lost_health: bool) -> void:
+# The shift is over, and you see the money come in. If the shift cost you health, you've already lost
+# it, but you still see it until show_health_loss().
+func show_earnings(earned: int, lost_health: bool) -> void:
 	_start()
 	missing = earned
 	if lost_health:
-		_blink(Run.life["health"], HEALTH, LOST, EMPTY, health_down)
+		blinking = Run.life["health"]
+		blink_color = HEALTH
+	_tween.tween_interval(BEFORE)
 	var steps: int = mini(earned, MONEY_STEPS)
 	for i: int in steps:
 		_tween.tween_interval(MONEY_STEP)
@@ -102,6 +105,15 @@ func show_shift(earned: int, lost_health: bool) -> void:
 			money_tick.play()
 			if Run.exists():
 				_show_money())
+	_tween.tween_interval(AFTER)
+	_tween.tween_callback(finished.emit)
+	show_life()
+
+
+# After that, the health that the shift took blinks yellow and is gone.
+func show_health_loss() -> void:
+	_start()
+	_blink(Run.life["health"], HEALTH, LOST, EMPTY, health_down)
 	_tween.tween_interval(AFTER)
 	_tween.tween_callback(finished.emit)
 	show_life()

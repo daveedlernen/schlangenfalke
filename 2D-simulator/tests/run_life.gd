@@ -12,6 +12,9 @@ var run: Node
 var place: Node = null
 var total: int = 0
 var wrong: int = 0
+# What the greeter's last shift brought, see pay_out() in places/life_scene.gd. On the real screen you're
+# paid after you've read that the shift is over. Here it's right away.
+var shift_result: Dictionary = {}
 
 # How the player types: how often a sentence is right, and how often right after a
 # correction.
@@ -37,6 +40,7 @@ func _start() -> void:
 	root.get_node("Settings").tips = ALL_TIPS
 	_test_health()
 	await _test_strip()
+	await _test_end_of_shift()
 	run.has_energy = true
 	run.has_hunger = true
 	_test_schedule()
@@ -109,6 +113,7 @@ func _open_place() -> void:
 	if run.life["place"] != "bed":
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
 		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
+		place.shift_over.connect(func() -> void: shift_result = place.pay_out())
 		root.add_child(place)
 		if not place.can_talk():
 			place.begin()   # the greeter is alone until Start and a moment after
@@ -306,12 +311,14 @@ func _test_health() -> void:
 		run.life["person"] = _customer("arrives")
 		_do("customer", "hello")
 	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [5, 3])
+	shift_result = {}
 	_pass_time(30)
-	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), place.take_result()], [5, 3, {}])
+	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), shift_result], [5, 3, {}])
 	_pass_time(30)
 	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [4, 5, 0])
-	_check("you read how it went", place.take_result(), { "rows": [{ "name": "Customers greeted", "count": 3, "earned": 3 }], "earned": 3 })
-	_check("only once", place.take_result(), {})
+	_check("you read how it went", shift_result, { "rows": [{ "name": "Customers greeted", "count": 3, "earned": 3 }], "earned": 3 })
+	_check("and why your health went down", [place.is_feedback(), place.health_note()], [true, "Working reduces your health. Eat food to restore it."])
+	_check("then it's time to go", place.what_is_next(), "Time to go to the cafeteria.")
 	_do("player", "goes_cafeteria")
 	_do("soup", "ordered")
 	_check("the soup gives 1", run.life["health"], 5)
@@ -328,7 +335,7 @@ func _test_health() -> void:
 	_do("player", "goes_work")
 	for i: int in 2:
 		_pass_time(30)
-	_check("one customer or none", place.take_result(), { "rows": [{ "name": "Customers greeted", "count": 0, "earned": 0 }], "earned": 0 })
+	_check("one customer or none", shift_result, { "rows": [{ "name": "Customers greeted", "count": 0, "earned": 0 }], "earned": 0 })
 	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
 	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
 
@@ -356,20 +363,97 @@ func _test_strip() -> void:
 	strip.size = Vector2(390, 78)
 	_check("only health has a bar, over the whole width", [strip.meters.map(func(meter: Label) -> bool: return meter.visible), strip._meter(2).size.x], [[false, false, true], 358.0])
 	Engine.time_scale = 2
-	strip.show_shift(7, true)
+	strip.show_earnings(7, true)
 	_check("first it's as it was", [strip.money.text, strip.blinking, strip.blink_color], ["$1", 3, strip.HEALTH])
 	var colors: Array = []
 	while strip._tween.is_running():
 		if colors.is_empty() or colors[-1] != strip.blink_color:
 			colors.append(strip.blink_color)
 		await process_frame
+	_check("the money comes in, and the health is still there", [strip.money.text, colors, strip.blinking, strip.blink_color], ["$8", [strip.HEALTH], 3, strip.HEALTH])
+	strip.show_health_loss()
+	colors = []
+	while strip._tween.is_running():
+		if colors.is_empty() or colors[-1] != strip.blink_color:
+			colors.append(strip.blink_color)
+		await process_frame
 	_check("then it blinks yellow and is gone", colors, [strip.HEALTH, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY, strip.LOST, strip.EMPTY])
-	_check("and the money is there", strip.money.text, "$8")
+	_check("and the money stays", strip.money.text, "$8")
 	strip.show_meal(true, 0)
 	await create_timer(3).timeout
 	_check("a new part blinks and stays", [strip.blinking, strip.blink_color], [2, strip.HEALTH])
 	Engine.time_scale = 1
 	strip.free()
+
+
+# On the real screen, the end of a greeter's shift is one step after the other: that it's over, what you
+# earned, what it cost your health and why, and where to go. Each step waits for Next, or for the strip.
+func _test_end_of_shift() -> void:
+	Engine.time_scale = 4
+	for case: String in ["health", "hunger", "last"]:
+		run.has_hunger = case == "hunger"
+		_new_life()
+		_do("apple", "eaten")
+		_do("player", "goes_work")
+		run.life["used"] = 4   # the second half of the first shift
+		run.life["health"] = 1 if case == "last" else 4
+		run.life["unpaid"] = 3
+		run.life["greeted"] = 3
+		place.free()
+		place = null
+		var screen: Control = load("res://heimatlos/life_screen.tscn").instantiate()
+		root.add_child(screen)
+		screen.layout(true)
+		var days_over: Array = []
+		screen.day_over.connect(func() -> void: days_over.append(true))
+		screen.popup.hide()
+		screen._start()
+		await screen.scene.went_on   # the first customer
+		var money: String = screen.status.money.text
+		var name: String = "the end of a shift (%s): " % case
+		screen.scene.pass_time(30)
+		_check(name + "first you read that it's over, and can hit Next", [_last_read(screen), screen.send_button.text, screen.send_button.disabled],
+			["Your shift is over.", "Next", false])
+		_check(name + "you aren't paid yet, and the strip is as it was", [run.unpaid(), run.life["health"], screen.status.money.text], [3, 1 if case == "last" else 4, money])
+		screen._send()
+		_check(name + "Next brings what you earned, and the money comes in", [_last_read(screen), run.unpaid(), screen.is_counting, screen.send_button.disabled], ["sums", 0, true, true])
+		screen._send()
+		_check(name + "Next doesn't work while it does", _last_read(screen), "sums")
+		var could_go_on: bool = false
+		while screen.is_counting:
+			could_go_on = could_go_on or not screen.send_button.disabled
+			await process_frame
+		if case == "last":
+			_check(name + "at the end of your life the health goes right away, without Next, and the day is over",
+				[could_go_on, run.life["health"], days_over, _last_read(screen)], [false, 0, [true], "sums"])
+		else:
+			_check(name + "then you can hit Next", screen.send_button.disabled, false)
+			screen._send()
+			if case == "health":
+				_check(name + "Next brings the health loss", [screen.is_counting, screen.send_button.disabled, _last_read(screen)], [true, true, "sums"])
+				while screen.is_counting:
+					await process_frame
+				_check(name + "and why", [_last_read(screen), screen.send_button.disabled], ["Working reduces your health. Eat food to restore it.", false])
+				screen._send()
+			_check(name + "then it's time to go", [_last_read(screen), screen.is_ending_shift, screen.send_button.text], ["Time to go to the cafeteria.", false, "Next"])
+			screen._send()
+			_check(name + "and Next goes there", run.life["place"], "cafeteria")
+			while screen.is_leaving:
+				await process_frame
+		await process_frame
+		screen.free()
+	run.has_hunger = false
+	Engine.time_scale = 1
+	_new_life()
+
+
+# What the last turn on the screen starts with, or "sums" for what you earned.
+func _last_read(screen: Control) -> String:
+	var turn: Node = screen.text.turns.get_child(-1)
+	if turn.get_child_count() == 0:
+		return ""
+	var first: Node = turn.get_child(0)
+	return first.text if first is RichTextLabel else "sums"
 
 
 # Every day is the same, and the clock only goes on with the scene.

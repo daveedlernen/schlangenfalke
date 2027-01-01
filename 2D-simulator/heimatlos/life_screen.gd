@@ -10,6 +10,8 @@ extends Control
 
 # Your evening is over, and you go to bed, or your life is over.
 signal day_over
+# You've hit Next while end_shift() waits for it.
+signal next_hit
 
 const STATUS_HEIGHT: float = 78
 # How much room the Menu button takes up on a phone. It's in main.gd.
@@ -31,6 +33,9 @@ const BIG_BUTTON_GAP: float = 8
 const LETTER_STEP: float = 0.1
 # How many seconds you read what you think on your way out, see parting_thought() in places/life_scene.gd.
 const TIME_TO_READ: float = 3
+# In seconds: how long after the health is gone at the end of a shift you read why. The strip
+# already waits Status.AFTER before that.
+const HEALTH_NOTE_DELAY: float = 0.5
 # The letters on a label in a dark color, and how small the ones on any label can get.
 const TAG_LETTERS: Color = Color("fbf0d2")
 const SMALLEST_TAG: int = 10
@@ -71,6 +76,8 @@ var is_bedtime: bool = false
 var is_counting: bool = false
 # You're on the way to another place, and it's getting dark or light again. Nothing else works.
 var is_leaving: bool = false
+# end_shift() is going on, and Next is for that.
+var is_ending_shift: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
 # Whether you've said something since you got here.
@@ -101,7 +108,7 @@ func _ready() -> void:
 	for arrow: Button in arrows:
 		arrow.pressed.connect(_move.bind(arrow))
 	box.text_submitted.connect(func(_text: String) -> void:
-		if _can_type() or scene.is_feedback():   # Enter goes on from there
+		if _can_type() or _is_reading():   # Enter goes on from there
 			Typewriter.clack()
 		_send())
 	box.text_changed.connect(_on_typed)
@@ -238,7 +245,7 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 # Against the clock you can't, from when you hit Send until what comes next. You also can't
 # while you talk, or while everything is dark and you have to hit something else first.
 func _can_type() -> bool:
-	return not talk_button.is_talking and not is_leaving and not scene.is_feedback() and not (busy and scene.is_timed()) and needs in ["", "answer"]
+	return not talk_button.is_talking and not is_leaving and not _is_reading() and not (busy and scene.is_timed()) and needs in ["", "answer"]
 
 
 # Voice mode, unless you've brought the box back.
@@ -277,7 +284,7 @@ func _send() -> void:
 	if is_bedtime:
 		day_over.emit()
 		return
-	if scene.is_feedback():
+	if _is_reading():
 		if not is_counting:
 			_next()
 		return
@@ -336,14 +343,14 @@ func _send() -> void:
 			status.show_meal(false, 0)
 	else:
 		await _write(output, sentence, had_mistake, result)
-		if scene.is_feedback():
+		if _is_reading():
 			_show_life()
 			layout(wide)
 		else:
 			_finish_turn(turn)
 		if has_eaten:
 			status.show_meal(Run.life["health"] > health, scene.sound_left())
-			if scene.is_feedback():
+			if _is_reading():
 				_wait_for_status()
 	_set_busy(false)
 
@@ -390,15 +397,22 @@ func _new_turn(sentence: String) -> VBoxContainer:
 	return turn
 
 
+# There's only something to read, and you hit Next to go on.
+func _is_reading() -> bool:
+	return is_ending_shift or scene.is_feedback()
+
+
 # You've read the feedback, or whatever else there was.
 func _next() -> void:
-	var was_result: bool = scene.is_result()
-	if not was_result and not scene.leads_to().is_empty():
+	if is_ending_shift:
+		next_hit.emit()
+		return
+	if not scene.leads_to().is_empty():
 		Run.go(scene.leads_to())
 		_leave_place()
 		return
 	if scene.go_on():
-		if was_result or scene.is_feedback():
+		if _is_reading():
 			_add_next(text.new_turn(), scene.what_is_next())
 		_show_life()
 		layout(wide)
@@ -420,7 +434,7 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 
 # You can't move around while anything else is going on.
 func _can_move() -> bool:
-	return not (busy or is_leaving or is_bedtime or popup.visible or talk_button.is_talking or scene.is_feedback()) and needs in ["", "arrow", "shortcut"]
+	return not (busy or is_leaving or is_bedtime or popup.visible or talk_button.is_talking or _is_reading()) and needs in ["", "arrow", "shortcut"]
 
 
 # You've tapped an arrow, and see another room of the same place.
@@ -449,6 +463,17 @@ func _on_picture_input(event: InputEvent) -> void:
 
 
 func _take_shortcut(place: String) -> void:
+	var phrase: String = scene.vest_phrase()
+	if not phrase.is_empty():
+		is_leaving = true   # so that Next only does what's below
+		scene.set_speaking(true)
+		text.clear()
+		text.new_turn()   # the list can't be laid out with nothing in it
+		layout(wide)
+		bubble.say(phrase, true)
+		await send_button.pressed
+		is_leaving = false
+		scene.set_speaking(false)
 	var thought: String = scene.parting_thought()
 	if not thought.is_empty():
 		is_leaving = true
@@ -465,6 +490,7 @@ func _take_shortcut(place: String) -> void:
 		if is_typing:
 			_stop_typing()
 		_set_box("")
+		bubble.hide()
 		_leave_place()
 		return
 	text.clear()
@@ -553,30 +579,56 @@ func _close_menus() -> void:
 
 # Something happened by itself, like someone coming in.
 func _go_on() -> void:
-	var result: Dictionary = scene.take_result()
-	if not result.is_empty():
-		_show_result(result)
-		return
-	_add_next(text.new_turn(), scene.what_is_next())
-	_show_life()
-	layout(wide)
+	_read(scene.what_is_next())
 
 
-# Your shift is over. You see what you earned until you hit Next, unless it was the end of your life.
-func _show_result(result: Dictionary) -> void:
+# Your shift is over. Everything that comes of it happens here, one step after the other:
+#   1. You read that it's over. The strip still shows your money and health from before.
+#   2. Once you hit Next, you're paid. You see what you earned and the money come in.
+#   3. Once you hit Next, you see the health that the shift took, and then read why. Without
+#      hunger only, because with it a shift takes none.
+#   4. Once you hit Next, you read what's next, like going to the cafeteria.
+# At the end of your life there's no Next after 2. You see the health go right away, and that's all.
+func end_shift() -> void:
+	is_ending_shift = true
+	_read("Your shift is over.")
+	await next_hit
+	var result: Dictionary = scene.pay_out()
 	text.add_sums(text.new_turn(), result["rows"], result["earned"])
 	_show_life()
 	layout(wide)
-	status.show_shift(result["earned"], not Run.has_hunger)
+	status.show_earnings(result["earned"], not Run.has_hunger)
 	await _wait_for_status()
 	if Run.is_over():
+		status.show_health_loss()
+		await _wait_for_status()
 		day_over.emit()
+		return
+	if not Run.has_hunger:
+		await next_hit
+		status.show_health_loss()
+		await _wait_for_status(HEALTH_NOTE_DELAY, _read.bind(scene.health_note()))
+	await next_hit
+	is_ending_shift = false
+	_read(scene.what_is_next())
 
 
-func _wait_for_status() -> void:
+# Something new to read, on a turn of its own.
+func _read(line: String) -> void:
+	_add_next(text.new_turn(), line)
+	_show_life()
+	layout(wide)
+
+
+# "then" comes after "wait" more seconds, while you still can't hit Next.
+func _wait_for_status(wait: float = 0, then: Callable = Callable()) -> void:
 	is_counting = true
 	send_button.disabled = true
 	await status.finished
+	if wait > 0:
+		await get_tree().create_timer(wait).timeout
+	if then.is_valid():
+		then.call()
 	is_counting = false
 	send_button.disabled = busy
 
@@ -617,6 +669,7 @@ func _open_place() -> void:
 	scene = load(LifeScene.file_now()).instantiate()
 	scene.went_on.connect(_go_on)
 	scene.stopped.connect(_stop)
+	scene.shift_over.connect(end_shift)
 	talk_button.talk_language = scene.input_language()
 	picture.add_child(scene)
 	_close_menus()
@@ -730,7 +783,7 @@ func layout(is_wide: bool) -> void:
 	text.set_wide(wide)
 	side.visible = wide
 	behind_menu.visible = wide
-	var is_feedback: bool = scene.is_feedback()
+	var is_feedback: bool = _is_reading()
 	send_button.text = "Go to bed" if is_bedtime else "Next" if is_feedback else "Send" if wide or is_timed else "↑"
 	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
 	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed or is_feedback else 24)
@@ -874,7 +927,7 @@ func _layout_bottom(part: Rect2) -> void:
 	var middle: Vector2 = part.get_center() - Vector2(0, 5)
 	var button_size: float = minf(BIG_BUTTON_SIZE, part.size.y - BIG_BUTTON_GAP * 2)
 	for other: Control in [equalizer, keyboard_button, send_button]:
-		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed() and not scene.is_feedback():
+		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed() and not _is_reading():
 			continue
 		var nearest: Vector2 = middle.clamp(other.position, other.position + other.size)
 		button_size = minf(button_size, (middle.distance_to(nearest) - BIG_BUTTON_GAP) * 2)

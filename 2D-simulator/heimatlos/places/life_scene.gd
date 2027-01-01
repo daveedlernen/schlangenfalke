@@ -18,6 +18,8 @@ signal went_on
 # There's something new to read first, in the popup from introduction(), and until then it doesn't
 # go on.
 signal stopped
+# The shift is over. end_shift() in life_screen.gd shows what comes of it, and that's when you're paid.
+signal shift_over
 
 # The part of a room that's always on a wide screen, the same for every place. A phone is
 # narrower, so there every place has its own part, with what matters. That starts above the
@@ -278,15 +280,15 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
-# Something is over that you see on the strip with your money and your health: { "rows",
-# "earned" }, see sum_list.gd. Otherwise it's {}, and it's only there once.
-func take_result() -> Dictionary:
+# After shift_over: you're paid for the shift, and it takes health, see end_shift() in run.gd. Returns
+# what you read about it: { "rows", "earned" }, see sum_list.gd.
+func pay_out() -> Dictionary:
 	return {}
 
 
-# Whether you're reading that. It stays until you hit Next.
-func is_result() -> bool:
-	return false
+# What you read once the shift has taken your health.
+func health_note() -> String:
+	return ""
 
 
 # What you read after that, like the next customer coming in.
@@ -322,6 +324,14 @@ func shortcuts() -> Array[Dictionary]:
 
 
 # What you still read for a moment when you've tapped one of them, before you go, or "".
+func vest_phrase() -> String:
+	return ""
+
+
+func set_speaking(_speaking: bool) -> void:
+	pass
+
+
 func parting_thought() -> String:
 	return ""
 
