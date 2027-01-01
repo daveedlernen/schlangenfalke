@@ -3,9 +3,9 @@ extends Control
 # with a page where you pick something: an opening, a world, a life or a scene. The Menu
 # button is here because it's on every screen.
 #
-# The Menu, its panel and the dimming have a z_index of 10 in main.tscn. The things
+# The Menu, its panel and the dimming have a z_index of 14 in main.tscn. The things
 # in a scene use 1 to 6, and would be drawn on top of the Menu otherwise. The page with
-# the typewriters has 11, because it covers everything.
+# the typewriters has 15, because it covers everything.
 
 const MAIN_MENU: PackedScene = preload("res://menu/main_menu.tscn")
 const MENU_PAGE: PackedScene = preload("res://menu/menu_page.tscn")
@@ -15,6 +15,9 @@ const SCHLANGENFALKE_THEME: Theme = preload("res://schlangenfalke/theme.tres")
 const TEXT_SIMULATOR: PackedScene = preload("res://text_simulator/text_simulator.tscn")
 const TEXT_SIMULATOR_THEME: Theme = preload("res://text_simulator/theme.tres")
 const LIFE_SCREEN: PackedScene = preload("res://heimatlos/life_screen.tscn")
+const LEVEL_PAGE: PackedScene = preload("res://heimatlos/level_page.tscn")
+const MODE_PAGE: PackedScene = preload("res://heimatlos/mode_page.tscn")
+const START_GATE: PackedScene = preload("res://heimatlos/start_gate.tscn")
 const LIFE_PAGE: PackedScene = preload("res://heimatlos/life_page.tscn")
 const DEBUG: GDScript = preload("res://heimatlos/debug.gd")
 const HEIMATLOS_THEME: Theme = preload("res://heimatlos/theme.tres")
@@ -81,10 +84,6 @@ func show_main_menu() -> void:
 	menu.heimatlos_picked.connect(show_lives)
 	menu.simulator_picked.connect(show_scenes)
 	menu.debug_picked.connect(show_debug_list)
-	# The key prompt covers everything, so the Menu waits until it's gone.
-	menu.prompt_changed.connect(func(open: bool) -> void:
-		menu_button.disabled = open
-		menu_button.modulate = Color(0.45, 0.45, 0.45) if open else Color.WHITE)
 	_show(menu, null, true)
 	main_menu_row.hide()
 
@@ -136,8 +135,32 @@ func show_lives() -> void:
 	_show(page, HEIMATLOS_THEME, true)
 
 
+# Before the first page of a life, you pick whether you know any German, then voice or text, and then
+# you say or type "Start Game", or "Spiel starten".
 func show_new_life() -> void:
-	_show_life_page().show_new_life()
+	var page: Control = LEVEL_PAGE.instantiate()
+	page.picked.connect(_show_modes)
+	_show(page, HEIMATLOS_THEME, false)
+
+
+func _show_modes(knows_german: bool) -> void:
+	var page: Control = MODE_PAGE.instantiate()
+	page.picked.connect(func(is_voice: bool) -> void:
+		Settings.voice_mode = is_voice
+		Settings.save()
+		_show_picked()
+		_show_start_gate(knows_german))
+	_show(page, HEIMATLOS_THEME, false)
+
+
+func _show_start_gate(knows_german: bool) -> void:
+	var gate: Control = START_GATE.instantiate()
+	gate.knows_german = knows_german
+	gate.passed.connect(func() -> void:
+		var page: Control = _show_life_page()
+		page.knows_german = knows_german
+		page.show_new_life())
+	_show(gate, HEIMATLOS_THEME, false)
 
 
 # Goes on wherever the life is: in one of its places, or in bed, or it's over.
@@ -156,6 +179,7 @@ func show_life() -> void:
 func _show_life_page() -> Control:
 	var page: Control = LIFE_PAGE.instantiate()
 	page.life_goes_on.connect(show_life)
+	page.wants_new_life.connect(show_new_life)
 	_show(page, HEIMATLOS_THEME, false)
 	return page
 

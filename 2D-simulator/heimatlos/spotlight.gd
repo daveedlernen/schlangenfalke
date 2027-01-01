@@ -2,8 +2,11 @@ extends ColorRect
 # Makes everything dark except for what you need next, and until you've used that, nothing else works.
 # See tip() in places/life_scene.gd.
 #
-# It has a z_index of 12 in life_screen.tscn, above the Menu and everything else, and what stays
-# bright is above that.
+# It has a z_index of 12 in life_screen.tscn, above everything else in a life, and what stays bright
+# is above that. The Menu always works, so in main.tscn it's above both and in the group "menu".
+
+# Something was pressed, before it's clear whether that works. It can also get light again first.
+signal pressed(event: InputEvent)
 
 const BRIGHT: int = 13
 
@@ -36,13 +39,15 @@ func show_only(new_parts: Array, new_working: Array = [], new_keys: Keys = Keys.
 	visible = not parts.is_empty()
 
 
-# The Menu is on another screen, so covering it isn't enough.
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed():
 		return
+	pressed.emit(event)
+	if not visible:
+		return
 	var is_allowed: bool = keys == Keys.ALL or keys == Keys.ENTER and event.is_action("ui_text_submit")
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
-		is_allowed = working.any(func(part: Control) -> bool:
+		is_allowed = (working + get_tree().get_nodes_in_group("menu")).any(func(part: Control) -> bool:
 			return part.is_visible_in_tree() and part.get_global_rect().has_point(event.position))
 	if not is_allowed:
 		get_viewport().set_input_as_handled()

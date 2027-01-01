@@ -20,8 +20,8 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="Dim" type="ColorRect" parent="Area"]
-z_index = 10
+[node name="Dim" type="ColorRect" parent="Area" groups=["menu"]]
+z_index = 14
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -29,8 +29,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.047, 0.047, 0.07, 0.55)
 
-[node name="MenuButton" type="Button" parent="Area"]
-z_index = 10
+[node name="MenuButton" type="Button" parent="Area" groups=["menu"]]
+z_index = 14
 layout_mode = 0
 theme_type_variation = &"TopButton"
 toggle_mode = true
@@ -61,8 +61,8 @@ offset_right = 18.0
 offset_bottom = 14.0
 mouse_filter = 2
 
-[node name="MenuPanel" type="PanelContainer" parent="Area"]
-z_index = 10
+[node name="MenuPanel" type="PanelContainer" parent="Area" groups=["menu"]]
+z_index = 14
 visible = false
 layout_mode = 0
 
@@ -288,8 +288,8 @@ theme_type_variation = &"RowButton"
 text = "Main menu"
 alignment = 0
 
-[node name="Picker" type="PanelContainer" parent="Area"]
-z_index = 10
+[node name="Picker" type="PanelContainer" parent="Area" groups=["menu"]]
+z_index = 14
 visible = false
 layout_mode = 0
 
@@ -297,7 +297,7 @@ layout_mode = 0
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="TypewriterPage" parent="Area" instance=ExtResource("2")]
-z_index = 11
+[node name="TypewriterPage" parent="Area" groups=["menu"] instance=ExtResource("2")]
+z_index = 15
 visible = false
 layout_mode = 1

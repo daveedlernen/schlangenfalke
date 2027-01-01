@@ -5,15 +5,25 @@
 [ext_resource type="Texture2D" path="res://heimatlos/images/kitchen_night.png" id="kitchen_night"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/living_day.png" id="living_day"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/living_night.png" id="living_night"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/foyer_day.png" id="foyer_day"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/foyer_night.png" id="foyer_night"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/fridge_open.png" id="fridge_open"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/fridge_closed.png" id="fridge_closed"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/pan.png" id="pan"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/steam.png" id="steam"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/vest.png" id="vest"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/shopping_bag.png" id="shopping_bag"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/cat.png" id="cat"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/book.png" id="book"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_kitchen.png" id="heimatlos_kitchen"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_living.png" id="heimatlos_living"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_store.png" id="heimatlos_store"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_sneakers.wav" id="sneakers"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_hard_heels.wav" id="hard_heels"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_heavy_boots.wav" id="heavy_boots"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_pixel_steps.wav" id="pixel_steps"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_squeaky_soles.wav" id="squeaky_soles"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_slippers.wav" id="slippers"]
 
 [node name="Home" type="Node2D"]
 texture_filter = 1
@@ -22,8 +32,11 @@ kitchen_by_day = ExtResource("kitchen_day")
 kitchen_by_night = ExtResource("kitchen_night")
 living_room_by_day = ExtResource("living_day")
 living_room_by_night = ExtResource("living_night")
+foyer_by_day = ExtResource("foyer_day")
+foyer_by_night = ExtResource("foyer_night")
 fridge_open = ExtResource("fridge_open")
 fridge_closed = ExtResource("fridge_closed")
+footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
 
 [node name="Room" type="Sprite2D" parent="."]
 position = Vector2(-112, -68)
@@ -62,11 +75,6 @@ vframes = 2
 
 [node name="LivingRoom" type="Node2D" parent="."]
 
-[node name="Vest" type="Sprite2D" parent="LivingRoom"]
-position = Vector2(73, 9)
-texture = ExtResource("vest")
-centered = false
-
 [node name="Cat" type="Sprite2D" parent="LivingRoom"]
 position = Vector2(13, 19)
 texture = ExtResource("cat")
@@ -83,3 +91,25 @@ texture = ExtResource("heimatlos_living")
 centered = false
 hframes = 2
 vframes = 3
+
+[node name="Foyer" type="Node2D" parent="."]
+
+[node name="Vest" type="Sprite2D" parent="Foyer"]
+position = Vector2(5, 11)
+texture = ExtResource("vest")
+centered = false
+
+[node name="ShoppingBag" type="Sprite2D" parent="Foyer"]
+position = Vector2(36, 11)
+texture = ExtResource("shopping_bag")
+centered = false
+
+[node name="Heimatlos" type="Sprite2D" parent="Foyer"]
+position = Vector2(8, 24)
+texture = ExtResource("heimatlos_store")
+centered = false
+hframes = 2
+vframes = 2
+frame = 2
+
+[node name="FootstepSound" type="AudioStreamPlayer" parent="."]

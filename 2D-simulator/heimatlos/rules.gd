@@ -2,20 +2,23 @@ class_name Rules
 # The rules for the greeter. They get harder from level 1 to level 4:
 #   1  hello to everyone who comes in
 #   2  and goodbye to everyone who leaves
-#   3  and a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
-#   4  and one for whoever wears one certain thing, like "Schöner Rucksack!"
-# Any hello and any goodbye is right. A compliment has to be one of the ways() to say it, in
-# exactly those words.
+#   3  and extra money for a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
+#   4  and for whoever wears one certain thing, like "Schöner Rucksack!"
+# Any hello and any goodbye is right, whatever someone wears. A compliment has to be one of the
+# ways() to say it, alone or with a hello or a goodbye. If you know some German, it can also be one of
+# your own that names the thing, see names_thing_of().
 #
 # Which thing that is, is by chance, and it stays the same for a whole life, see roll(). So
 # this file has no rules for a life itself. Run.life["rules"] has them.
 
 const LAST_LEVEL: int = 4
+# Up to this level the timer only has half as long.
+const LAST_SHORT_LEVEL: int = 2
 # The levels of your first shifts. A shift with two of them has one for each half, and between
 # them the time stands still while you read the new rule. Every shift after these has the last
 # level all the way through.
 const SHIFTS: Array[Array] = [[1, 2], [3, 4]]
-# From this level on, it matters what someone wears.
+# From this level on, there's extra money for what someone wears.
 const FIRST_WITH_THINGS: int = 3
 # And from this one on, there's also the one thing.
 const FIRST_WITH_ITEM: int = 4
@@ -38,6 +41,21 @@ const ITEM_WAYS: Dictionary = {
 	"der": ["Schöner %s!", "Toller %s!", "Ich liebe deinen %s!"],
 	"die": ["Schöne %s!", "Tolle %s!", "Ich liebe deine %s!"],
 	"das": ["Schönes %s!", "Tolles %s!", "Ich liebe dein %s!"],
+}
+# What you can call these things in a compliment of your own. A longer word for one ends like this too,
+# like "Baskenmütze" or "Handtasche".
+const NAMES: Dictionary = {
+	"hat": ["Hut", "Mütze", "Kappe"], "backpack": ["Rucksack"], "handbag": ["Tasche"], "skateboard": ["Skateboard"],
+}
+
+# What you read in a tutorial if you know some German.
+const YOUR_OWN_WAY: String = "Check the phrasebook for suggestions, but try saying it your own way!"
+const MORE_SUGGESTIONS: String = "Check the phrasebook for more suggestions."
+# And what everyone reads.
+const HELLO: String = "A customer is coming in, greet them by saying hello."
+const GOODBYE: String = "A customer is leaving, say goodbye to them."
+const TIMER: Dictionary = {
+	"text": "You have 30 seconds to say hello to as many customers as you can.", "says": "", "needs": "next",
 }
 
 
@@ -99,13 +117,30 @@ static func ways(thing: String) -> Array:
 	return ITEM_WAYS[about["article"]].map(func(way: String) -> String: return way % about["noun"])
 
 
-# The compliments for someone, or none if any hello or goodbye will do.
+# Every compliment there is, also the ones that nobody pays extra for in this life.
+static func all_ways() -> Array:
+	var result: Array = HAT_WAYS.duplicate()
+	for thing: String in ITEMS:
+		result.append_array(ways(thing))
+	return result
+
+
+# The compliments that someone pays extra for, or none.
 static func ways_for(person: Dictionary) -> Array:
 	if has_things() and has_hat(person):
 		return HAT_WAYS
 	if has_item() and item() in person.get("wears", []):
 		return ways(item())
 	return []
+
+
+# Whether a sentence names what someone pays extra for, like "Dein Hut ist schön!"
+static func names_thing_of(person: Dictionary, sentence: String) -> bool:
+	if ways_for(person).is_empty():
+		return false
+	var names: Array = NAMES["hat" if has_hat(person) else item()]
+	return Array(_letters(sentence).split(" ")).any(func(word: String) -> bool:
+		return names.any(func(thing: String) -> bool: return word.ends_with(_letters(thing))))
 
 
 # Whether a sentence is one of these phrases and nothing more.
@@ -117,6 +152,27 @@ static func says(sentence: String, phrases: Array) -> bool:
 static func has_one_of(sentence: String, phrases: Array) -> bool:
 	return phrases.any(func(phrase: String) -> bool:
 		return (" %s " % _letters(phrase)) in (" %s " % _letters(sentence)))
+
+
+# Whether a sentence is only these phrases, in any order.
+static func is_made_of(sentence: String, phrases: Array) -> bool:
+	var rest: String = _letters(sentence)
+	for phrase: String in phrases:
+		rest = rest.replace(_letters(phrase), "")
+	return rest.strip_edges().is_empty()
+
+
+# The same sentence with a "!" at the end of everything that has one of these phrases in it, like
+# "Hallo! Super Hut!" for "Hallo. Super Hut" A "?" only stays if it isn't right after one of them.
+static func as_exclamations(sentence: String, phrases: Array) -> String:
+	var result: String = ""
+	for part: RegExMatch in RegEx.create_from_string("[^.!?…]+[.!?…]*").search_all(sentence):
+		var words: String = part.get_string().rstrip(".!?… ")
+		var ends_with_one: bool = phrases.any(func(phrase: String) -> bool:
+			return (" " + _letters(result + words)).ends_with(" " + _letters(phrase)))
+		var is_exclamation: bool = ends_with_one or has_one_of(words, phrases) and not "?" in part.get_string()
+		result += words.rstrip(",") + "!" if is_exclamation else part.get_string()
+	return result
 
 
 # Just the words, in lowercase. The voice input writes its own punctuation. Not everyone has an
@@ -133,30 +189,56 @@ static func _letters(sentence: String) -> String:
 
 # What you learn on a level, with one customer after the other. Until it's over there's no timer,
 # and everyone who comes is someone the new rule is about. For each customer there's a tip, see
-# tip() in places/life_scene.gd, and it can also have the "phrase" that's marked in the list.
+# tip() in places/life_scene.gd. It can also have the "phrase" that's marked in the list, and what you
+# read "after" you've looked up a phrase there: { "phrase", "says" }.
 static func tutorial() -> Array[Dictionary]:
+	return _tutorial_with_german() if Run.knows_german() else _tutorial_without_german()
+
+
+# You read off everything you say for the first time.
+static func _tutorial_without_german() -> Array[Dictionary]:
 	match level():
 		1:
 			return [
-				{ "text": "A customer is coming in. Say:", "says": "Hallo!" },
-				_look_up("There are other ways to say hello.", "Say hello"),
-				{ "text": "You have 1 minute to say hello to as many customers as you can.", "says": "", "needs": "next" },
+				_greet(HELLO, { "phrase": "Say hello", "says": "Guten Tag!" }),
+				_look_up("There are multiple ways to say hello, try them all!", "Say hello"),
+				TIMER,
 			]
 		2:
 			return [
-				{ "text": "A customer is leaving. Say:", "says": "Tschüss!" },
-				_look_up("There are other ways to say goodbye.", "Say goodbye"),
+				_greet(GOODBYE, { "phrase": "Say goodbye", "says": "Tschüss!" }),
+				_look_up("There are multiple ways to say goodbye, try them all!", "Say goodbye"),
 			]
 		3:
 			return [
-				{ "text": "This customer has a hat. Say:", "says": HAT_WAYS[0] },
+				{ "text": "A hat pays $%d extra. Say:" % Run.EXTRA_WAGE, "says": HAT_WAYS[0] },
 				{ "text": "Remember, you can find other ways to say it in the phrasebook.", "says": "" },
 			]
-	return [{ "text": "This customer has a %s. Say:" % Person.THINGS[item()]["noun"], "says": ways(item())[0] }]
+	return [{ "text": "A %s pays $%d extra. Say:" % [Person.THINGS[item()]["noun"], Run.EXTRA_WAGE], "says": ways(item())[0] }]
+
+
+# You only read what to do, and find the words yourself.
+static func _tutorial_with_german() -> Array[Dictionary]:
+	match level():
+		1:
+			return [_greet(HELLO), { "text": YOUR_OWN_WAY, "says": "" }, TIMER]
+		2:
+			return [_greet(GOODBYE), { "text": MORE_SUGGESTIONS, "says": "" }]
+		3:
+			return [_compliment("hat"), { "text": MORE_SUGGESTIONS, "says": "" }]
+	return [_compliment(item())]
+
+
+static func _greet(text: String, after: Dictionary = {}) -> Dictionary:
+	return { "text": text, "says": "", "needs": "answer", "after": after }
 
 
 static func _look_up(text: String, phrase: String) -> Dictionary:
-	return { "text": text + " Check the phrasebook. Try them out!", "says": "", "needs": "phrases", "phrase": phrase }
+	return { "text": text, "says": "", "needs": "phrases", "phrase": phrase, "stays": true }
+
+
+static func _compliment(thing: String) -> Dictionary:
+	return { "text": "A %s pays $%d extra. Say something nice about it." % [thing, Run.EXTRA_WAGE], "says": "", "needs": "answer" }
 
 
 # The rulebook, as a list of parts: { "title", "rules" }. Each rule has:
@@ -170,13 +252,18 @@ static func rulebook() -> Array[Dictionary]:
 		_rule("leaves", "Say farewell to everyone who leaves."),
 	]
 	if has_things():
-		rules.append(_rule(HAT_PICTURE, "Compliment people on their hat.", HAT_WAYS[0]))
+		rules.append(_rule(HAT_PICTURE, "Compliment people on their hat for $%d extra." % Run.EXTRA_WAGE, _words_for(HAT_WAYS)))
 	if has_item():
-		rules.append(_rule(item(), "Compliment people on their %s." % Person.THINGS[item()]["noun"], ways(item())[0]))
+		rules.append(_rule(item(), "Compliment people on their %s for $%d extra." % [Person.THINGS[item()]["noun"], Run.EXTRA_WAGE], _words_for(ways(item()))))
 	rules = rules.slice(0, level())
 	for i: int in rules.size():
 		rules[i]["number"] = i + 1
 	return [{ "title": "", "rules": rules }]
+
+
+# If you know some German, you find the words yourself.
+static func _words_for(compliments: Array) -> String:
+	return "" if Run.knows_german() else compliments[0]
 
 
 static func _rule(picture: String, text: String, detail: String = "") -> Dictionary:

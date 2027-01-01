@@ -5,6 +5,8 @@ extends Control
 
 # The page is done, and the life goes on at home.
 signal life_goes_on
+# Your life is over, and you want another one.
+signal wants_new_life
 
 const GENDERS: Dictionary = { "female": "Female", "male": "Male", "nonbinary": "Non-binary" }
 const JOBS: Dictionary = { "greeter": "Greeter", "guard": "Security guard" }
@@ -21,14 +23,14 @@ const ON_PHONE: Dictionary = {
 # The pictures with Heimatlos have one half for the eyes called 50 and one for the 100 ones.
 const WITH_HEIMATLOS: Array[Texture2D] = [CELL, OFFICE]
 
-# The button that every press on the page for a new life sounds like, a little higher or lower.
-@export var knob_sounds: Array[AudioStream]
+# The button that every press on the pages for a new life sounds like, a little higher or lower.
+@export var click_sounds: Array[AudioStream]
 
 @onready var picture: Control = $Picture
 @onready var drawing: Sprite2D = $Picture/Drawing
 @onready var scroll: ScrollContainer = $Scroll
 @onready var column: VBoxContainer = $Scroll/Column
-@onready var knob: AudioStreamPlayer = $Knob
+@onready var click: AudioStreamPlayer = $Click
 
 var wide: bool = true
 
@@ -37,6 +39,8 @@ var gender: String = GENDERS.keys().pick_random()
 var eyes: int = Person.eyes_of_heimatlos(gender)
 var job: String = _roll_job()
 var stipend: bool = [true, false].pick_random()
+# You've already picked this one, see level_page.gd.
+var knows_german: bool = false
 
 
 func _roll_job() -> String:
@@ -59,17 +63,17 @@ func show_new_life() -> void:
 		button.custom_minimum_size.y = 46
 		button.add_theme_font_size_override("font_size", 15)
 		button.pressed.connect(func() -> void:
-			_play_knob()
+			_play_click()
 			_pick_gender(which))
 		choices.add_child(button)
 	_add_button("Start this life", func() -> void:
-		_play_knob()
+		_play_click()
 		show_release())
 
 
-func _play_knob() -> void:
-	knob.stream = knob_sounds.pick_random()
-	knob.play()
+func _play_click() -> void:
+	click.stream = click_sounds.pick_random()
+	click.play()
 
 
 func _pick_gender(which: String) -> void:
@@ -94,10 +98,11 @@ func show_release() -> void:
 		stipend = not stipend
 		show_release())
 	_add_row(card, "Currency", "Ausdollar (AUSD)")
-	_add_row(card, "Gesundheit", "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
+	_add_row(card, Run.health_name(knows_german), "%d of %d" % [Run.START_HEALTH, Run.MAX_HEALTH])
 	_add_row(card, "Bonus", "None")
 	_add_button("Sign and leave", func() -> void:
-		Run.new_life(gender, job, stipend, eyes)
+		LastingSound.play_one_of(click_sounds, get_tree())
+		Run.new_life(gender, job, stipend, eyes, knows_german)
 		life_goes_on.emit())
 
 
@@ -118,16 +123,17 @@ func show_day_over() -> void:
 	_add_row(money, "Money now", "$%d" % life["money"])
 
 	var night: VBoxContainer = _add_card()
+	var health: String = Run.health_name()
 	if Run.has_hunger:
 		_add_row(night, "Hunger", "%d of %d" % [life["hunger"], Run.MAX_HUNGER])
 	if Run.is_hungry_night():
-		_add_row(night, "You go to bed hungry", "− 1 Gesundheit")
+		_add_row(night, "You go to bed hungry", "− 1 " + health)
 	else:
 		if today["cat"] and Run.has_comfort:
-			_add_row(night, "Evening with the cat", "+ 1 Gesundheit")
+			_add_row(night, "Evening with the cat", "+ 1 " + health)
 		if today["book"] and Run.has_comfort:
-			_add_row(night, "Evening with the book", "+ 1 Gesundheit")
-	_add_row(night, "Gesundheit", "%d of %d" % [Run.health_after_night(), Run.MAX_HEALTH])
+			_add_row(night, "Evening with the book", "+ 1 " + health)
+	_add_row(night, health, "%d of %d" % [Run.health_after_night(), Run.MAX_HEALTH])
 
 	_add_button("Go to sleep", func() -> void:
 		var days: int = Run.sleep()
@@ -139,11 +145,7 @@ func show_day_over() -> void:
 
 func show_life_over(days: int = Run.life["day"]) -> void:
 	_start_page(HOME, "You lived %d %s." % [days, "day" if days == 1 else "days"], &"StoryTitle")
-	_add_button("New life", func() -> void:
-		_pick_gender(GENDERS.keys().pick_random())
-		job = _roll_job()
-		stipend = [true, false].pick_random()
-		show_new_life())
+	_add_button("New life", func() -> void: wants_new_life.emit())
 
 
 # The parts of a page
@@ -204,7 +206,9 @@ func _add_row(card: VBoxContainer, row_name: String, value: String, change: Call
 		button.text = "Change"
 		button.custom_minimum_size.y = 44
 		button.add_theme_font_size_override("font_size", 14)
-		button.pressed.connect(change)
+		button.pressed.connect(func() -> void:
+			_play_click()
+			change.call())
 		row.add_child(button)
 
 

@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/start_gate.gd" id="1"]
+[ext_resource type="Script" path="res://heimatlos/equalizer.gd" id="2"]
+[ext_resource type="Script" path="res://heimatlos/talk_button.gd" id="3"]
+[ext_resource type="Script" path="res://heimatlos/keyboard_button.gd" id="4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_two_notes_up.wav" id="two_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_three_notes_up.wav" id="three_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_soft_bell.wav" id="soft_bell"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_coin_in_the_till.wav" id="coin_in_the_till"]
+
+[node name="StartGate" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("soft_bell"), ExtResource("coin_in_the_till")])
+
+[node name="Paper" type="PanelContainer" parent="."]
+layout_mode = 0
+theme_type_variation = &"NotePanel"
+
+[node name="Lines" type="VBoxContainer" parent="Paper"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="How" type="Label" parent="Paper/Lines"]
+layout_mode = 2
+theme_type_variation = &"PhraseName"
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="Sentence" type="Label" parent="Paper/Lines"]
+layout_mode = 2
+theme_type_variation = &"PopupTitle"
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+
+[node name="Error" type="Label" parent="."]
+layout_mode = 0
+theme_type_variation = &"PhraseName"
+theme_override_colors/font_color = Color(1, 0.4549, 0.4, 1)
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Bottom" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+color = Color(0.0588, 0.0314, 0.0431, 1)
+
+[node name="Equalizer" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="Sentence" type="LineEdit" parent="."]
+layout_mode = 0
+theme_override_colors/font_placeholder_color = Color(0.5412, 0.502, 0.5137, 1)
+caret_blink = true
+keep_editing_on_text_submit = true
+
+[node name="Talk" type="Button" parent="."]
+layout_mode = 0
+focus_mode = 0
+theme_type_variation = &"SendButton"
+script = ExtResource("3")
+
+[node name="Keyboard" type="Button" parent="."]
+visible = false
+layout_mode = 0
+focus_mode = 0
+theme_type_variation = &"SendButton"
+script = ExtResource("4")
+
+[node name="Send" type="Button" parent="."]
+layout_mode = 0
+focus_mode = 0
+theme_type_variation = &"SendButton"

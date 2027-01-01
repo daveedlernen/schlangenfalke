@@ -18,6 +18,8 @@ const SHELVES_SIDE: Rect2 = Rect2(28, -8, 69, 75)
 const IN_HAND: Rect2 = Rect2(17, 47, 12, 5)
 const ON_FLOOR: Rect2 = Rect2(75, 52, 20, 6)
 const TOTAL_AT: Dictionary = { true: Vector2(23, 55), false: Vector2(85, 62) }
+# What takes you home, with everything in your basket.
+const PAYING: String = "Ich möchte bezahlen."
 
 
 func _init() -> void:
@@ -46,6 +48,7 @@ func phrases() -> Array[Dictionary]:
 		result.append(_phrase("Take something", ["Ich nehme den …", "Ich nehme die …", "Ich nehme das …"]))
 	if not Run.life["basket"].is_empty():
 		result.append(_phrase("Put something back", ["Ich lege den … zurück.", "Ich lege die … zurück.", "Ich lege das … zurück."]))
+	result.append(_phrase("Check out", [PAYING], _about_going_to("home")))
 	result.append_array(_phrases_for_going_to(["cafeteria", "interview", "home"]))
 	return result
 
@@ -78,11 +81,11 @@ func line(result: Dictionary, had_mistake: bool) -> String:
 
 
 func opening() -> String:
-	return "You take a basket and look at the shelves. You have $%d." % Run.life["money"]
+	return ("You take a basket and look at the shelves. You have $%d.\n%s" % [Run.life["money"], what_is_next()]).strip_edges()
 
 
 func what_is_next() -> String:
-	return ""
+	return "When you're ready to check out, say „%s“" % PAYING if Run.life["day"] == 1 else ""
 
 
 func describe() -> PackedStringArray:

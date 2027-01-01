@@ -48,10 +48,14 @@ layout_mode = 0
 theme_type_variation = &"MeterLabel"
 text = "Hunger"
 
-[node name="Gesundheit" type="Label" parent="."]
+[node name="Health" type="Label" parent="."]
 layout_mode = 0
 theme_type_variation = &"MeterLabel"
-text = "Gesundheit"
+text = "Health"
+
+[node name="Bars" type="Control" parent="."]
+layout_mode = 0
+mouse_filter = 2
 
 [node name="Bite" type="AudioStreamPlayer" parent="."]
 

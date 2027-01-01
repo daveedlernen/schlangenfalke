@@ -1,6 +1,6 @@
 extends Node
 # The life you're in: the day, the clock, your money, your hunger, your energy, your
-# Gesundheit and what you own. The numbers of the game are at the top of this file, except
+# health and what you own. The numbers of the game are at the top of this file, except
 # for the food, which is in food.gd. Only this file changes a life. A place asks whether something is allowed, and then
 # tells this file that you did it.
 
@@ -19,18 +19,23 @@ const MORNING_TIME: String = "06:00"
 const TIMES: Dictionary = {
 	"work": "10:00", "cafeteria": "14:00", "store": "15:00", "home": "18:00", "bed": "18:00",
 }
-# Where you go from each place. From home it's work in the morning and bed in the evening.
+# Where you go from each place, see next_place(). From home it's work in the morning and bed in the
+# evening.
 const NEXT: Dictionary = { "work": "cafeteria", "cafeteria": "store", "store": "home" }
-# On your first day as a greeter you go back to work after the cafeteria, and only then to the store.
+# As a greeter you go back to work after the cafeteria, and only then to the store.
 const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
 # The end of the midday block is lunch, or two more customers.
 const LUNCH_SENTENCES: int = 2
 # The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
 const SHIFT_SECONDS: float = 120
+# The same for a shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
+const SHORT_SHIFT_SECONDS: float = 60
 
-const STIPEND: int = 1
+const STIPEND: int = 2
 # What a customer who got the right words pays you.
 const WAGES: Dictionary = { "greeter": 1, "guard": 1, "cashier": 2 }
+# And what a compliment that fits brings the greeter on top of that.
+const EXTRA_WAGE: int = 1
 
 const START_HUNGER: int = 4
 const BLOCK_HUNGER: int = 2
@@ -39,7 +44,7 @@ const MAX_HUNGER: int = 10
 # Going to bed with more than this is a hungry night.
 const HUNGRY: int = 5
 
-const START_HEALTH: int = 3
+const START_HEALTH: int = 4
 const MAX_HEALTH: int = 5
 const BASE_ENERGY: int = 4
 const MAX_ENERGY: int = 10
@@ -70,24 +75,31 @@ var has_cashier: bool = false
 # Working through lunch. It still works too, but while this is off you can't pick it, because
 # it isn't an interesting choice yet.
 var has_overtime: bool = false
-# Every day is the same: home, work, cafeteria, store, home, bed. There's only one place to go to,
-# and sentences take no time. While this is off you go where you want, every sentence takes time,
-# places have opening hours, and you can wait.
+# Every day is the same: home, work, cafeteria, work, store, home, bed. Once you've gone to work, the
+# day takes you to the next place by itself, and sentences take no time. While this is off you go
+# where you want, every sentence takes time, places have opening hours, and you can wait.
 var has_schedule: bool = true
 # Every week, food gets more expensive and the soup fills you up less, see WEEK.
 var has_weekly_prices: bool = false
-# The cat and the book cost energy and are good for your Gesundheit. While this is off you can
+# The cat and the book cost energy and are good for your health. While this is off you can
 # still spend time with them, but it doesn't do anything.
 var has_comfort: bool = false
 # Work and most other things cost energy, and without enough of it you're too tired.
 var has_energy: bool = false
-# You get hungry during the day, and going to bed hungry takes 1 Gesundheit. While this is off, every
+# You get hungry during the day, and going to bed hungry takes 1 health. While this is off, every
 # shift as a greeter takes 1, and anything you eat gives 1 back.
 var has_hunger: bool = false
 # The job as a security guard. While this is off, everyone is a greeter.
 var has_guard: bool = false
+# Every new life has all the tutorials again. While this is off, each of them is only there once ever.
+var repeats_tips: bool = true
+# Whether the list with the phrases at home also has the book and the way to work. Both still work
+# while this is off.
+var lists_all_phrases: bool = false
 # A life from the debug list. It's never saved, and yours comes back after it.
 var is_made_up: bool = false
+# What save() has saved, or "" without a life.
+var _saved: String = ""
 
 
 func _ready() -> void:
@@ -99,8 +111,9 @@ func exists() -> bool:
 
 
 # "eyes" is 50 or 100. Without it, it's one that goes with the gender.
-func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void:
+func new_life(gender: String, job: String, stipend: bool, eyes: int = 0, with_german: bool = false) -> void:
 	life = {
+		"knows_german": with_german,   # what you picked in level_page.gd
 		"gender": gender,
 		"eyes": eyes if eyes > 0 else Person.eyes_of_heimatlos(gender),
 		"job": job,
@@ -124,12 +137,14 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 		"right": 0,
 		"overtime": false,
 		"unpaid": 0,       # what you've earned in the shift that's going on, see end_shift()
-		"greeted": 0,      # and how many customers that was
+		"greeted": 0,      # how many customers that was
+		"compliments": 0,  # and how many of them paid extra
 		"shifts": 0,       # how many you've started
 		"rules": Rules.roll(),
-		# Which of the greeter's tips you don't need anymore. They're only there once ever, and not
-		# once in every life. A life from the debug list has all of them.
-		"tips": [] if is_made_up else Array(Settings.tips),
+		# Which tips you don't need anymore. A life from the debug list always has all of them.
+		"tips": [] if is_made_up or repeats_tips else Array(Settings.tips),
+		"listed": [],      # the names of the phrases you've seen in the list
+		"looked_up": [],   # and of the ones you've clicked there
 		"person": {},      # who's in front of you at work
 		"today": {},
 	}
@@ -137,16 +152,28 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0) -> void
 	save()
 
 
+# Whether you know some German. Without any, you read off everything you say for the first time. With
+# some, the game's texts only tell you what to do, and more of your own German counts. A life from
+# before you could pick that goes on without.
+func knows_german() -> bool:
+	return life.get("knows_german", false)
+
+
+# What your health is called.
+func health_name(in_german: bool = knows_german()) -> String:
+	return "Gesundheit" if in_german else "Health"
+
+
 func start_made_up_life(job: String) -> void:
 	is_made_up = true
 	new_life("nonbinary", job, true)
 
 
+# Your own life, as it was when you got to the place you're in. So that place starts over.
 func back_to_your_life() -> void:
-	if is_made_up:
-		is_made_up = false
-		life = {}
-		_load()
+	is_made_up = false
+	life = {}
+	_read(_saved)
 
 
 func _wake_up() -> void:
@@ -216,7 +243,7 @@ func has_second_shift() -> bool:
 
 
 func _is_second_shift_next() -> bool:
-	return (has_schedule and life["job"] == "greeter" and life["day"] == 1 and life["block"] == MIDDAY
+	return (has_schedule and life["job"] == "greeter" and life["block"] == MIDDAY
 			and life["today"]["worked"] and not has_second_shift())
 
 
@@ -421,13 +448,15 @@ func _take(from: Dictionary, item: String) -> void:
 
 # Work
 
-func earn() -> void:
-	var wage: int = WAGES[life["job"]]
+func earn(extra: int = 0) -> void:
+	var wage: int = WAGES[life["job"]] + extra
 	life["money"] += wage
 	life["today"]["earned"] += wage
 	if life["job"] == "greeter":
 		life["unpaid"] = unpaid() + wage
 		life["greeted"] = life.get("greeted", 0) + 1
+		if extra > 0:
+			life["compliments"] = life.get("compliments", 0) + 1
 
 
 # You already have this money, but you only see it once the shift is over.
@@ -435,12 +464,15 @@ func unpaid() -> int:
 	return life.get("unpaid", 0)
 
 
-# The greeter's shift is over. Returns how many customers got the right words, and what you've
-# earned with that. It takes Gesundheit, and that can be the end of your life, see is_over().
+# The greeter's shift is over. Returns how many customers got the right words, how many of them paid
+# extra for a compliment, and what you've earned with that. It takes health, and that can be the end of your life, see is_over().
 func end_shift() -> Dictionary:
-	var result: Dictionary = { "greeted": life.get("greeted", 0), "earned": unpaid() }
+	var result: Dictionary = {
+		"greeted": life.get("greeted", 0), "compliments": life.get("compliments", 0), "earned": unpaid(),
+	}
 	life["unpaid"] = 0
 	life["greeted"] = 0
+	life["compliments"] = 0
 	if not has_hunger:
 		life["health"] -= 1
 	return result
@@ -455,8 +487,16 @@ func drop_tip(tip: String) -> void:
 	if not needs_tip(tip):
 		return
 	life["tips"].append(tip)
-	if saves and not is_made_up:
-		Settings.tips = PackedStringArray(life["tips"])
+
+
+# From now on you've had them in any life.
+func _save_tips() -> void:
+	var is_new: bool = false
+	for tip: String in life.get("tips", []):
+		if not tip in Settings.tips:
+			Settings.tips.append(tip)
+			is_new = true
+	if is_new:
 		Settings.save()
 
 
@@ -538,6 +578,8 @@ func is_over() -> bool:
 # Returns how many days you lived.
 func end_life() -> int:
 	var days: int = life["day"]
+	if saves and not is_made_up:
+		_save_tips()
 	life = {}
 	save()
 	return days
@@ -554,27 +596,34 @@ func sleep() -> int:
 	return 0
 
 
-# Saving. In a browser every branch's page shares the same storage, so the name has the
-# page's folder in it.
+# Saving. It's only saved when you get to a place, together with the tips. So when you come back in
+# the middle of one, it starts over. In a browser every branch's page shares the same storage, so the
+# name has the page's folder in it.
 
 func save() -> void:
-	if not saves or is_made_up:
+	if is_made_up:
 		return
-	var text: String = "" if life.is_empty() else JSON.stringify(life)
+	_saved = "" if life.is_empty() else JSON.stringify(life)
+	if not saves:
+		return
+	_save_tips()
 	if Web.in_browser:
-		Web.save_text("localStorage", SAVED_NAME + Web.folder(), text)
+		Web.save_text("localStorage", SAVED_NAME + Web.folder(), _saved)
 		return
 	var file: FileAccess = FileAccess.open(SAVED_FILE, FileAccess.WRITE)
 	if file != null:
-		file.store_string(text)
+		file.store_string(_saved)
 
 
 func _load() -> void:
-	var text: String = ""
 	if Web.in_browser:
-		text = Web.load_text("localStorage", SAVED_NAME + Web.folder())
+		_saved = Web.load_text("localStorage", SAVED_NAME + Web.folder())
 	elif FileAccess.file_exists(SAVED_FILE):
-		text = FileAccess.get_file_as_string(SAVED_FILE)
+		_saved = FileAccess.get_file_as_string(SAVED_FILE)
+	_read(_saved)
+
+
+func _read(text: String) -> void:
 	if text.is_empty():
 		return
 	var saved: Variant = JSON.parse_string(text)

@@ -20,6 +20,8 @@ const SEATS: Array[Vector2] = [
 const BOWL_AT: Vector2 = Vector2(2, 19)
 # The SEATS right next to you.
 const NEXT_TO_YOU: Array[int] = [3, 4]
+# What you read on the first day once your neighbour has asked you something, if you know some German.
+const TIP: String = "There's no right answer here. You can say anything you want in German, in your own words!"
 # What a phone shows: you and the ones next to you.
 const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 
@@ -32,6 +34,8 @@ const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 var _sound_ends: float = 0
 # The neighbour's question comes with your soup.
 var _neighbour_asks: bool = false
+# You've answered it.
+var _has_answered: bool = false
 
 
 func _init() -> void:
@@ -74,12 +78,31 @@ func phrases() -> Array[Dictionary]:
 	return result
 
 
-# You only go to work from here for your second shift.
+func tip() -> Dictionary:
+	return { "text": TIP, "says": "", "stays": true } if _is_about_your_own_words() else {}
+
+
+# Whether your neighbour waits for an answer on your first day, and you know some German. Then anything
+# you say to them is right.
+func _is_about_your_own_words() -> bool:
+	return Run.knows_german() and Run.life["day"] == 1 and _is_open() and _has_asked() and not _has_answered
+
+
+func understand(sentence: String, changes: Array) -> Array:
+	if not _is_about_your_own_words():
+		return super(sentence, changes)
+	return [{ "node": "neighbour", "to": "talked_to" }]
+
+
+# With a schedule, the day goes on by itself once you've answered your neighbour.
+func leads_to() -> String:
+	return Run.next_place() if Run.has_schedule and _has_answered else ""
+
+
 func _places() -> Array[String]:
-	var places: Array[String] = ["store", "interview", "home"]
-	if Run.has_schedule and Run.next_place() == "work":
-		places.push_front("work")
-	return places
+	if Run.has_schedule:
+		return []
+	return ["store", "interview", "home"]
 
 
 func _is_open() -> bool:
@@ -117,6 +140,7 @@ func _order() -> String:
 
 
 func _talk() -> String:
+	_has_answered = _has_asked()
 	_tell("The player says that to the person next to them, who answers.")
 	return ""
 

@@ -66,6 +66,13 @@ func add_line(turn: VBoxContainer, line: String, color: Color, sizes: Array[int]
 	return label
 
 
+# A list with a total instead of a line, see sum_list.gd.
+func add_sums(turn: VBoxContainer, rows: Array, total: int) -> void:
+	var sums: SumList = SumList.new(rows, total)
+	turn.add_child(sums)
+	_style_line(sums)
+
+
 func add_correction(turn: VBoxContainer, sentence: String, correction: String, why: String) -> void:
 	add_line(turn, mark_changes(sentence, correction), RED, CORRECTION_SIZE, &"SansText")
 	if not why.is_empty():
@@ -112,8 +119,10 @@ func set_letters(new_letters: float) -> void:
 func _height_with(size_of_letters: float, width: float) -> float:
 	var turn: Control = turns.get_child(-1)
 	var height: float = turn.get_theme_constant("separation") * (turn.get_child_count() - 1)
-	for label: RichTextLabel in turn.get_children():
-		if label.visible:
+	for label: Control in turn.get_children():
+		if label is SumList:
+			height += label.height_with(size_of_letters, width)
+		elif label.visible:
 			# The bold letters are a bit wider, so this is never too small.
 			var font: Font = label.get_theme_font("bold_font")
 			var font_size: int = _font_size(label, size_of_letters)
@@ -126,7 +135,10 @@ func _font_size(label: RichTextLabel, size_of_letters: float) -> int:
 	return roundi(label.get_meta("sizes")[1 if wide else 0] * size_of_letters)
 
 
-func _style_line(label: RichTextLabel) -> void:
+func _style_line(label: Control) -> void:
+	if label is SumList:
+		label.set_letters(letters, wide)
+		return
 	var font_size: int = _font_size(label, letters)
 	label.add_theme_font_size_override("normal_font_size", font_size)
 	label.add_theme_font_size_override("bold_font_size", font_size)
@@ -140,7 +152,7 @@ func _show_turns() -> void:
 	for i: int in turns.get_child_count():
 		var turn: Control = turns.get_child(i)
 		turn.visible = wide or i == turns.get_child_count() - 1
-		for label: RichTextLabel in turn.get_children():
+		for label: Control in turn.get_children():
 			_style_line(label)
 
 

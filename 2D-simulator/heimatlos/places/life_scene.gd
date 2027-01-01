@@ -81,6 +81,8 @@ var _news: Array[String] = []
 var _is_free: bool = false
 # Whether you ate something with this sentence.
 var has_eaten: bool = false
+# Which place this is, see "place" in run.gd.
+var _here: String = Run.life.get("place", "")
 
 
 # The place you're in now.
@@ -197,9 +199,14 @@ func read_rulebook() -> void:
 
 # Help for the first time you do something, next to the button with the rulebook or where that
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
-# everything goes dark but that, the highlights() and what you answer with. With "needs", everything
-# else goes dark until you hit that: "phrases" for the list with the phrases, or "next" for Next,
-# with the timer. Without any help, it's {}.
+# everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
+# With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
+# "answer" for what you answer with, "phrases" for the list with the phrases, "phrasebook" for the same
+# with the highlights() bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
+# where it stays bright, "shortcut" for the first one in shortcuts(), or "health" for Next, with the bar
+# with your health. The text for those last three is next to them. With "is_at_next", the text is at
+# Next. With "stays", it's still there while the list with the phrases is open. With "is_text_bright",
+# the text and the bar with your health stay bright too. Without any help, it's {}.
 func tip() -> Dictionary:
 	return {}
 
@@ -215,6 +222,11 @@ func set_dark(now_dark: float) -> void:
 		_draw_now()
 
 
+# Whether you have the list with the phrases yet.
+func has_phrases() -> bool:
+	return true
+
+
 # The name of the one in phrases() that you're learning now, or "". It's marked in the list.
 func new_phrase() -> String:
 	return ""
@@ -228,7 +240,7 @@ func read_phrases() -> void:
 # What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
 # know better.
 # Whether what you said counts, even if the grammar check found something.
-func forgives(_sentence: String) -> bool:
+func forgives(_sentence: String, _correction: String = "") -> bool:
 	return false
 
 
@@ -238,7 +250,12 @@ func understand(_sentence: String, changes: Array) -> Array:
 
 # Whether there's only something to read, like how your words went, and you hit Next to go on.
 func is_feedback() -> bool:
-	return false
+	return not leads_to().is_empty()
+
+
+# Where Next takes you, once there's nothing left to do here. Otherwise it's "".
+func leads_to() -> String:
+	return ""
 
 
 # You've hit Next. Returns whether that was all, so no time passes and nothing else happens.
@@ -261,15 +278,57 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
-# Something is over that you see on the strip with your money and your Gesundheit: { "text",
-# "earned" }. Otherwise it's {}, and it's only there once.
+# Something is over that you see on the strip with your money and your health: { "rows",
+# "earned" }, see sum_list.gd. Otherwise it's {}, and it's only there once.
 func take_result() -> Dictionary:
 	return {}
+
+
+# Whether you're reading that. It stays until you hit Next.
+func is_result() -> bool:
+	return false
 
 
 # What you read after that, like the next customer coming in.
 func what_is_next() -> String:
 	return ""
+
+
+# Whether you know about your money yet. Until then it isn't on the strip.
+func shows_money() -> bool:
+	return true
+
+
+# Where the arrows can take you, in a place with more than one room: -1 is the room on the left, and
+# 1 the one on the right.
+func ways() -> Array[int]:
+	return []
+
+
+# You've tapped one of them. Returns what you read in the other room. It never takes any time.
+func move(_way: int) -> String:
+	return ""
+
+
+# Whether you hear your steps on the way there, and not the page that turns.
+func walks(_way: int) -> bool:
+	return false
+
+
+# What you can tap in the picture to go somewhere, instead of saying it, like
+# [{ "at": Rect2(5, 11, 10, 12), "place": "work" }].
+func shortcuts() -> Array[Dictionary]:
+	return []
+
+
+# What you still read for a moment when you've tapped one of them, before you go, or "".
+func parting_thought() -> String:
+	return ""
+
+
+# You've tapped one of them. Returns "" when you've gone there, and otherwise why not.
+func take_shortcut(place: String) -> String:
+	return _go(place)
 
 
 # The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }]. One can
@@ -327,6 +386,11 @@ func apply(changes: Array) -> Dictionary:
 	return { "happened": _news.duplicate(), "revealed": [], "refused": refused }
 
 
+# How the game reads what you said or typed, and what you see of it.
+func as_meant(sentence: String) -> String:
+	return sentence
+
+
 # What happens when the sentence had a mistake. It returns the same as apply().
 func apply_mistake() -> Dictionary:
 	has_eaten = false
@@ -348,7 +412,6 @@ func finish_turn() -> void:
 	if not _is_free and takes_time():
 		Run.use_sentence()
 	_is_free = false
-	Run.save()
 	_draw_now()
 
 
@@ -400,10 +463,7 @@ func _is_time_for(place: String) -> bool:
 func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
-		if Run.next_place() == "work" and Run.life["place"] == "cafeteria":
-			about.append("Starts at %s" % Run.SECOND_SHIFT_TIMES["work"])
-		else:
-			about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
+		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
 	elif place == "interview":
 		about.append("Starts at 14:00")
 	elif place == "home" and Run.basket_total() > 0:
@@ -484,6 +544,11 @@ func _clear(parent: Node2D) -> void:
 		old.free()
 
 
+# Once you've gone somewhere else, you still see it as you left it, until it's dark. See darkness.gd.
+func is_left() -> bool:
+	return Run.life.get("place") != _here
+
+
 func _draw_now() -> void:
-	if is_inside_tree() and Run.exists():
+	if is_inside_tree() and Run.exists() and not is_left():
 		draw()

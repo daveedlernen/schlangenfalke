@@ -88,8 +88,7 @@ const MEANS: Dictionary = {
 	"good_day": "good day, like \"Guten Tag\"",
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
-	"rule_words": "exactly the words the rulebook has for this customer",
-	"other_greeting": "hello or goodbye, or anything else to say to a customer",
+	"compliment": "a compliment about what the customer wears or carries, like \"Super Hut!\"",
 	"you_are_welcome": "you're welcome, like \"Bitte schön\", \"Gern geschehen\" or \"Kein Problem\"",
 	"price": "a price. \"number\" is what the player says, like 4 for \"Das macht vier Dollar\". Otherwise \"number\" is 0",
 	"stop": "to stop, come back or pay first, like \"Halt!\", \"Stehen bleiben!\" or \"Sie haben nicht bezahlt!\"",
@@ -111,7 +110,7 @@ const SAYS: Dictionary = {
 const PHRASES: Dictionary = {
 	"Say hello": ["Guten Tag!", "Hallo!", "Herzlich willkommen!"],
 	"Say the price": ["Das macht … Dollar.", "… Dollar, bitte."],
-	"Say goodbye": ["Auf Wiedersehen!", "Tschüss!", "Schönen Tag noch!"],
+	"Say goodbye": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!"],
 	"Say you're welcome": ["Bitte schön!", "Gern geschehen!", "Kein Problem!"],
 	"Tell them to stop": ["Halt!", "Stehen bleiben!"],
 	"Tell them not to smoke": ["Nicht rauchen!", "Rauchen verboten!", "Machen Sie die Zigarette aus!"],
@@ -123,9 +122,6 @@ const PHRASES: Dictionary = {
 # The parts of the door that are always on the screen.
 const DOOR_ON_WIDE: Rect2 = Rect2(-15, 2, 108, 78)
 const DOOR_ON_PHONE: Rect2 = Rect2(0, 0, 78, 80)
-
-# What Settings.tips has for your very first lunch break, see _has_to_eat().
-const TIP: String = "lunch"
 
 @export var greeter: Texture2D
 @export var guard: Texture2D
@@ -167,16 +163,9 @@ func _is_lunch() -> bool:
 	return Run.life["block"] == Run.MIDDAY and not _is_serving() and not Run.has_second_shift()
 
 
-# On your first day, your first lunch break is a tutorial: the time stands still until you go to
-# the cafeteria, and you can't do anything else.
-func _has_to_eat() -> bool:
-	return _is_lunch() and Run.life["day"] == 1 and Run.needs_tip(TIP)
-
-
-func tip() -> Dictionary:
-	if not _has_to_eat():
-		return {}
-	return { "text": "Remember, the phrasebook shows you where you can go and what you can do there.", "says": "" }
+# With a schedule, the day goes on by itself after a shift, unless it was the end of your life.
+func leads_to() -> String:
+	return Run.next_place() if Run.has_schedule and not _is_serving() and not Run.is_over() else ""
 
 
 # Which of the PEOPLE can come right now.
@@ -232,8 +221,8 @@ func deeds() -> Array[Dictionary]:
 		for said: String in _words():
 			result.append(_deed("customer", said, "the player tells the customer " + MEANS[said], _say.bind(said)))
 		return result
-	if _has_to_eat():
-		return _going_to(["cafeteria"])
+	if Run.has_schedule:
+		return result
 	if _is_lunch() and Run.has_overtime:
 		result.append(_deed("player", "works_on", "the player keeps working or works through lunch", _work_on))
 	result.append_array(_going_to(["cafeteria", "store", "interview", "home"]))
@@ -246,8 +235,8 @@ func phrases() -> Array[Dictionary]:
 		for phrase_name: String in SAYS[Run.life["job"]]:
 			result.append(_phrase(phrase_name, PHRASES[phrase_name]))
 		return result
-	if _has_to_eat():
-		return _phrases_for_going_to(["cafeteria"])
+	if Run.has_schedule:
+		return result
 	if _is_lunch() and Run.has_overtime:
 		result.append(_phrase("Keep working", ["Ich arbeite weiter.", "Ich mache keine Pause."], "Until 14:00"))
 	result.append_array(_phrases_for_going_to(["cafeteria", "store", "interview", "home"]))
@@ -269,7 +258,7 @@ func right_words() -> Array:
 func _say(said: String) -> String:
 	var person: Dictionary = Run.life["person"]
 	if _fits(said):
-		Run.earn()
+		Run.earn(_extra_for(said))
 		_was_right = true
 		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
 	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
@@ -279,6 +268,11 @@ func _say(said: String) -> String:
 	else:
 		_reaction = _confusion()
 	return ""
+
+
+# What the customer pays on top of your wage.
+func _extra_for(_said: String) -> int:
+	return 0
 
 
 func _fits(said: String) -> bool:
@@ -307,12 +301,6 @@ func _work_on() -> String:
 # and after that the price.
 func apply(changes: Array) -> Dictionary:
 	_reaction = ""
-	if _has_to_eat():
-		var result: Dictionary = super(changes)
-		if Run.life["place"] == "work":
-			return apply_mistake()
-		Run.drop_tip(TIP)
-		return result
 	if not _is_serving():
 		return super(changes)
 	_reaction = _confusion()
@@ -329,9 +317,6 @@ func apply(changes: Array) -> Dictionary:
 # Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
 	_reaction = _confusion() if _is_serving() else "You stay where you are."
-	if _has_to_eat():
-		_reaction = what_is_next()
-		_is_free = true
 	return super()
 
 
@@ -352,7 +337,6 @@ func finish_turn() -> void:
 			_next_person()
 	elif was_serving:
 		Run.life["person"] = {}
-	Run.save()
 	_draw_now()
 
 
@@ -371,10 +355,13 @@ func what_is_next() -> String:
 		var person: Dictionary = Run.life["person"]
 		var text: String = person["scene"]
 		return text % person["price"] if text.contains("%d") else text
-	if _is_lunch():
-		var can_work: bool = Run.has_overtime and not _has_to_eat()
-		return "It's your lunch break. You can go to the cafeteria%s." % (" or keep working" if can_work else "")
-	return "Your shift is over. Where do you go?"
+	if Run.has_schedule:
+		return "Time to go to the cafeteria." if Run.next_place() == "cafeteria" else "Time to go shopping."
+	if _is_lunch() and Run.has_overtime:
+		return "It's your lunch break. You can go to the cafeteria or keep working."
+	if Run.life["day"] == 1 and _is_lunch():
+		return "Time to go to the cafeteria."
+	return "Where do you go?"
 
 
 func describe() -> PackedStringArray:
@@ -387,6 +374,8 @@ func describe() -> PackedStringArray:
 	if _is_serving() and Run.life["person"]["kind"] == "pays":
 		lines.append("The customer has put everything on the till and waits for the player to say a price.")
 	else:
+		if not _is_serving():
+			lines.append("The player's shift is over.")
 		lines.append(what_is_next())
 	return lines
 

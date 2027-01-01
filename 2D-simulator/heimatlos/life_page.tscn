@@ -1,10 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://heimatlos/life_page.gd" id="1"]
-[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_1.wav" id="knob_1"]
-[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_2.wav" id="knob_2"]
-[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_3.wav" id="knob_3"]
-[ext_resource type="AudioStream" path="res://heimatlos/sounds/knob_4.wav" id="knob_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/thin_click_1.wav" id="thin_click_1"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/thin_click_2.wav" id="thin_click_2"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/thin_click_3.wav" id="thin_click_3"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/thin_click_4.wav" id="thin_click_4"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/thin_click_5.wav" id="thin_click_5"]
 
 [node name="LifePage" type="Control"]
 layout_mode = 3
@@ -12,7 +13,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1")
-knob_sounds = Array[AudioStream]([ExtResource("knob_1"), ExtResource("knob_2"), ExtResource("knob_3"), ExtResource("knob_4")])
+click_sounds = Array[AudioStream]([ExtResource("thin_click_1"), ExtResource("thin_click_2"), ExtResource("thin_click_3"), ExtResource("thin_click_4"), ExtResource("thin_click_5")])
 
 [node name="Picture" type="Control" parent="."]
 clip_contents = true
@@ -33,4 +34,4 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 14
 
-[node name="Knob" type="AudioStreamPlayer" parent="."]
+[node name="Click" type="AudioStreamPlayer" parent="."]

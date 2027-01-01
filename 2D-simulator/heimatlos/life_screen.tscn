@@ -15,7 +15,13 @@
 [ext_resource type="PackedScene" path="res://heimatlos/rulebook.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://heimatlos/tip.tscn" id="14"]
 [ext_resource type="Script" path="res://heimatlos/spotlight.gd" id="15"]
+[ext_resource type="Script" path="res://heimatlos/arrow_button.gd" id="16"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/page_turn.wav" id="page_turn"]
+[ext_resource type="Script" path="res://heimatlos/darkness.gd" id="darkness"]
+[ext_resource type="Shader" path="res://heimatlos/darkness.gdshader" id="darkness_shader"]
+
+[sub_resource type="ShaderMaterial" id="darkness"]
+shader = ExtResource("darkness_shader")
 
 [node name="LifeScreen" type="Control"]
 layout_mode = 3
@@ -29,11 +35,38 @@ clip_contents = true
 layout_mode = 3
 anchors_preset = 0
 
+[node name="Shortcut" type="Control" parent="."]
+layout_mode = 0
+mouse_filter = 2
+
 [node name="Tags" type="Control" parent="."]
 clip_contents = true
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
+
+[node name="Darkness" type="ColorRect" parent="."]
+visible = false
+z_index = 6
+material = SubResource("darkness")
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("darkness")
+
+[node name="Left" type="Button" parent="."]
+visible = false
+z_index = 6
+layout_mode = 0
+focus_mode = 0
+script = ExtResource("16")
+
+[node name="Right" type="Button" parent="."]
+visible = false
+z_index = 6
+layout_mode = 0
+focus_mode = 0
+script = ExtResource("16")
+way = 1
 
 [node name="Side" type="Panel" parent="."]
 layout_mode = 0
@@ -53,6 +86,11 @@ anchor_bottom = 1.0
 offset_top = -4.0
 mouse_filter = 2
 color = Color(0.07059, 0.04314, 0.0549, 1)
+
+[node name="BehindText" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
 
 [node name="Bottom" type="ColorRect" parent="."]
 visible = false
