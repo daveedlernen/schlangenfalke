@@ -35,7 +35,7 @@ const SAVED_SPEECH_MODEL: String = "2d_voice_model"
 const SAVED_FILE: String = "user://settings.cfg"   # only used outside a browser
 # The only Worker the game sends anything to, without a slash at the end. A new Worker's address
 # has to go in here, see worker/README.md.
-const WORKER: String = "https://delicate-limit-cff7.dsanosa.workers.dev"
+const WORKER: String = "https://schlangenfalke.dsanosa.workers.dev"
 
 var input_language: String = "de"
 var output_language: String = "en"
