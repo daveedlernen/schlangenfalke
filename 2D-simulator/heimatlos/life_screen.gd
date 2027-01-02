@@ -11,7 +11,7 @@ extends Control
 signal day_over
 
 const STATUS_HEIGHT: float = 78
-# How much room the Menu button takes up on a phone. It's in main.gd.
+# How much room the Menu button takes up on a phone. It's in menu/settings_menu.gd.
 const MENU_WIDTH: float = 120
 # How much room the text gets on a phone at least, however short it is. That way the picture
 # doesn't change its size with every sentence. Long text gets smaller letters.

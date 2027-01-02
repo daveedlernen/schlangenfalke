@@ -1,11 +1,7 @@
 extends Control
 # Switches between the main menu and the four games. Every game has a folder, and starts
 # with a page where you pick something: an opening, a world, a life or a scene. The Menu
-# button is here because it's on every screen.
-#
-# The Menu, its panel and the dimming have a z_index of 14 in main.tscn. The things
-# in a scene use 1 to 6, and would be drawn on top of the Menu otherwise. The page with
-# the typewriters has 15, because it covers everything.
+# is here because it's on every screen, see menu/settings_menu.gd.
 
 const MAIN_MENU: PackedScene = preload("res://menu/main_menu.tscn")
 const MENU_PAGE: PackedScene = preload("res://menu/menu_page.tscn")
@@ -25,54 +21,23 @@ const SCENE_SCREEN: PackedScene = preload("res://2d_simulator/scene_screen.tscn"
 
 @onready var area: Control = $Area
 @onready var screen: Control = $Area/Screen
-@onready var dim: ColorRect = $Area/Dim
-@onready var menu_button: Button = $Area/MenuButton
-@onready var bars: Control = $Area/MenuButton/Bars
-@onready var menu_panel: PanelContainer = $Area/MenuPanel
-@onready var input_row: Button = $Area/MenuPanel/Rows/Input
-@onready var output_row: Button = $Area/MenuPanel/Rows/Output
-@onready var send_speech_row: Button = $Area/MenuPanel/Rows/SendSpeech
-@onready var silence_row: Button = $Area/MenuPanel/Rows/Silence
-@onready var speech_model_row: Button = $Area/MenuPanel/Rows/SpeechModel
-@onready var voice_mode_row: Button = $Area/MenuPanel/Rows/VoiceMode
-@onready var colors_row: Button = $Area/MenuPanel/Rows/Colors
-@onready var typewriter_row: Button = $Area/MenuPanel/Rows/Typewriter
-@onready var debug_row: Button = $Area/MenuPanel/Rows/Debug
-@onready var main_menu_row: Button = $Area/MenuPanel/Rows/MainMenu
-@onready var picker: PanelContainer = $Area/Picker
-@onready var options: VBoxContainer = $Area/Picker/Options
-@onready var typewriter_page: Control = $Area/TypewriterPage
+@onready var settings_menu: Control = $Area/SettingsMenu
 
 # The screen that's showing.
 var current: Control
 # Whether it has the bar with the title on top.
 var has_bar: bool = false
-# The row whose list is open, or null.
-var picking_for: Button = null
 
 
 func _ready() -> void:
-	menu_button.toggled.connect(_on_menu_toggled)
-	dim.gui_input.connect(_on_dim_input)
-	input_row.pressed.connect(_toggle_picker.bind(input_row))
-	output_row.pressed.connect(_toggle_picker.bind(output_row))
-	send_speech_row.pressed.connect(_toggle_send_speech)
-	silence_row.pressed.connect(_toggle_picker.bind(silence_row))
-	speech_model_row.pressed.connect(_toggle_picker.bind(speech_model_row))
-	voice_mode_row.pressed.connect(_toggle_voice_mode)
-	colors_row.pressed.connect(_toggle_picker.bind(colors_row))
-	typewriter_row.pressed.connect(_open_typewriters)
-	typewriter_page.closed.connect(_show_picked)
-	debug_row.pressed.connect(_let_skar_attack)
-	main_menu_row.pressed.connect(show_main_menu)
-	for row: Button in [input_row, output_row, silence_row, speech_model_row, colors_row]:
-		row.get_node("Arrow").draw.connect(_draw_arrow.bind(row.get_node("Arrow")))
-	typewriter_row.get_node("Arrow").draw.connect(_draw_side_arrow.bind(typewriter_row.get_node("Arrow")))
-
+	settings_menu.main_menu_picked.connect(show_main_menu)
+	settings_menu.skar_picked.connect(func() -> void: (current as Schlangenfalke).let_skar_attack())
+	settings_menu.changed.connect(func() -> void:
+		Palette.use(Settings.colors)
+		_layout())   # people and price tags get their colors when the screen is drawn
 	get_window().size_changed.connect(_layout)
 	Web.visible_area_changed.connect(_layout)
 	Palette.use(Settings.colors)
-	_show_picked()
 	show_main_menu()
 
 
@@ -85,7 +50,7 @@ func show_main_menu() -> void:
 	menu.simulator_picked.connect(show_scenes)
 	menu.debug_picked.connect(show_debug_list)
 	_show(menu, null, true)
-	main_menu_row.hide()
+	settings_menu.show_rows("main menu")
 
 
 # Schlangenfalke
@@ -148,7 +113,6 @@ func _show_modes(knows_german: bool) -> void:
 	page.picked.connect(func(is_voice: bool) -> void:
 		Settings.voice_mode = is_voice
 		Settings.save()
-		_show_picked()
 		_show_start_gate(knows_german))
 	_show(page, HEIMATLOS_THEME, false)
 
@@ -237,7 +201,7 @@ func _files_in(folder: String) -> PackedStringArray:
 # they look like the project's own theme. "bar" is whether the screen has the bar with the
 # title on top.
 func _show(new_screen: Control, look: Theme, bar: bool) -> void:
-	menu_button.button_pressed = false
+	settings_menu.close()
 	if current != null:
 		# Out right away, so a scene cancels its request before the main menu makes one.
 		screen.remove_child(current)
@@ -248,18 +212,8 @@ func _show(new_screen: Control, look: Theme, bar: bool) -> void:
 	area.theme = look
 	RenderingServer.set_default_clear_color(area.get_theme_color("background", "Screen"))
 	screen.add_child(current)
-
-	# What the game has in the Menu. The languages are only for the 2D simulator.
-	input_row.visible = look == null
-	output_row.visible = look == null
-	send_speech_row.visible = look == null or look == HEIMATLOS_THEME
-	silence_row.visible = send_speech_row.visible
-	speech_model_row.visible = send_speech_row.visible and Web.has_debug()
-	voice_mode_row.visible = look == HEIMATLOS_THEME
-	colors_row.visible = look == HEIMATLOS_THEME
-	typewriter_row.visible = look == HEIMATLOS_THEME
-	debug_row.visible = current is Schlangenfalke and Web.has_debug()
-	main_menu_row.show()
+	settings_menu.show_rows("story" if current is Schlangenfalke else "heimatlos" if look == HEIMATLOS_THEME
+			else "simulator" if look == null else "other")
 	_layout()
 
 
@@ -273,162 +227,6 @@ func _layout() -> void:
 	area.position = visible_area.position
 	area.size = visible_area.size
 	var wide: bool = area.size.x >= 700 and area.size.x > area.size.y
-
-	menu_button.add_theme_font_size_override("font_size", 18 if wide else 16)
-	menu_button.size = Vector2(120, 46) if wide else Vector2(108, 44)
-	bars.position = Vector2(22 if wide else 18, menu_button.size.y / 2 - 7)
-	var edge: float = 24 if wide else 12
-	var top: float = 19 if wide else 12 if has_bar else 8
-	menu_button.position = Vector2(area.size.x - edge - menu_button.size.x, top)
-
-	for row: Button in menu_panel.get_node("Rows").get_children():
-		row.custom_minimum_size.y = 60 if wide else 54
-	var panel_width: float = 350 if wide else area.size.x - 32
-	menu_panel.size = Vector2(panel_width, 0)
-	menu_panel.position = Vector2(area.size.x - (edge if wide else 16.0) - panel_width, 80 if wide else 64)
-	_place_picker()
-
+	settings_menu.layout(wide, has_bar)
 	if current != null:
 		current.layout(wide)
-	typewriter_page.layout(wide)
-
-
-func _on_menu_toggled(open: bool) -> void:
-	dim.visible = open
-	menu_panel.visible = open
-	for bar: ColorRect in bars.get_children():
-		bar.color = Color("0c0c12") if open else Color("eceef2")
-	_close_picker()
-	_layout()
-
-
-func _on_dim_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		menu_button.button_pressed = false
-
-
-func _open_typewriters() -> void:
-	menu_button.button_pressed = false
-	typewriter_page.open()
-
-
-func _let_skar_attack() -> void:
-	menu_button.button_pressed = false
-	(current as Schlangenfalke).let_skar_attack()
-
-
-# The box stays where it is, and the list of what you can pick drops down from it.
-func _toggle_picker(row: Button) -> void:
-	if picking_for == row:
-		_close_picker()
-		return
-	picking_for = row
-	for old: Node in options.get_children():
-		old.free()
-	var names: Dictionary = {}
-	if row == colors_row:
-		for version: String in Palette.ALL:
-			names[version] = Palette.ALL[version]["name"]
-	elif row == silence_row:
-		for seconds: int in Settings.SILENCES:
-			names[str(seconds)] = _seconds(seconds)
-	elif row == speech_model_row:
-		for model: String in Settings.SPEECH_MODELS:
-			names[model] = Settings.SPEECH_MODELS[model]["name"]
-	else:
-		for language: String in Settings.LANGUAGES:
-			names[language] = Settings.LANGUAGES[language]["own"]
-	for option: String in names:
-		var button: Button = Button.new()
-		button.theme_type_variation = &"RowButton"
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.toggle_mode = true
-		button.text = names[option]
-		button.set_pressed_no_signal(option == _picked_for(row))
-		button.pressed.connect(_pick.bind(option))
-		options.add_child(button)
-	picker.show()
-	_place_picker()
-
-
-func _place_picker() -> void:
-	if picking_for == null:
-		return
-	picker.size = Vector2(menu_panel.size.x, 0)
-	var below: float = picking_for.global_position.y - area.global_position.y + picking_for.size.y
-	picker.position = Vector2(menu_panel.position.x, minf(below, area.size.y - picker.size.y - 8))
-
-
-func _close_picker() -> void:
-	picking_for = null
-	picker.hide()
-
-
-func _picked_for(row: Button) -> String:
-	if row == colors_row:
-		return Settings.colors
-	if row == silence_row:
-		return str(Settings.silence)
-	if row == speech_model_row:
-		return Settings.speech_model
-	return Settings.input_language if row == input_row else Settings.output_language
-
-
-func _pick(option: String) -> void:
-	if picking_for == colors_row:
-		Settings.colors = option
-		Palette.use(option)
-	elif picking_for == silence_row:
-		Settings.silence = option.to_int()
-	elif picking_for == speech_model_row:
-		Settings.speech_model = option
-	elif picking_for == input_row:
-		Settings.input_language = option
-	else:
-		Settings.output_language = option
-	Settings.save()
-	_show_picked()
-	_close_picker()
-	_layout()   # people and price tags get their colors when the screen is drawn
-
-
-func _toggle_send_speech() -> void:
-	Settings.send_speech = not Settings.send_speech
-	Settings.save()
-	_show_picked()
-	_close_picker()
-
-
-func _toggle_voice_mode() -> void:
-	Settings.voice_mode = not Settings.voice_mode
-	Settings.save()
-	_show_picked()
-	_close_picker()
-	_layout()
-
-
-func _show_picked() -> void:
-	input_row.get_node("Picked").text = Settings.LANGUAGES[Settings.input_language]["own"]
-	output_row.get_node("Picked").text = Settings.LANGUAGES[Settings.output_language]["own"]
-	send_speech_row.get_node("Picked").text = "On" if Settings.send_speech else "Off"
-	silence_row.get_node("Picked").text = _seconds(Settings.silence)
-	speech_model_row.get_node("Picked").text = Settings.SPEECH_MODELS[Settings.speech_model]["name"]
-	voice_mode_row.get_node("Picked").text = "On" if Settings.voice_mode else "Off"
-	colors_row.get_node("Picked").text = Palette.ALL[Settings.colors]["name"]
-	typewriter_row.get_node("Picked").text = Typewriter.NAMES[Settings.typewriter]
-
-
-func _seconds(seconds: int) -> String:
-	return "1 second" if seconds == 1 else "%d seconds" % seconds
-
-
-# Small triangles made of blocks, like the rest of the pixel art.
-
-func _draw_arrow(arrow: Control) -> void:
-	for row: int in 4:
-		arrow.draw_rect(Rect2(row * 2, row * 2, 14 - row * 4, 2), Color("0c0c12"))
-
-
-func _draw_side_arrow(arrow: Control) -> void:
-	for column: int in 4:
-		arrow.draw_rect(Rect2(4 + column * 2, -3 + column * 2, 2, 14 - column * 4), Color("0c0c12"))

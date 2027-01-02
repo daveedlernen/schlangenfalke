@@ -3,7 +3,7 @@ extends ColorRect
 # See tip() in places/life_scene.gd.
 #
 # It has a z_index of 12 in life_screen.tscn, above everything else in a life, and what stays bright
-# is above that. The Menu always works, so in main.tscn it's above both and in the group "menu".
+# is above that. The Menu always works, so in settings_menu.tscn it's above both and in the group "menu".
 
 # Something was pressed, before it's clear whether that works. It can also get light again first.
 signal pressed(event: InputEvent)

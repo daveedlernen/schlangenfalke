@@ -163,6 +163,7 @@ func _start() -> void:
 	_test_debug()
 	_test_sounds()
 	_test_typewriters()
+	_test_menu()
 	_test_store()
 	_test_rooms()
 	_test_night()
@@ -1592,6 +1593,35 @@ func _test_typewriters() -> void:
 		heard.append(typewriter.last)
 	_check("never the same clack twice in a row", range(1, 200).any(func(i: int) -> bool: return heard[i] == heard[i - 1]), false)
 	_check("all five get heard", range(5).all(func(i: int) -> bool: return i in heard), true)
+
+
+# The table of the Menu, and where each row is.
+func _test_menu() -> void:
+	var settings: Node = root.get_node("Settings")
+	var menu: Control = load("res://menu/settings_menu.tscn").instantiate()
+	root.add_child(menu)
+	var wrong: Array = []
+	for entry: Dictionary in menu.entries.values():
+		if not entry.has("setting"):
+			continue
+		var value: Variant = settings.get(entry["setting"])
+		if value == null or not (entry["options"].has(value) if entry.has("options") else value is bool):
+			wrong.append(entry["text"])
+	_check("every setting in the Menu exists, and you can pick what it is now", wrong, [])
+	menu.button.button_pressed = true
+	_check("each row shows what you've picked", menu.entries.keys().filter(func(row: Button) -> bool:
+		return row.has_node("Picked")).map(func(row: Button) -> bool: return row.get_node("Picked").text.is_empty()).has(true), false)
+	var rows: Dictionary = {}
+	for where: String in ["main menu", "simulator", "heimatlos", "story", "other"]:
+		menu.show_rows(where)
+		rows[where] = menu.entries.keys().filter(func(row: Button) -> bool: return row.visible).map(func(row: Button) -> String: return row.text)
+	var simulator: Array = ["Input language:", "Output language:", "Send speech right away:", "Stop after silence:", "Debug: speech"]
+	_check("every screen has its own rows", rows, {
+		"main menu": simulator, "simulator": simulator + ["Main menu"],
+		"heimatlos": ["Send speech right away:", "Stop after silence:", "Debug: speech", "Voice mode:", "Colors:", "Typewriter:", "Main menu"],
+		"story": ["Debug: Skar attacks", "Main menu"], "other": ["Main menu"],
+	})
+	menu.free()
 
 
 func _test_store() -> void:

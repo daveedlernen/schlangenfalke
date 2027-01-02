@@ -2,7 +2,7 @@ extends Control
 # The page where you pick your typewriter noise. The Menu opens it on top of wherever you
 # are, and Back takes you there again.
 #
-# It has a z_index of 15 in main.tscn, above the Menu.
+# It has a z_index of 15 in settings_menu.tscn, above the Menu.
 
 signal closed
 
