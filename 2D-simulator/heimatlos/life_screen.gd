@@ -1,8 +1,7 @@
 extends Control
 # The screen of a life in Heimatlos: the place you're in, how you're doing, what you can
 # say, the text and the box you type in. This is also where a turn happens, from your
-# sentence to the line you read. Unlike in the 2D simulator, time passes and you go
-# places. Time only passes when you say something, except in a place with a timer.
+# sentence to the line you read. The scripted parts of a place are run by director.gd.
 # The mic puts what you say in the box, so you can fix it before you send it. It's sent right
 # away if you hit Send while you talk, or if you've picked that in the Menu.
 # In voice mode there's no box. You hold a big button while you talk, and what you say is
@@ -10,8 +9,6 @@ extends Control
 
 # Your evening is over, and you go to bed, or your life is over.
 signal day_over
-# You've hit Next while end_shift() waits for it.
-signal next_hit
 
 const STATUS_HEIGHT: float = 78
 # How much room the Menu button takes up on a phone. It's in main.gd.
@@ -33,9 +30,6 @@ const BIG_BUTTON_GAP: float = 8
 const LETTER_STEP: float = 0.1
 # How many seconds you read what you think on your way out, see parting_thought() in places/life_scene.gd.
 const TIME_TO_READ: float = 3
-# In seconds: how long after the health is gone at the end of a shift you read why. The strip
-# already waits Status.AFTER before that.
-const HEALTH_NOTE_DELAY: float = 0.5
 # The letters on a label in a dark color, and how small the ones on any label can get.
 const TAG_LETTERS: Color = Color("fbf0d2")
 const SMALLEST_TAG: int = 10
@@ -66,17 +60,16 @@ const SMALLEST_TAG: int = 10
 @onready var shortcut: Control = $Shortcut
 @onready var behind_text: ColorRect = $BehindText
 @onready var page_turn: AudioStreamPlayer = $PageTurn
+@onready var director: Node = $Director
 
 var scene: LifeScene
 var wide: bool = true
 var busy: bool = false
-# Your shift is over, and your money is still going up, or you've eaten, and your health is. Next only
-# works after that, so you don't miss it when you were just about to hit Send.
+# You've eaten, and your health is still going up. Next only works after that, so you don't miss it when
+# you were just about to hit Send.
 var is_counting: bool = false
 # You're on the way to another place, and it's getting dark or light again. Nothing else works.
 var is_leaving: bool = false
-# end_shift() is going on, and Next is for that.
-var is_ending_shift: bool = false
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
 # Whether you've said something since you got here.
@@ -186,7 +179,7 @@ func _process(delta: float) -> void:
 # While the list with the phrases is open, there's only room for a tip that stays, see tip() in
 # places/life_scene.gd. But what was dark stays dark.
 func _show_help() -> void:
-	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not is_counting and not rulebook.is_open()
+	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not is_counting and not director.is_running and not rulebook.is_open()
 	var is_list_open: bool = phrase_menu.is_open()
 	tip.make_room_for(phrase_menu.panel.get_rect() if is_list_open else Rect2())
 	if has_room_for_tip and is_list_open and not needs.is_empty():
@@ -280,6 +273,9 @@ func _on_typed(_text: String) -> void:
 func _send() -> void:
 	if is_leaving:
 		return
+	if director.is_running:
+		director.happened(director.For.NEXT)
+		return
 	if _is_reading():
 		if not is_counting:
 			_next()
@@ -334,7 +330,7 @@ func _send() -> void:
 
 	var has_eaten: bool = scene.has_eaten
 	if Run.life["place"] != place:
-		await _leave_place()
+		await leave_place()
 		if has_eaten and is_inside_tree():   # you aren't here anymore when you go to bed
 			status.show_meal(false, 0)
 	else:
@@ -395,17 +391,14 @@ func _new_turn(sentence: String) -> VBoxContainer:
 
 # There's only something to read, and you hit Next to go on.
 func _is_reading() -> bool:
-	return is_ending_shift or scene.is_feedback()
+	return director.shows_next or scene.is_feedback()
 
 
 # You've read the feedback, or whatever else there was.
 func _next() -> void:
-	if is_ending_shift:
-		next_hit.emit()
-		return
 	if not scene.leads_to().is_empty():
 		Run.go(scene.leads_to())
-		_leave_place()
+		leave_place()
 		return
 	if scene.go_on():
 		if _is_reading():
@@ -487,7 +480,7 @@ func _take_shortcut(place: String) -> void:
 			_stop_typing()
 		_set_box("")
 		bubble.hide()
-		_leave_place()
+		leave_place()
 		return
 	text.clear()
 	_add_next(text.new_turn(), why_not)
@@ -496,7 +489,7 @@ func _take_shortcut(place: String) -> void:
 
 # You're going somewhere else. The picture gets dark, and then you see the next place. You read what
 # it's like there, and nothing from before.
-func _leave_place() -> void:
+func leave_place() -> void:
 	scene.finish_turn()
 	Run.save()
 	if Run.life["place"] == "bed":
@@ -560,56 +553,27 @@ func _close_menus() -> void:
 
 # Something happened by itself, like someone coming in.
 func _go_on() -> void:
-	_read(scene.what_is_next())
-
-
-# Your shift is over. Everything that comes of it happens here, one step after the other:
-#   1. You read that it's over. The strip still shows your money and health from before.
-#   2. Once you hit Next, you're paid. You see what you earned and the money come in.
-#   3. Once you hit Next, you see the health that the shift took, and then read why.
-#   4. Once you hit Next, you read what's next, like going to the cafeteria.
-# At the end of your life there's no Next after 2. You see the health go right away, and that's all.
-func end_shift() -> void:
-	is_ending_shift = true
-	_read("Your shift is over.")
-	await next_hit
-	var result: Dictionary = scene.pay_out()
-	text.add_sums(text.new_turn(), result["rows"], result["earned"])
-	_show_life()
-	layout(wide)
-	status.show_earnings(result["earned"])
-	await _wait_for_status()
-	if Run.is_over():
-		status.show_health_loss()
-		await _wait_for_status()
-		day_over.emit()
-		return
-	await next_hit
-	status.show_health_loss()
-	await _wait_for_status(HEALTH_NOTE_DELAY, _read.bind(scene.health_note()))
-	await next_hit
-	is_ending_shift = false
-	_read(scene.what_is_next())
+	show_line(scene.what_is_next())
 
 
 # Something new to read, on a turn of its own.
-func _read(line: String) -> void:
+func show_line(line: String) -> void:
 	_add_next(text.new_turn(), line)
+	refresh()
+
+
+# Something in the life or in the place has changed.
+func refresh() -> void:
 	_show_life()
 	layout(wide)
 
 
-# "then" comes after "wait" more seconds, while you still can't hit Next.
-func _wait_for_status(wait: float = 0, then: Callable = Callable()) -> void:
+func _wait_for_status() -> void:
 	is_counting = true
-	send_button.disabled = true
+	show_whether_you_can_send()
 	await status.finished
-	if wait > 0:
-		await get_tree().create_timer(wait).timeout
-	if then.is_valid():
-		then.call()
 	is_counting = false
-	send_button.disabled = busy
+	show_whether_you_can_send()
 
 
 # So you can type right away, and Enter sends it. With a touchscreen, focusing the box would
@@ -642,13 +606,14 @@ func _set_box(new_text: String) -> void:
 
 # Shows the place you're in now.
 func _open_place() -> void:
+	director.drop()
 	if scene != null:
 		picture.remove_child(scene)
 		scene.queue_free()
 	scene = load(LifeScene.file_now()).instantiate()
+	scene.director = director
 	scene.went_on.connect(_go_on)
 	scene.stopped.connect(_stop)
-	scene.shift_over.connect(end_shift)
 	talk_button.talk_language = scene.input_language()
 	picture.add_child(scene)
 	_close_menus()
@@ -726,10 +691,15 @@ func _place_bubble() -> void:
 
 func _set_busy(now_busy: bool) -> void:
 	busy = now_busy
-	send_button.disabled = busy or is_counting
+	show_whether_you_can_send()
 	_show_whether_you_can_type()
 	if not busy:
 		bubble.hide()
+
+
+# Or hit Next, if that's what the button says.
+func show_whether_you_can_send() -> void:
+	send_button.disabled = busy or is_counting or director.is_next_blocked()
 
 
 func _show_whether_you_can_type() -> void:

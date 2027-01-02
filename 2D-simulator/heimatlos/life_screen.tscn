@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://heimatlos/arrow_button.gd" id="16"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/page_turn.wav" id="page_turn"]
 [ext_resource type="Script" path="res://heimatlos/darkness.gd" id="darkness"]
+[ext_resource type="Script" path="res://heimatlos/director.gd" id="director"]
 [ext_resource type="Shader" path="res://heimatlos/darkness.gdshader" id="darkness_shader"]
 
 [sub_resource type="ShaderMaterial" id="darkness"]
@@ -174,3 +175,6 @@ script = ExtResource("15")
 
 [node name="PageTurn" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("page_turn")
+
+[node name="Director" type="Node" parent="."]
+script = ExtResource("director")

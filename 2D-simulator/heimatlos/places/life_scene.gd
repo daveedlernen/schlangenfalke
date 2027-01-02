@@ -17,7 +17,8 @@ signal went_on
 # There's something new to read first, in the popup from introduction(), and until then it doesn't
 # go on.
 signal stopped
-# The shift is over. end_shift() in life_screen.gd shows what comes of it, and that's when you're paid.
+# The shift is over, for whatever reason. end_of_shift() in work.gd shows what comes of it, and that's
+# when you're paid.
 signal shift_over
 
 # The part of a room that's always on a wide screen, the same for every place. A phone is
@@ -69,6 +70,8 @@ var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
 # How dark everything around the highlights() is, from 0 to 1.
 var dark: float = 0
 
+# Runs the scripted parts of a place, see director.gd. The screen fills this in too.
+var director: Node
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
 # Whether you ate something with this sentence.
@@ -265,17 +268,6 @@ func is_timer_hidden() -> bool:
 
 # The text for what you just did, when it doesn't take an LLM to write it. Otherwise "".
 func line(_result: Dictionary, _had_mistake: bool) -> String:
-	return ""
-
-
-# After shift_over: you're paid for the shift, and it takes health, see end_shift() in run.gd. Returns
-# what you read about it: { "rows", "earned" }, see sum_list.gd.
-func pay_out() -> Dictionary:
-	return {}
-
-
-# What you read once the shift has taken your health.
-func health_note() -> String:
 	return ""
 
 

@@ -54,6 +54,7 @@ var _was_right: bool = false
 func _ready() -> void:
 	super()
 	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
+	shift_over.connect(func() -> void: director.run(end_of_shift))
 	if _is_serving():
 		_get_ready()
 
@@ -67,9 +68,30 @@ func _is_serving() -> bool:
 	return Run.life["used"] < Run.SHIFT_STEPS
 
 
-# The day goes on by itself after a shift, unless it was the end of your life.
-func leads_to() -> String:
-	return "" if _is_serving() or Run.is_over() else Run.next_places()[0]
+# The strip still shows your money and health from before, until you're paid. At the end of your life
+# you don't hit Next after that. You see the health go right away, and that's all.
+func end_of_shift() -> void:
+	await director.read("Your shift is over.")
+	await director.show_pay(pay_out())
+	if Run.is_over():
+		await director.show_health_loss()
+		director.end_life()
+		return
+	await director.next()
+	await director.show_health_loss()
+	await director.read("Working reduces your health. Eat food to restore it.")
+	await director.read(time_to_go())
+	director.go_to(Run.next_places()[0])
+
+
+# You're paid for the shift, and it takes health, see end_shift() in run.gd. Returns what you read about
+# it: { "rows", "earned" }, see sum_list.gd.
+func pay_out() -> Dictionary:
+	return {}
+
+
+func time_to_go() -> String:
+	return "Time to go to the cafeteria." if Run.next_places()[0] == "cafeteria" else "Time to go shopping."
 
 
 # Which of the PEOPLE can come right now.
@@ -194,9 +216,7 @@ func opening() -> String:
 
 
 func what_is_next() -> String:
-	if _is_serving():
-		return Run.life["person"]["scene"]
-	return "Time to go to the cafeteria." if Run.next_places()[0] == "cafeteria" else "Time to go shopping."
+	return Run.life["person"].get("scene", "")
 
 
 func describe() -> PackedStringArray:

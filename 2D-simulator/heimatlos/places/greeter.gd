@@ -417,10 +417,6 @@ func pay_out() -> Dictionary:
 	return { "rows": rows, "earned": earned }
 
 
-func health_note() -> String:
-	return "Working reduces your health. Eat food to restore it."
-
-
 # It's time for the break or the end of the shift. Whoever is still there goes on without a word
 # from you.
 func _stop() -> void:
@@ -459,10 +455,6 @@ func is_timed() -> bool:
 
 func is_feedback() -> bool:
 	return _is_going or _is_missed or _is_about_timer() or super()
-
-
-func what_is_next() -> String:
-	return super() if can_talk() else ""
 
 
 # Only the game decides whether a compliment fits. The LLM would let any thing you name count, and

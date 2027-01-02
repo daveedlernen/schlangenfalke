@@ -12,9 +12,7 @@ var run: Node
 var place: Node = null
 var total: int = 0
 var wrong: int = 0
-# What the greeter's last shift brought, see pay_out() in places/life_scene.gd. On the real screen you're
-# paid after you've read that the shift is over. Here it's right away.
-var shift_result: Dictionary = {}
+var director: StandIn = StandIn.new()
 
 # How the player types: how often a sentence is right, and how often right after a
 # correction.
@@ -23,6 +21,36 @@ var skill_after: float = 1.0
 # How many seconds a customer takes the greeter. With 15 there are 8 in a shift,
 # and 4 in one with levels 1 and 2.
 var pace: float = 15
+
+
+# Stands in for director.gd. It writes down every step of the last sequence and goes on by itself, so a
+# sequence is over right away. Only it doesn't take you anywhere, see _go_on().
+class StandIn extends Node:
+	var steps: Array = []
+	var goes_to: String = ""
+
+	func run(sequence: Callable) -> void:
+		steps = []
+		goes_to = ""
+		sequence.call()
+
+	func read(line: String) -> void:
+		steps.append(line)
+
+	func next() -> void:
+		steps.append("Next")
+
+	func show_pay(pay: Dictionary) -> void:
+		steps.append(pay)
+
+	func show_health_loss() -> void:
+		steps.append("the health is gone")
+
+	func go_to(place: String) -> void:
+		goes_to = place
+
+	func end_life() -> void:
+		steps.append("the life is over")
 
 
 func _init() -> void:
@@ -41,6 +69,7 @@ func _start() -> void:
 	_test_health()
 	await _test_strip()
 	await _test_end_of_shift()
+	await _test_director()
 	_test_schedule()
 	_test_second_shift()
 	_test_lives()
@@ -73,6 +102,7 @@ func _start() -> void:
 		_try_players(OS.get_environment("LIVES").to_int())
 	if place != null:
 		place.free()
+	director.free()
 	print("\n%d of %d right" % [total - wrong, total])
 	quit(1 if wrong > 0 else 0)
 
@@ -105,7 +135,7 @@ func _open_place() -> void:
 	if run.life["place"] != "bed":
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
 		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
-		place.shift_over.connect(func() -> void: shift_result = place.pay_out())
+		place.director = director
 		root.add_child(place)
 		if not place.can_talk():
 			place.begin()   # the greeter is alone until Start and a moment after
@@ -137,14 +167,15 @@ func _do(node: String, to: String) -> String:
 	return result["refused"]
 
 
-# Next takes you on once you're done. In the cafeteria, that's after your answer.
+# Takes you on once you're done. At work the end of the shift does that, and in the cafeteria it's Next
+# after your answer.
 func _go_on() -> void:
 	if _is_at("cafeteria") and place.leads_to().is_empty():
 		if not run.life["today"]["soup"]:
 			_do("soup", "ordered")
 		place.what_is_next()
 		_do("neighbour", "talked_to")
-	run.go(place.leads_to())
+	run.go(director.goes_to if _is_at("work") else place.leads_to())
 	place.finish_turn()
 	_open_place()
 
@@ -256,14 +287,19 @@ func _test_health() -> void:
 		run.life["person"] = _customer("arrives")
 		_do("customer", "hello")
 	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [5, 3])
-	shift_result = {}
 	_pass_time(30)
-	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), shift_result], [5, 3, {}])
+	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), director.steps], [5, 3, []])
 	_pass_time(30)
 	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [4, 5, 0])
-	_check("you read how it went", shift_result, { "rows": [{ "name": "Customers greeted", "count": 3, "earned": 3 }], "earned": 3 })
-	_check("and why your health went down", [place.is_feedback(), place.health_note()], [true, "Working reduces your health. Eat food to restore it."])
-	_check("then it's time to go", place.what_is_next(), "Time to go to the cafeteria.")
+	_check("the end of a shift", director.steps, [
+		"Your shift is over.",
+		{ "rows": [{ "name": "Customers greeted", "count": 3, "earned": 3 }], "earned": 3 },
+		"Next",
+		"the health is gone",
+		"Working reduces your health. Eat food to restore it.",
+		"Time to go to the cafeteria.",
+	])
+	_check("and then you go there", director.goes_to, "cafeteria")
 	_do("player", "goes_cafeteria")
 	_do("soup", "ordered")
 	_check("the soup gives 1", run.life["health"], 5)
@@ -280,7 +316,12 @@ func _test_health() -> void:
 	_do("player", "goes_work")
 	for i: int in 2:
 		_pass_time(30)
-	_check("one customer or none", shift_result, { "rows": [{ "name": "Customers greeted", "count": 0, "earned": 0 }], "earned": 0 })
+	_check("the end of a shift that's also the end of your life, without any customer", [director.steps, director.goes_to], [[
+		"Your shift is over.",
+		{ "rows": [{ "name": "Customers greeted", "count": 0, "earned": 0 }], "earned": 0 },
+		"the health is gone",
+		"the life is over",
+	], ""])
 	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
 	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
 
@@ -346,32 +387,67 @@ func _test_end_of_shift() -> void:
 			["Your shift is over.", "Next", false])
 		_check(name + "you aren't paid yet, and the strip is as it was", [run.unpaid(), run.life["health"], screen.status.money.text], [3, 1 if case == "last" else 4, money])
 		screen._send()
-		_check(name + "Next brings what you earned, and the money comes in", [_last_read(screen), run.unpaid(), screen.is_counting, screen.send_button.disabled], ["sums", 0, true, true])
+		_check(name + "Next brings what you earned, and the money comes in", [_last_read(screen), run.unpaid(), screen.send_button.text, screen.send_button.disabled], ["sums", 0, "Next", true])
 		screen._send()
 		_check(name + "Next doesn't work while it does", _last_read(screen), "sums")
-		var could_go_on: bool = false
-		while screen.is_counting:
-			could_go_on = could_go_on or not screen.send_button.disabled
+		while screen.send_button.disabled and days_over.is_empty():
 			await process_frame
 		if case == "last":
 			_check(name + "at the end of your life the health goes right away, without Next, and the day is over",
-				[could_go_on, run.life["health"], days_over, _last_read(screen)], [false, 0, [true], "sums"])
+				[screen.send_button.disabled, run.life["health"], days_over, _last_read(screen)], [true, 0, [true], "sums"])
 		else:
 			_check(name + "then you can hit Next", screen.send_button.disabled, false)
 			screen._send()
-			_check(name + "Next brings the health loss", [screen.is_counting, screen.send_button.disabled, _last_read(screen)], [true, true, "sums"])
-			while screen.is_counting:
+			_check(name + "Next brings the health loss", [screen.send_button.text, screen.send_button.disabled, _last_read(screen)], ["Next", true, "sums"])
+			while screen.send_button.disabled:
 				await process_frame
 			_check(name + "and why", [_last_read(screen), screen.send_button.disabled], ["Working reduces your health. Eat food to restore it.", false])
 			screen._send()
-			_check(name + "then it's time to go", [_last_read(screen), screen.is_ending_shift, screen.send_button.text], ["Time to go to the cafeteria.", false, "Next"])
+			_check(name + "then it's time to go", [_last_read(screen), screen.send_button.text, screen.send_button.disabled], ["Time to go to the cafeteria.", "Next", false])
 			screen._send()
 			_check(name + "and Next goes there", run.life["place"], "cafeteria")
+			var says: Dictionary = {}
 			while screen.is_leaving:
+				says[[screen.scene.is_left(), screen.send_button.text]] = true
 				await process_frame
+			_check(name + "it says Next until you see the next place, and then the sequence is over", [says.keys(), screen.director.is_running], [[[true, "Next"], [false, "Send"]], false])
 		await process_frame
 		screen.free()
 	Engine.time_scale = 1
+	_new_life()
+
+
+# On the real screen: one sequence at a time, and nothing is left of it once it's over or you've gone.
+func _test_director() -> void:
+	_new_life()
+	place.free()
+	place = null
+	var screen: Control = load("res://heimatlos/life_screen.tscn").instantiate()
+	root.add_child(screen)
+	screen.layout(true)
+	var done: Array = []
+	var sequence: Callable = func(name: String) -> void:
+		await screen.director.read(name + " 1")
+		done.append(name + " 1")
+		await screen.director.read(name + " 2")
+		done.append(name + " 2")
+	_check("the director: you're free before a sequence", [screen.director.is_running, screen.send_button.text], [false, "Send"])
+	screen.director.run(sequence.bind("first"))
+	_check("the director: then there's a line to read, and Next", [screen.director.is_running, _last_read(screen), screen.send_button.text, screen._can_type(), screen._can_move()], [true, "first 1", "Next", false, false])
+	screen.director.happened(screen.director.For.STRIP)
+	_check("the director: something it doesn't wait for changes nothing", _last_read(screen), "first 1")
+	screen._send()
+	_check("the director: Next brings the next line", [done, _last_read(screen)], [["first 1"], "first 2"])
+	screen.director.run(sequence.bind("second"))
+	_check("the director: another sequence drops this one", _last_read(screen), "second 1")
+	screen._send()
+	screen._send()
+	_check("the director: and only that goes on", done, ["first 1", "second 1", "second 2"])
+	_check("the director: when it's over you're free again", [screen.director.is_running, screen._can_type()], [false, true])
+	screen.director.run(sequence.bind("third"))
+	screen.free()
+	await process_frame
+	_check("the director: if you leave in the middle, nothing goes on", done.size(), 3)
 	_new_life()
 
 
@@ -452,7 +528,7 @@ func _test_second_shift() -> void:
 			_serve()
 		if _is_at("work"):
 			var is_second: bool = run.life["shifts"] == 2
-			_check("the first day: after shift %d" % run.life["shifts"], [place.what_is_next(), place.tip().is_empty()],
+			_check("the first day: after shift %d" % run.life["shifts"], [place.time_to_go(), place.tip().is_empty()],
 				["Time to go shopping." if is_second else "Time to go to the cafeteria.", true])
 	settings.tips = ALL_TIPS
 	_check("the first day: one place after the other", steps, [
@@ -549,6 +625,7 @@ func _test_greeter() -> void:
 	run.life["shifts"] = 3
 	place.free()
 	place = load("res://heimatlos/places/greeter.tscn").instantiate()
+	place.director = director
 	root.add_child(place)
 	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
 	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
@@ -567,7 +644,7 @@ func _test_greeter() -> void:
 	_check("the timer goes on by itself", [run.clock(), place.seconds_left()], ["10:00", 60.0])
 	for i: int in 60:
 		place.pass_time(1)
-	_check("after 2 minutes it's lunch", [place.seconds_left(), run.life["person"], place.what_is_next()], [0.0, {}, "Time to go to the cafeteria."])
+	_check("after 2 minutes it's lunch", [place.seconds_left(), run.life["person"], place.time_to_go()], [0.0, {}, "Time to go to the cafeteria."])
 	_check("and everything is back to normal", place.is_timed(), false)
 
 	_start_shift(1, true)
@@ -604,7 +681,7 @@ func _test_greeter() -> void:
 	var hat: Sprite2D = customer.get_child(2)
 	_check("in their own colors", [hat.frame, hat.material.get_shader_parameter("bone").to_html(false), hat.material.get_shader_parameter("thing").to_html(false)], [1, "edd9a6", "90272d"])
 	place.pass_time(120)
-	_check("the time doesn't wait for you to go on", [place.what_is_next(), place.seconds_left(), run.life["person"]], ["Time to go to the cafeteria.", 0.0, {}])
+	_check("the time doesn't wait for you to go on", [place.time_to_go(), place.seconds_left(), run.life["person"]], ["Time to go to the cafeteria.", 0.0, {}])
 	var eyes: Array = []
 	for gender: String in ["male", "female"]:
 		run.new_life(gender, "greeter", true)
@@ -652,7 +729,7 @@ func _test_levels() -> void:
 	_check("in any order, also two who leave", _pairs(100), [["arrives", "arrives"], ["arrives", "leaves"], ["leaves", "arrives"], ["leaves", "leaves"]])
 	_check("the rulebook has both rules", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves."])
 	place.pass_time(30)
-	_check("then it's lunch", [place.is_timed(), place.what_is_next()], [false, "Time to go to the cafeteria."])
+	_check("then it's lunch", [place.is_timed(), place.time_to_go()], [false, "Time to go to the cafeteria."])
 
 	_new_life()
 	run.life["shifts"] = 1
