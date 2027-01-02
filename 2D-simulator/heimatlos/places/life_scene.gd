@@ -239,6 +239,11 @@ func forgives(sentence: String, correction: String = "") -> bool:
 	return _only_swaps_articles(sentence, correction)
 
 
+# What the LLM found in a sentence, see check_sentence() in shared/llm.gd. A place can know better.
+func judge(_sentence: String, check: Dictionary) -> Dictionary:
+	return check
+
+
 # Whether you still do what you said, even though it has a mistake. You read the correction either way.
 func counts_with_mistake(_sentence: String, _correction: String) -> bool:
 	return false

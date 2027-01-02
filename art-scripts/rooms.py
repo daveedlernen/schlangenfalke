@@ -275,10 +275,30 @@ def in_apron(d):   # for someone who looks to the right
     for y in range(21,30):
         for x in range(l+2,r+2):d[x,y]=APRON_DARK if x==l+2 or y==29 else APRON
     return d
-def waiter(t):
-    g=G();d=in_apron(turn(side__(t,arm=None)));shadow(g,d,0,0);draw(g,d,0,0);return g
-def with_plate(t):   # the plate is its own picture, and stands on the hand
-    return waiter(t).box(16,19,18,19,'#').box(19,19,20,19,'X')
+def waiter(t,arm=True):
+    d=turn(side__(t,arm=None));body=d;d=in_apron(d)
+    if arm:   # the sleeve is as black as the body, so it has to cover the apron
+        with_arm=turn(side__(t))
+        for y in range(17,27):
+            xs=[x for x,Y in with_arm if Y==y and with_arm[x,y]!=body.get((x,y))]
+            for x in range(min(xs),max(xs)+1):d[x,y]=with_arm[x,y]
+    g=G();shadow(g,d,0,0);draw(g,d,0,0);return g
+def with_plate(t):   # the plate is its own picture, and stands on the hand. The arm is the one that carries the basket in the store
+    g=waiter(t,False)
+    for (x,y),c in turn({(5+i,17+j):c for j,r in enumerate(FORWARD.strip('\n').split('\n')) for i,c in enumerate(r) if c!='.'}).items():g.box(x,y,x,y,c)
+    return g.put('.WWW\nWWWW\nWWWs',18,19)
+def waiter_front(t,back=False):   # looks at you, or at the kitchen
+    d=cells(front__(t));l,r=[x for x in range(2,16) if d.get((x,17))=='k'];l,r=l+1,r-1   # between the arms
+    for y in range(21,30):   # the apron. From behind it's only what you see of it on the sides
+        for x in range(l-(y>23),r+1+(y>23)):
+            if not back or y>23 and x in(l-1,r+1):d[x,y]=APRON_DARK if y==29 or back else APRON
+    for x in range(l,r+1):d[x,20]=APRON_LIGHT
+    if back:
+        for (x,y),c in d.items():   # no face
+            if y<=12:d[x,y]='s' if y==12 or c=='s' else 'W'
+        for x,y in((8,19),(9,19),(7,21),(8,21),(9,21),(10,21)):d[x,y]=APRON_LIGHT   # the knot
+        for y in range(22,26):d[7,y]=d[10,y]=APRON_DARK
+    g=G();shadow(g,d,3,0);draw(g,d,3,0);return g
 def plate():
     return G().put('xXXXXXXXXXXXXXXXx\n..xxxxxxxxxxxxx',0,0)
 def salad():   # in the same bowl as the soup
@@ -454,7 +474,7 @@ def end_():
             if k=='Y':g.box(46+x,43+y,46+x,43+y,k)
     g.put('.........##\n........##.\n#########..\n########...',56,53);return g
 HOME_BOX,LIVING_BOX,SHOP_BOX,TABLE_BOX,SEAT_BOX=(36,22,83,61),(36,16,67,61),(0,23,25,61),(37,18,56,45),(4,23,28,61)
-WAITER_BOX=(3,0,20,33)
+WAITER_BOX=(3,0,21,33)
 def everything():
     room_(kitchen_(True),GRAYS,'kitchen_day');room_(kitchen_(False),GRAYS,'kitchen_night')
     for n,o in(('fridge_open',True),('fridge_closed',False)):save(picture(fridge(o),GRAYS,*FRIDGE),n)
@@ -471,7 +491,7 @@ def everything():
     save(picture(big_basket('handle'),GRAYS,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),GRAYS,0,0,23,7),'big_basket')
     room_(cafeteria_(),GRAYS,'cafeteria');sheet([at_table(True),at_table(False)],GRAYS,TABLE_BOX,'heimatlos_cafeteria')
     save(picture(soup(),GRAYS,0,0,14,9),'soup');people_front()
-    room_(restaurant_(),RESTAURANT,'restaurant');sheet([waiter,with_plate],RESTAURANT,WAITER_BOX,'heimatlos_waiter')
+    room_(restaurant_(),RESTAURANT,'restaurant');sheet([waiter,with_plate,waiter_front,lambda t:waiter_front(t,True)],RESTAURANT,WAITER_BOX,'heimatlos_waiter')
     save(picture(plate(),RESTAURANT,0,0,16,1),'plate');save(picture(salad(),RESTAURANT,0,0,14,9),'salad')
     save(picture(chair(),RESTAURANT,0,0,15,11),'chair');save(picture(round_table(),RESTAURANT,0,0,35,25),'round_table')
     room_(interview_(),GRAYS,'interview');sheet([seated_(True),seated_(False)],GRAYS,SEAT_BOX,'heimatlos_interview')
@@ -492,6 +512,6 @@ def menus():   # the pictures on the buttons of the menu
     for n,x,f in(('apple',19,29),('egg',14,46),('milk',24,46)):stand(g,n,x,f)
     cut(picture(g,GRAYS,X0,Y0,X1,Y1).convert('RGB'),0,-9,78,78).save(IMG+'small_home.png')
     g=restaurant_()
-    im=picture(g,RESTAURANT,X0,Y0,X1,Y1);me=picture(waiter(1),RESTAURANT,3,0,20,33).resize((27,51),0);im.alpha_composite(me,(61-X0,12-Y0))
+    im=picture(g,RESTAURANT,X0,Y0,X1,Y1);me=picture(waiter_front(1),RESTAURANT,3,0,21,33).resize((28,51),0);im.alpha_composite(me,(57-X0,12-Y0))
     cut(im.convert('RGB'),44,-8,78,78).save(IMG+'small_waiter.png')
 if __name__=='__main__':everything();menus()

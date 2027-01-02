@@ -157,6 +157,7 @@ func _start() -> void:
 	_test_waiter()
 	_test_waiter_round()
 	_test_waiter_mistakes()
+	_test_waiter_poses()
 	await _test_waiter_on_screen()
 	_test_rules()
 	_test_levels()
@@ -800,6 +801,12 @@ func _test_waiter() -> void:
 			["To the kitchen!", "In die Küche!", false],
 			["Je vais à la cuisine.", "Ich gehe in die Küche.", false]]:
 		_check("%s with a mistake: %s" % ["it counts" if test[2] else "it's another language,", test[0]], place.counts_with_mistake(test[0], test[1]), test[2])
+
+	# Only where it is, without what it is.
+	for sentence: String in ["Links", "links!", "Nach rechts.", "Der erste", "In die Mitte", "Zwei"]:
+		_check("too short: " + sentence, place._is_too_short(sentence), true)
+	for sentence: String in ["Tisch links", "Der erste Tisch", "Küche", "Ich gehe nach links.", "Left", "Hm."]:
+		_check("long enough: " + sentence, place._is_too_short(sentence), false)
 	_new_life()
 	_check("everywhere else, a mistake doesn't count", place.counts_with_mistake("Ich esse der Apfel", "Ich esse den Apfel."), false)
 
@@ -846,6 +853,25 @@ func _test_waiter_round() -> void:
 	_check("one sentence does everything", [_say_all(["player goes_to_kitchen", "player takes_soup", "player goes_to_table_left"]), place._at], ["The customer takes the soup and gives you a tip.", "table_left"])
 
 
+# Where Heimatlos looks.
+func _test_waiter_poses() -> void:
+	_start_waiter("fish")
+	var pose: Callable = func() -> int: return place.get_node("Heimatlos").frame_coords.y
+	_check("in the kitchen Heimatlos looks at you", pose.call(), place.Pose.TO_YOU)
+	_say_all(["cook makes_fish"])
+	_check("for an order, at the kitchen", pose.call(), place.Pose.TO_KITCHEN)
+	_wait(2)
+	_check("for a moment", [pose.call(), place.heard().is_empty()], [place.Pose.TO_KITCHEN, false])
+	_wait(1)
+	_check("and then at you again", [pose.call(), place.heard()], [place.Pose.TO_YOU, {}])
+	_say_all(["cook makes_soup"])
+	_walk(["table_left"])
+	_check("at a table, at whoever sits there", pose.call(), place.Pose.AT_TABLE)
+	_wait(12)
+	_say_all(["player goes_to_kitchen", "player takes_fish"])
+	_check("with a plate, at where it goes", pose.call(), place.Pose.WITH_PLATE)
+
+
 # What costs you the tip, or money.
 func _test_waiter_mistakes() -> void:
 	_start_waiter("chicken")
@@ -866,8 +892,14 @@ func _test_waiter_mistakes() -> void:
 	_wait(12)
 	_check("after 10 seconds it's cold", [_wait(9.5), _wait(0.5)], ["", "The fish is cold now."])
 	_say_all(["player takes_fish"])
-	_check("in your hands it doesn't get any older", _wait(60), "")
-	_check("but cold is cold", _walk(["table_left"]), "The customer takes the fish, but it's cold. There's no tip.")
+	_check("in your hands it stays cold", _walk(["table_left"]), "The customer takes the fish, but it's cold. There's no tip.")
+
+	_start_waiter("fish")
+	_say_all(["cook makes_fish"])
+	_wait(12)
+	_say_all(["player takes_fish"])
+	_check("it also gets old in your hands, and then you have to throw it out", [_wait(10), _wait(10), place._in_hand, place.get_node("InHand").get_child_count()],
+		["The fish is cold now.", "You have to throw the fish out. It comes out of your paycheck.", {}, 0])
 
 	_start_waiter("fish")
 	_say_all(["cook makes_salad", "cook makes_soup", "cook makes_soup"])
@@ -962,6 +994,28 @@ func _test_waiter_on_screen() -> void:
 	_check(name + "their order is in a bubble over them", [screen.bubble.visible, screen.bubble.label.text, screen.bubble.head.x > screen.life_layout._where_you_are().end.x], [true, screen.scene.heard()["says"], true])
 	_type(screen, "Hm.", [])
 	_check(name + "until you say something else", screen.bubble.visible, false)
+	_type(screen, "Ich gehe in die Küche.", [{ "node": "player", "to": "goes_to_kitchen" }])
+	_check(name + "nobody hears where you go", screen.bubble.visible, false)
+	_type(screen, "Einmal den Fisch, bitte!", [{ "node": "cook", "to": "makes_fish" }])
+	_check(name + "but the cook hears you", [screen.bubble.visible, screen.bubble.label.text, screen.bubble.head.x < screen.life_layout._where_you_are().end.x], [true, "Einmal den Fisch, bitte!", true])
+	var started: int = Time.get_ticks_msec()
+	while screen.bubble.visible and Time.get_ticks_msec() < started + 3000:
+		await process_frame
+	_check(name + "only for a moment", [screen.bubble.visible, screen.scene._pose()], [false, screen.scene.Pose.TO_YOU])
+
+	# Only "Links", without any German and with some.
+	for knows_german: bool in [false, true]:
+		run.life["knows_german"] = knows_german
+		var who: String = "with some German: " if knows_german else "without any German: "
+		_type(screen, "Tisch rechts", [{ "node": "player", "to": "goes_to_table_right" }])
+		_type(screen, "Links", [{ "node": "player", "to": "goes_to_table_left" }], "Tisch links")
+		_check(name + who + "\"Links\" when the LLM corrects it", [screen.scene._at, _has_correction(screen)], ["table_right", true] if knows_german else ["table_left", false])
+		_type(screen, "Tisch rechts", [{ "node": "player", "to": "goes_to_table_right" }])
+		_type(screen, "Links", [{ "node": "player", "to": "goes_to_table_left" }])
+		_check(name + who + "and when it doesn't", [screen.scene._at, _has_correction(screen)], ["table_right", true] if knows_german else ["table_left", false])
+	_check(name + "you read what's missing", _all_read(screen).slice(0, 3), ["You stay where you are.", "[b]Tisch[/b] [b]links[/b]", screen.scene.WHY_TOO_SHORT])
+	_type(screen, "Ich gehe zu das Tisch links.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
+	_check(name + "a real mistake still takes you there, and you read what's right", [screen.scene._at, _has_correction(screen)], ["table_left", true])
 	# The tail of the bubble is always on your head, also on the left of a phone.
 	screen.size = Vector2(390, 844)
 	screen.layout(false)
@@ -1833,7 +1887,7 @@ func _test_debug() -> void:
 	_check("the debug list takes you everywhere", places, {
 		"Prison": "show_new_life", "Release form": "show_release", "Home, morning": "home 06:00",
 		"Greeter, level 1": "work 10:00", "Greeter, level 2": "work 10:00", "Greeter, level 3": "work 15:00",
-		"Greeter, level 4": "work 15:00", "Waiter": "work 10:00",
+		"Greeter, level 4": "work 15:00", "Waiter, easy": "work 10:00", "Waiter, normal": "work 10:00",
 		"Cafeteria": "cafeteria 14:00", "Store": "store 17:00",
 		"Home, evening": "home 18:00", "End of the day": "bed 18:00", "End of the life": "show_life_over",
 	})
@@ -1842,10 +1896,10 @@ func _test_debug() -> void:
 		debug.start("Greeter, level %d" % level)
 		return load("res://heimatlos/rules.gd").level())
 	_check("also to each level of the greeter", levels, [1, 2, 3, 4])
-	var jobs: Array = ["Greeter, level 1", "Waiter"].map(func(scene_name: String) -> String:
+	var jobs: Array = ["Greeter, level 1", "Waiter, easy", "Waiter, normal"].map(func(scene_name: String) -> Array:
 		debug.start(scene_name)
-		return run.life["job"])
-	_check("and to both jobs", jobs, ["greeter", "waiter"])
+		return [run.life["job"], run.knows_german()])
+	_check("and to both jobs, without any German and with some", jobs, [["greeter", false], ["waiter", false], ["waiter", true]])
 	_check("in a life that isn't yours", [run.is_made_up, run.life["money"] == yours["money"]], [true, false])
 	run.back_to_your_life()
 	_check("and that ends on the main menu", run.is_made_up, false)

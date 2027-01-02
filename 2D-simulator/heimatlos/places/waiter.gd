@@ -11,7 +11,11 @@ extends "res://heimatlos/places/work.gd"
 # Tisch links." But then nothing can be missing. Without the kitchen you get there with empty hands.
 #
 # A mistake doesn't stop you, but you also read the correction. Only another language does, see
-# counts_with_mistake().
+# counts_with_mistake(). Without the thing you're going to, like only "Links", it depends on whether you know some
+# German, see judge().
+#
+# Nobody hears where you're going. Only what you say to the cook is in a speech bubble, and for that Heimatlos turns
+# to the kitchen.
 #
 # For now there's one customer at a time, the shift doesn't end, and there's no money yet.
 
@@ -75,6 +79,8 @@ const THROWN_OUT: float = 20
 const EATING: float = 5
 const FIRST_CUSTOMER: float = 2
 const NEXT_CUSTOMER: float = 4
+# How long Heimatlos looks at the kitchen for an order.
+const ORDERING: float = 3
 # How many there can be at once.
 const MOST_CUSTOMERS: int = 1
 
@@ -88,15 +94,25 @@ const TO_CUSTOMER: Vector2 = Vector2(0, -22)
 const TO_PLATE: Vector2 = Vector2(0, -17)
 const TO_HEIMATLOS: Vector2 = Vector2(-20, -6)
 # Where Heimatlos's feet are in the kitchen, and where the first plates stand. There's no room for more.
-const IN_KITCHEN: Vector2 = Vector2(74, 62)
+const IN_KITCHEN: Vector2 = Vector2(70, 62)
 const READY_AT: Array[Vector2] = [Vector2(100, 47), Vector2(88, 47), Vector2(113, 47)]
-# In Heimatlos's picture: where the feet are, where the plate in the hand is, and everything but the shadow.
+# The rows in Heimatlos's picture.
+enum Pose { AT_TABLE, WITH_PLATE, TO_YOU, TO_KITCHEN }
+# In each of them: where the feet are, where the plate in the hand is, and everything but the shadow.
 const FEET: Vector2 = Vector2(9, 32)
 const PLATE: Vector2 = Vector2(19.5, 19)
 const HEIMATLOS: Rect2 = Rect2(2, 0, 13, 32)
 # And in a customer's picture: where the hands are, and the head and the body.
 const HANDS: Vector2 = Vector2(9, 25)
 const CUSTOMER: Rect2 = Rect2(2, -2, 14, 24)
+
+# With only these words, you've said where something is, but not what. Umlauts are written like in "zurueck".
+const ONLY_WHERE: Array[String] = [
+	"links", "rechts", "mitte", "linke", "linken", "rechte", "rechten", "mittlere", "mittleren",
+	"erste", "ersten", "zweite", "zweiten", "dritte", "dritten", "letzte", "letzten", "eins", "zwei", "drei",
+	"der", "die", "das", "den", "dem", "in", "im", "zu", "zum", "zur", "nach", "und", "dann",
+]
+const WHY_TOO_SHORT: String = "Say that you mean the table."
 
 # How much a word has to look like one in the correction to be German, from 0 to 1. "Kuche" is, and
 # "kitchen" isn't.
@@ -123,14 +139,16 @@ var _customers: Dictionary = {}
 # The food in the kitchen: { "food", "cooking", "standing" }. "cooking" is how many seconds it still needs, and
 # "standing" is how many it has been ready for.
 var _dishes: Array[Dictionary] = []
-# The one you're holding, or {}. While you do, it doesn't get any older.
+# The one you're holding, or {}. It gets old in your hands too.
 var _in_hand: Dictionary = {}
 var _until_customer: float = FIRST_CUSTOMER
-# What you read about your last sentence, and who ordered with it.
+# Your last sentence, what you read about it, and who ordered with it.
+var _sentence: String = ""
 var _story: String = ""
 var _has_just_ordered: String = ""
-# What a customer says: { "says", "who" }, or {}.
+# What's in the speech bubble: { "says", "who" }, or {}. "who" is the table of a customer, or "you" for an order.
 var _heard: Dictionary = {}
+var _still_ordering: float = 0   # in seconds
 
 
 func _init() -> void:
@@ -334,6 +352,8 @@ func pass_time(seconds: float) -> void:
 	var has_room: bool = _customers.size() < MOST_CUSTOMERS   # from before, so nobody sits down right when someone leaves
 	for dish: Dictionary in _dishes.duplicate():
 		news.append_array(_wait_with(dish, seconds))
+	if not _in_hand.is_empty():
+		news.append_array(_wait_with(_in_hand, seconds))
 	for place: String in _customers.keys():
 		if _customers[place]["state"] == "eating":
 			_customers[place]["seconds"] -= seconds
@@ -343,9 +363,18 @@ func pass_time(seconds: float) -> void:
 		_until_customer -= seconds
 		if _until_customer <= 0:
 			news.append(_seat_customer())
+	if _is_ordering():
+		_still_ordering -= seconds
+		if _still_ordering <= 0:
+			_heard = {}
+			_draw_now()
 	if not news.is_empty():
 		_draw_now()
 		director.news(" ".join(news))
+
+
+func _is_ordering() -> bool:
+	return _heard.get("who") == "you"
 
 
 # It's cooking, or it's ready and gets old. Returns what you read about it, if there's anything.
@@ -360,6 +389,9 @@ func _wait_with(dish: Dictionary, seconds: float) -> PackedStringArray:
 	var before: float = dish["standing"]
 	dish["standing"] += seconds
 	if dish["standing"] >= THROWN_OUT:
+		if is_same(dish, _in_hand):
+			_in_hand = {}
+			return ["You have to throw the %s out. It comes out of your paycheck." % food]
 		_dishes.erase(dish)
 		return ["The cook throws the %s out. It comes out of your paycheck." % food]
 	if before < GETS_OLD and dish["standing"] >= GETS_OLD:
@@ -392,11 +424,21 @@ func _forget_last_sentence() -> void:
 	_heard = {}
 
 
+func understand(sentence: String, changes: Array) -> Array:
+	_sentence = sentence
+	return super(sentence, changes)
+
+
+# If the whole sentence is for the cook, you say it out loud.
 func apply(changes: Array) -> Dictionary:
 	_forget_last_sentence()
 	var result: Dictionary = super(changes)
 	if not result["refused"].is_empty():
 		_story = result["refused"]
+	elif not changes.is_empty() and changes.all(func(change: Dictionary) -> bool: return change["node"] == "cook"):
+		_heard = { "says": _sentence, "who": "you" }
+		_still_ordering = ORDERING
+		_draw_now()
 	return result
 
 
@@ -405,8 +447,25 @@ func apply_mistake() -> Dictionary:
 	return super()
 
 
+# Only "Links" is enough if you don't know any German, and nobody corrects you. If you know some, it isn't, and you
+# read what's missing. What the LLM thinks of it doesn't matter.
+func judge(sentence: String, check: Dictionary) -> Dictionary:
+	var tables: Array = check["set_node"].map(func(change: Dictionary) -> String:
+		return change["to"].trim_prefix("goes_to_")).filter(func(place: String) -> bool: return PLACES.has(place))
+	if _is_too_short(sentence) and not tables.is_empty():
+		check["correction"] = " und ".join(tables.map(func(place: String) -> String: return PLACES[place]["also"][0])) if Run.knows_german() else ""
+		check["why"] = WHY_TOO_SHORT if Run.knows_german() else ""
+	return check
+
+
+func _is_too_short(sentence: String) -> bool:
+	return Array(Rules._letters(sentence).split(" ")).all(func(word: String) -> bool: return word in ONLY_WHERE)
+
+
 # The correction of a sentence in another language is a translation, so they hardly have a word in common.
 func counts_with_mistake(sentence: String, correction: String) -> bool:
+	if _is_too_short(sentence):
+		return false
 	var german: Array = Array(Rules._letters(correction).split(" "))
 	var said: Array = Array(Rules._letters(sentence).split(" "))
 	var in_german: Array = said.filter(func(word: String) -> bool:
@@ -434,10 +493,6 @@ func describe() -> PackedStringArray:
 	return lines
 
 
-func has_speech_bubble() -> bool:
-	return true
-
-
 func where_you_are() -> Rect2:
 	return _part_of(HEIMATLOS, FEET, _heimatlos_at())
 
@@ -445,7 +500,7 @@ func where_you_are() -> Rect2:
 func heard() -> Dictionary:
 	if _heard.is_empty():
 		return {}
-	return { "says": _heard["says"], "at": _part_of(CUSTOMER, HANDS, PLACES[_heard["who"]]["table"] + TO_CUSTOMER) }
+	return { "says": _heard["says"], "at": where_you_are() if _is_ordering() else _part_of(CUSTOMER, HANDS, PLACES[_heard["who"]]["table"] + TO_CUSTOMER) }
 
 
 # Where the feet are.
@@ -475,8 +530,16 @@ func _part_of(part: Rect2, point: Vector2, at: Vector2) -> Rect2:
 	return Rect2(at + (part.position - point) * _people_scale(), part.size * _people_scale())
 
 
+func _pose() -> Pose:
+	if not _in_hand.is_empty():
+		return Pose.WITH_PLATE
+	if _at != "kitchen":
+		return Pose.AT_TABLE
+	return Pose.TO_KITCHEN if _is_ordering() else Pose.TO_YOU
+
+
 func draw() -> void:
-	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _in_hand.is_empty() else 1)
+	$Heimatlos.frame_coords = Vector2i(_eyes_column(), _pose())
 	_place($Heimatlos, FEET, _heimatlos_at())
 	_clear($InHand)
 	if not _in_hand.is_empty():

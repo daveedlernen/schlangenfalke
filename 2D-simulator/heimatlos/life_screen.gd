@@ -142,7 +142,10 @@ func _process(delta: float) -> void:
 	if busy or not timer.visible and (not scene.time_goes_on() or popup.visible or is_leaving):
 		return
 	var clock: String = Run.clock()
+	var heard: Dictionary = scene.heard()
 	scene.pass_time(delta)
+	if scene.heard() != heard:
+		_show_who_talks()
 	if not timer.visible:
 		return
 	timer.show_seconds(scene.seconds_left())
@@ -296,6 +299,7 @@ func _send() -> void:
 
 	if is_typing:
 		_stop_typing()
+	check = scene.judge(sentence, check)
 	var had_mistake: bool = not check["correction"].is_empty() and not scene.forgives(sentence, check["correction"])
 	var result: Dictionary
 	var place: String = Run.life["place"]
@@ -515,7 +519,6 @@ func show_news(line: String) -> void:
 	else:
 		text.add_line(turn, line, TurnList.LIGHT_GREY, TurnList.OUTPUT_SIZE).name = "News"
 	refresh()
-	_show_who_talks()
 
 
 # Something in the life or in the place has changed.
