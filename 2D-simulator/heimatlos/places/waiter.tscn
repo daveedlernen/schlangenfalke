@@ -32,7 +32,7 @@ footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard
 right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("coin_in_the_till")])
 wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
 view_wide = Rect2(-30, -26, 156, 124)
-view_tall = Rect2(-30, -48, 156, 160)
+view_tall = Rect2(-31, -27, 154, 124)
 
 [node name="Room" type="Sprite2D" parent="."]
 position = Vector2(-112, -68)
