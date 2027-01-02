@@ -10,28 +10,8 @@ extends Control
 # Your evening is over, and you go to bed, or your life is over.
 signal day_over
 
-const STATUS_HEIGHT: float = 78
-# How much room the Menu button takes up on a phone. It's in menu/settings_menu.gd.
-const MENU_WIDTH: float = 120
-# How much room the text gets on a phone at least, however short it is. That way the picture
-# doesn't change its size with every sentence. Long text gets smaller letters.
-const TEXT_HEIGHT: float = 140
-# The same against the clock in voice mode, where there's less to read.
-const TIMED_TEXT_HEIGHT: float = 100
-# In voice mode, the big button is in a darker part at the bottom. This is how tall that is at
-# least. On a wide screen it's also a part of the screen's height, up to a limit.
-const BOTTOM_HEIGHT: float = 200
-const BOTTOM_PART: float = 0.3
-const TALLEST_BOTTOM: float = 280
-# The big button gets smaller if there isn't this much room between it and what's around it.
-const BIG_BUTTON_SIZE: float = 143
-const BIG_BUTTON_GAP: float = 8
 # How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
 const LETTER_STEP: float = 0.1
-# The letters on a label in a dark color, and how small the ones on any label can get.
-const TAG_LETTERS: Color = Color("fbf0d2")
-const SMALLEST_TAG: int = 10
-
 @onready var picture: Control = $Picture
 @onready var tags: Control = $Tags
 @onready var darkness: ColorRect = $Darkness
@@ -59,6 +39,7 @@ const SMALLEST_TAG: int = 10
 @onready var behind_text: ColorRect = $BehindText
 @onready var page_turn: AudioStreamPlayer = $PageTurn
 @onready var director: Node = $Director
+@onready var life_layout: Node = $LifeLayout
 
 var scene: LifeScene
 var wide: bool = true
@@ -293,7 +274,7 @@ func _send() -> void:
 	_show_hint()
 	scene.start_turn()
 	if scene.has_speech_bubble():
-		_place_bubble()
+		life_layout.place_bubble()
 		bubble.say(sentence)
 	if wide:
 		_close_keyboard()   # a phone held sideways has no room for the text next to it
@@ -581,51 +562,7 @@ func _show_life() -> void:
 	phrase_menu.show_phrases(scene.phrases(), scene.new_phrase())
 	talk_button.expected = scene.expected()
 	rulebook.show_rules(scene.rulebook())
-	_show_tags()
-
-
-# A label that has to fit in a width gets smaller letters until it does.
-func _show_tags() -> void:
-	if scene.is_left():
-		return
-	for old: Node in tags.get_children():
-		old.free()
-	for tag: Dictionary in scene.tags():
-		var label: Label = Label.new()
-		label.theme_type_variation = &"Tag"
-		label.text = tag["text"]
-		tags.add_child(label)
-		if tag.has("color"):
-			_color_tag(label, tag["color"])
-		var letters: int = clampi(roundi(scene.scale.x * 2.2), 12, 19) if wide else 14   # on a wide phone the picture is small
-		label.add_theme_font_size_override("font_size", letters)
-		while tag.has("width") and label.get_minimum_size().x > tag["width"] * scene.scale.x and letters > SMALLEST_TAG:
-			letters -= 1
-			label.add_theme_font_size_override("font_size", letters)
-		label.size = Vector2.ZERO
-		label.position = (scene.position + tag["at"] * scene.scale - label.size / 2).round()
-
-
-func _color_tag(label: Label, color: Color) -> void:
-	var paper: StyleBoxFlat = label.get_theme_stylebox("normal").duplicate()
-	paper.bg_color = color
-	label.add_theme_stylebox_override("normal", paper)
-	if color.srgb_to_linear().get_luminance() < 0.18:   # darker than this, light letters are easier to read
-		label.add_theme_color_override("font_color", TAG_LETTERS)
-
-
-func _where_you_are() -> Rect2:
-	var you: Rect2 = scene.where_you_are()
-	return Rect2(scene.position + you.position * scene.scale, you.size * scene.scale)
-
-
-func _place_bubble() -> void:
-	var you: Rect2 = _where_you_are()
-	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
-	var margin: float = bubble.MARGIN
-	var top: float = phrase_menu.button.position.y + phrase_menu.button.size.y
-	var left: float = rulebook.button.position.x + rulebook.button.size.x + margin
-	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, Rect2(left, top, picture.size.x - margin - left, 0))
+	tags.show_tags(scene, wide)
 
 
 func _set_busy(now_busy: bool) -> void:
@@ -665,8 +602,16 @@ func _show_hint() -> void:
 	box.placeholder_text = "Type your response here" if scene.is_timed() and not has_talked else ""
 
 
+# Where everything goes is in life_layout.gd.
 func layout(is_wide: bool) -> void:
 	wide = is_wide
+	_show_parts()
+	life_layout.place_all(scene, wide, _has_big_button())
+	tags.show_tags(scene, wide)
+
+
+# What's there, and what the buttons say.
+func _show_parts() -> void:
 	var is_timed: bool = scene.is_timed()
 	text.set_wide(wide)
 	side.visible = wide
@@ -692,129 +637,6 @@ func layout(is_wide: bool) -> void:
 	_show_whether_you_can_type()
 	_show_hint()
 	status.visible = not is_timed or is_leaving   # so you see that it's later
-	var status_height: float = 0.0 if is_timed else STATUS_HEIGHT
-
-	if wide:
-		var side_width: float = clampf(size.x / 4, 240, 380)
-		picture.size = Vector2(size.x - side_width, size.y if has_big_button else size.y - 86)
-		side.position = Vector2(picture.size.x, 0)
-		side.size = Vector2(side_width, picture.size.y)
-		status.position = Vector2(picture.size.x + 4, 76)
-		status.size = Vector2(side_width - 4, STATUS_HEIGHT)
-		text.position = Vector2(picture.size.x + 26, 84 + status_height)
-		text.size = Vector2(side_width - 50, picture.size.y - text.position.y - 28)
-		behind_menu.position = Vector2(picture.size.x + 4, 0)
-		behind_menu.size = Vector2(side_width - 4, status.position.y if status.visible else text.position.y)
-		box.position = Vector2(20, size.y - 68)
-		box.size = Vector2(size.x - 20 - 14 - 50 - 10 - 104 - 20, 50)
-		talk_button.position = Vector2(size.x - 184, size.y - 68)
-		talk_button.size = Vector2(50, 50)
-		send_button.position = Vector2(size.x - 124, size.y - 68)
-		send_button.size = Vector2(104, 50)
-		if has_big_button:
-			var top: float = size.y - clampf(roundf(size.y * BOTTOM_PART), BOTTOM_HEIGHT, TALLEST_BOTTOM)
-			top = maxf(top, text.position.y + 90)   # a phone held sideways needs room for the text
-			text.size.y = top - 10 - text.position.y
-			text.fit_letters(text.size, Settings.letters)
-			_layout_bottom(Rect2(picture.size.x + 4, top, side_width - 4, size.y - top))
-		else:
-			text.set_letters(Settings.letters)
-	elif has_big_button:
-		var room: float = size.y - status_height - BOTTOM_HEIGHT
-		var text_height: float = minf(TIMED_TEXT_HEIGHT if is_timed else TEXT_HEIGHT, room * 0.4)
-		var picture_height: float = minf(size.x * 400 / 390, room - text_height)
-		text_height += floorf((room - picture_height - text_height) / 2)   # the bottom gets the other half
-		picture.size = Vector2(size.x, picture_height)
-		status.position = Vector2(0, picture_height)
-		status.size = Vector2(size.x, STATUS_HEIGHT)
-		text.position = Vector2(16, picture_height + status_height)
-		text.size = Vector2(size.x - 32, text_height)
-		text.fit_letters(text.size - Vector2(0, 10), Settings.letters)
-		var top: float = text.position.y + text_height
-		_layout_bottom(Rect2(0, top, size.x, size.y - top))
-	else:
-		var send_width: float = 74 if is_timed or shows_next else 46
-		var room: float = size.y - status_height - 60
-		var picture_height: float = minf(size.x * 400 / 390, room - minf(TEXT_HEIGHT, room * 0.4))
-		var text_height: float = room - picture_height
-		text.fit_letters(Vector2(size.x - 32, text_height - 10), Settings.letters)
-		picture.size = Vector2(size.x, picture_height)
-		status.position = Vector2(0, picture_height)
-		status.size = Vector2(size.x, STATUS_HEIGHT)
-		text.position = Vector2(16, picture_height + status_height)
-		text.size = Vector2(size.x - 32, text_height)
-		box.position = Vector2(12, text.position.y + text_height)
-		box.size = Vector2(size.x - 12 - 8 - 46 - 8 - send_width - 12, 48)
-		talk_button.position = Vector2(size.x - 12 - send_width - 8 - 46, box.position.y)
-		talk_button.size = Vector2(46, 48)
-		send_button.position = Vector2(size.x - 12 - send_width, box.position.y)
-		send_button.size = Vector2(send_width, 48)
-	# The same color as what's behind the text anyway.
-	behind_text.color = side.get_theme_stylebox("panel").bg_color if wide else get_theme_color("background", "Screen")
-	behind_text.position = Vector2(picture.size.x + 4 if wide else 0.0, status.position.y)
-	var text_end: float = bottom.position.y if has_big_button else picture.size.y - 4 if wide else box.position.y
-	behind_text.size = Vector2(size.x - behind_text.position.x, text_end - behind_text.position.y)
-	paste_button.layout()
-	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
-	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
-	scene.set_wide(wide)
-	phrase_menu.layout(wide, picture.size.y)
-	stats_menu.layout(wide, picture.size.y)
-	# On a phone the Menu button is next to it, and on a wide screen that's over the text.
-	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
-	rulebook.layout(wide, phrases, size.y)
 	for arrow: Button in arrows:
 		if not scene.is_left():   # until it's dark, everything stays the way it was
 			arrow.visible = arrow.way in director.ways()
-		arrow.size = Vector2.ONE * arrow.SIZE
-		var margin: float = phrase_menu.button.position.x
-		arrow.position = Vector2(margin if arrow.way < 0 else picture.size.x - margin - arrow.SIZE, picture.size.y - margin - arrow.SIZE)
-	tip.next = Rect2(send_button.position, send_button.size)
-	tip.lowest = size.y
-	tip.arrow = Rect2(arrows[1].position, arrows[1].size)
-	for awaited: Dictionary in scene.shortcuts().filter(func(other: Dictionary) -> bool: return other["thing"] == director.thing):
-		shortcut.position = scene.position + awaited["at"].position * scene.scale
-		shortcut.size = awaited["at"].size * scene.scale
-	tip.shortcut = Rect2(shortcut.position, shortcut.size)
-	tip.health = Rect2(status.position + status.health.position, Vector2(status.size.x, status.size.y - status.health.position.y))
-	if is_timed:
-		tip.layout(Rect2(rulebook.button.position, rulebook.button.size), picture.size, _where_you_are().position.y)
-	else:   # there's no button with the rulebook, and nobody to read about
-		tip.layout(Rect2(rulebook.button.position - Vector2(tip.GAP, 0), Vector2.ZERO), picture.size, picture.size.y)
-	if wide:
-		timer.layout(0, picture.size.x, phrases)
-	else:
-		timer.layout(phrases.end.x, size.x - MENU_WIDTH, phrases)
-	var right_of_you: float = _where_you_are().end.x
-	var below_picture: Rect2 = Rect2(0, picture.size.y, size.x, size.y - picture.size.y)
-	if wide:
-		popup.layout(true, Rect2(right_of_you, 0, picture.size.x - right_of_you, picture.size.y), size.y - popup.MARGIN)
-	else:
-		popup.layout(false, below_picture, size.y - phrases.end.y - popup.MARGIN / 2)
-	_place_bubble()
-	tags.size = picture.size
-	darkness.size = picture.size
-	_show_tags()
-
-
-# The darker part of voice mode. The button that you hold while you talk is a bit above the
-# middle, with the squares, the keyboard button and Next in the corners around it.
-func _layout_bottom(part: Rect2) -> void:
-	bottom.position = part.position
-	bottom.size = part.size
-	keyboard_button.size = Vector2(54, 48)
-	keyboard_button.position = Vector2(part.position.x + 12, part.end.y - 60)
-	send_button.size = Vector2(74, 48)
-	send_button.position = Vector2(part.end.x - 86, part.position.y + 10)
-	equalizer.position = part.position + Vector2(23.5, 20)
-	equalizer.visible = equalizer.position.y + equalizer.size.y < keyboard_button.position.y
-
-	var middle: Vector2 = part.get_center() - Vector2(0, 5)
-	var button_size: float = minf(BIG_BUTTON_SIZE, part.size.y - BIG_BUTTON_GAP * 2)
-	for other: Control in [equalizer, keyboard_button, send_button]:
-		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed() and not director.shows_next:
-			continue
-		var nearest: Vector2 = middle.clamp(other.position, other.position + other.size)
-		button_size = minf(button_size, (middle.distance_to(nearest) - BIG_BUTTON_GAP) * 2)
-	talk_button.size = Vector2.ONE * button_size
-	talk_button.position = middle - talk_button.size / 2
