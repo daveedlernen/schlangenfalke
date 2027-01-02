@@ -23,17 +23,18 @@ const FIRST_WITH_THINGS: int = 3
 # And from this one on, there's also the one thing.
 const FIRST_WITH_ITEM: int = 4
 
-# What the greeter's customers wear: hats, the things that can be the one thing, and what no rule
+# What the greeter's customers wear: the hat, the things that can be the one thing, and what no rule
 # ever asks about. Nobody has two things from the same row, see THINGS in person.gd. Only the earrings
-# go with anything, also with a hat.
-const HATS: Array[String] = ["baseball_cap", "beret", "bowler", "flat_cap"]
+# go with anything, also with the hat.
+const HAT: String = "bowler"
+# Nobody at the door wears these. Whoever would get one by chance has nothing on their head instead, so
+# everything else for the head stays as rare as it is.
+const OTHER_HATS: Array[String] = ["baseball_cap", "beret", "flat_cap"]
 const ITEMS: Array[String] = ["backpack", "handbag", "skateboard"]
 const BACKGROUND: Array[String] = [
 	"round_glasses", "choker", "tie", "neckerchief", "hair_bow", "flower", "headscarf", "headband",
 ]
 const WITH_ANYTHING: String = "earrings"
-# What the rulebook shows for all hats.
-const HAT_PICTURE: String = "bowler"
 
 # The compliments. The first one is the one you learn first, see tutorial().
 const HAT_WAYS: Array[String] = ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]
@@ -46,7 +47,7 @@ const ITEM_WAYS: Dictionary = {
 # like this too, like "Baskenmütze" or "Handtasche".
 const NAMES: Dictionary = {
 	# There can be extra money for these.
-	"hat": ["Hut", "Mütze", "Kappe", "Cap", "Barett", "Melone"], "backpack": ["Rucksack"], "handbag": ["Tasche"], "skateboard": ["Board"],
+	"bowler": ["Hut", "Mütze", "Kappe", "Cap", "Barett", "Melone"], "backpack": ["Rucksack"], "handbag": ["Tasche"], "skateboard": ["Board"],
 	# And never for these.
 	"round_glasses": ["Brille"], "choker": ["Choker", "Halsband", "Kette"], "tie": ["Krawatte", "Schlips"],
 	"neckerchief": ["Tuch", "Schal"], "hair_bow": ["Schleife"], "flower": ["Blume"], "headscarf": ["Tuch"],
@@ -72,7 +73,7 @@ static func roll() -> Dictionary:
 	var gender: String = ITEM_WAYS.keys().pick_random()
 	var item: String = ITEMS.filter(func(thing: String) -> bool:
 		return Person.THINGS[thing]["article"] == gender).pick_random()
-	return { "things": [HAT_PICTURE], "item": item }
+	return { "things": [HAT], "item": item }
 
 
 # Where you are
@@ -103,7 +104,7 @@ static func has_things() -> bool:
 
 
 static func has_hat(person: Dictionary) -> bool:
-	return person.get("wears", []).any(func(thing: String) -> bool: return thing in HATS)
+	return HAT in person.get("wears", [])
 
 
 static func has_item() -> bool:
@@ -114,9 +115,9 @@ static func item() -> String:
 	return Run.life["rules"]["item"]
 
 
-# How to compliment a hat or one of the ITEMS.
+# How to compliment the hat or one of the ITEMS.
 static func ways(thing: String) -> Array:
-	if thing in HATS:
+	if thing == HAT:
 		return HAT_WAYS
 	var about: Dictionary = Person.THINGS[thing]
 	return ITEM_WAYS[about["article"]].map(func(way: String) -> String: return way % about["noun"])
@@ -141,12 +142,12 @@ static func ways_for(person: Dictionary) -> Array:
 
 # Whether a sentence names what someone pays extra for, like "Dein Hut ist schön!"
 static func names_thing_of(person: Dictionary, sentence: String) -> bool:
-	return not ways_for(person).is_empty() and _names(sentence, "hat" if has_hat(person) else item())
+	return not ways_for(person).is_empty() and _names(sentence, HAT if has_hat(person) else item())
 
 
 # Whether a sentence is about something that a customer can have, but this one doesn't.
 static func names_something_else(person: Dictionary, sentence: String) -> bool:
-	var has: Array = person.get("wears", []).map(func(thing: String) -> String: return "hat" if thing in HATS else thing)
+	var has: Array = person.get("wears", [])
 	var named: Array = NAMES.keys().filter(func(thing: String) -> bool: return _names(sentence, thing))
 	return not named.is_empty() and not named.any(func(thing: String) -> bool: return thing in has)
 
@@ -266,7 +267,7 @@ static func rulebook() -> Array[Dictionary]:
 		_rule("leaves", "Say farewell to everyone who leaves."),
 	]
 	if has_things():
-		rules.append(_rule(HAT_PICTURE, "Compliment people on their hat for $%d extra." % Run.EXTRA_WAGE, _words_for(HAT_WAYS)))
+		rules.append(_rule(HAT, "Compliment people on their hat for $%d extra." % Run.EXTRA_WAGE, _words_for(HAT_WAYS)))
 	if has_item():
 		rules.append(_rule(item(), "Compliment people on their %s for $%d extra." % [Person.THINGS[item()]["noun"], Run.EXTRA_WAGE], _words_for(ways(item()))))
 	rules = rules.slice(0, level())

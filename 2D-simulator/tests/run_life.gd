@@ -756,12 +756,12 @@ func _start_shift(shift: int, is_second_half: bool = false) -> void:
 	_open_place()
 
 
-# The hats that count.
+# The hat that counts.
 func _test_rules() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
 	var person: GDScript = load("res://heimatlos/person.gd")
-	_check("every hat is for the head", rules.HATS.all(func(hat: String) -> bool: return person.THINGS[hat]["row"] == "head"), true)
-	_check("a headscarf isn't one", ["headscarf", "headband", "hair_bow"].any(func(thing: String) -> bool: return thing in rules.HATS), false)
+	_check("the hat is for the head", person.THINGS[rules.HAT]["row"], "head")
+	_check("a headscarf isn't one", rules.has_hat({ "wears": ["headscarf", "earrings"] }), false)
 
 
 # What comes up, from the first shift to the third.
@@ -791,8 +791,8 @@ func _test_levels() -> void:
 	_check("first someone it's about", [run.life["person"]["kind"], rules.has_hat(run.life["person"])], ["arrives", true])
 	_check("with the third rule", _rulebook(), ["", "Greet everyone who comes in.", "Say farewell to everyone who leaves.", "Compliment people on their hat for $1 extra."])
 	_check("the list also has how to say that", _ways(), [place.PHRASES["Say hello"], place.PHRASES["Say goodbye"], ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!"]])
-	_check("some who come in wear it", _outfits_with(rules.HATS), [false, true])
-	_check("Super for them, whatever the hat", ["bowler", "beret"].map(func(hat: String) -> bool: return "compliment" in _right_for("arrives", [hat])), [true, true])
+	_check("some who come in wear it", _outfits_with([rules.HAT]), [false, true])
+	_check("Super for them", "compliment" in _right_for("arrives", ["bowler"]), true)
 	_check("but not for a headscarf", "compliment" in _right_for("arrives", ["headscarf"]), false)
 	_check("a hello is enough", _money_for(["hello"], ["bowler"]), 1)
 	_check("but Super pays more, and nothing without a hat", [_money_for(["compliment"], ["bowler"]), _money_for(["compliment"], [])], [2, 0])
@@ -810,7 +810,7 @@ func _test_levels() -> void:
 	_check("Super for whoever leaves with a hat too", "compliment" in place.right_words(), true)
 	run.life["person"]["wears"] = ["shopping_bag"]
 	_check("and a goodbye without one", ["goodbye" in place.right_words(), "compliment" in place.right_words()], [true, false])
-	_check("some who leave have a hat", _leaving_with(rules.HATS), [false, true])
+	_check("some who leave have a hat", _leaving_with([rules.HAT]), [false, true])
 	_check("the one thing doesn't count yet", "compliment" in _right_for("arrives", ["backpack"]), false)
 	place.pass_time(60)
 	_check("then comes level 4", [rules.level(), place.introduction()["title"], place.introduction()["button"]], [4, "A new rule", "Continue"])
@@ -821,7 +821,7 @@ func _test_levels() -> void:
 	_check("first someone with the thing", run.life["person"]["wears"].has("backpack"), true)
 	_check("some wear it", _outfits_with(["backpack"]), [false, true])
 	_check("nice for it, coming in and leaving", ["compliment" in _right_for("arrives", ["backpack"]), "compliment" in _right_for("leaves", ["shopping_bag", "backpack"])], [true, true])
-	_check("hats still count", "compliment" in _right_for("arrives", ["beret"]), true)
+	_check("the hat still counts", "compliment" in _right_for("arrives", ["bowler"]), true)
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = ["backpack"]
 	_check("the right words, however punctuated", ["Schöner Rucksack!", "ich liebe, deinen rucksack.", "Schoener Rucksack", "Schöne Rucksack!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
@@ -840,7 +840,7 @@ func _test_levels() -> void:
 	var is_fair: Dictionary = {}
 	for i: int in 2000:
 		var item: String = rules.roll()["item"]
-		is_fair[load("res://heimatlos/person.gd").THINGS[item]["article"]] = not item in rules.HATS
+		is_fair[load("res://heimatlos/person.gd").THINGS[item]["article"]] = item != rules.HAT
 	_check("the thing is never a hat and can be of any gender", [is_fair.size(), false in is_fair.values()], [3, false])
 	_check("there's a name for everything they can have", (rules.ITEMS + rules.BACKGROUND + [rules.WITH_ANYTHING, place.BAG]).all(func(thing: String) -> bool: return thing in rules.NAMES), true)
 	_test_nice_words()
@@ -899,7 +899,7 @@ func _test_your_own_words() -> void:
 				[all_count, all_count, true if not in_tutorial else with_german])
 			_check(name + "but not for something else, or with a goodbye", ["Ich mag deinen Hut.", "Tschüss, ich mag deinen Rucksack!"].map(counts.bind(nice)), [false, false])
 			_check(name + "and only if it's nice", counts.call("Ich hasse deinen Rucksack.", []), false)
-			run.life["person"]["wears"] = ["baseball_cap"]
+			run.life["person"]["wears"] = ["bowler"]
 			_check(name + "other words for a hat", ["Coole Cap!", "Ich mag deine Mütze."].map(counts.bind(nice)), [all_count, all_count])
 			run.life["person"]["wears"] = []
 			_check(name + "your own hello", counts.call("Hallöchen!", [{ "node": "customer", "to": "hello" }]), all_count)
@@ -1551,8 +1551,8 @@ func _test_clothes() -> void:
 			run.life["rules"]["item"] = item
 			var name: String = "shift %d with the %s: " % [shift, item]
 			var allowed: Array = rules.BACKGROUND + [rules.WITH_ANYTHING, "shopping_bag"]
-			if shift > 1:   # level 4, and before that it's level 2, without hats
-				allowed += rules.HATS + [item]
+			if shift > 1:   # level 4, and before that it's level 2, without the hat
+				allowed += [rules.HAT, item]
 			var worn: Dictionary = {}
 			var many: int = 3000
 			var hats: int = 0

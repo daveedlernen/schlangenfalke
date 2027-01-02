@@ -70,7 +70,7 @@ var _is_in_door: bool = false
 var _is_first: bool = false
 # What you learn from this customer, one of the tutorial() in rules.gd, or {}.
 var _lesson: Dictionary = {}
-# Whoever comes next wears this, a hat or the one thing. "" is neither.
+# Whoever comes next wears this, the hat or the one thing. "" is neither.
 var _special: String = ""
 # How many seconds the current one of the SHIFT_STEPS has been going on.
 var _since_step: float = 0
@@ -246,9 +246,9 @@ func _texts(kind: String) -> Array:
 	if not Rules.has_things():
 		return super(kind)
 	if _is_about_new_rule():
-		_special = "item" if Rules.has_item() else "hat"
+		_special = Rules.item() if Rules.has_item() else Rules.HAT
 	elif randf() < WITH_SPECIAL:
-		_special = ["hat", "item"].pick_random() if Rules.has_item() else "hat"
+		_special = [Rules.HAT, Rules.item()].pick_random() if Rules.has_item() else Rules.HAT
 	return super(kind).filter(func(text: String) -> bool:
 		var says: Array = PEOPLE[kind]["scene"][text]
 		if not _special.is_empty():
@@ -256,9 +256,9 @@ func _texts(kind: String) -> Array:
 		return not says.any(_is_special))
 
 
-# Nobody wears a hat before there's a rule about them, and nobody has the one thing before that.
+# Nobody wears the hat before there's a rule about it, and nobody has the one thing before that.
 func _is_special(thing: String) -> bool:
-	return thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
+	return thing == Rules.HAT or thing in Rules.OTHER_HATS or Rules.has_item() and thing == Rules.item()
 
 
 func _roll(kind: String, scene: String) -> Dictionary:
@@ -270,16 +270,13 @@ func _roll(kind: String, scene: String) -> Dictionary:
 
 func _dress(kind: String, scene: String) -> Dictionary:
 	var told: Array = PEOPLE[kind]["scene"][scene]
-	var person: Dictionary = Person.roll(told, who_is(scene), Rules.HATS + Rules.BACKGROUND)
-	while _special == "item" and not Person._can_wear(Rules.item(), person["gender"]):
-		person = Person.roll(told, who_is(scene), Rules.HATS + Rules.BACKGROUND)
+	var person: Dictionary = Person.roll(told, who_is(scene), [Rules.HAT] + Rules.OTHER_HATS + Rules.BACKGROUND)
+	while not _special.is_empty() and not Person._can_wear(_special, person["gender"]):
+		person = Person.roll(told, who_is(scene), [Rules.HAT] + Rules.OTHER_HATS + Rules.BACKGROUND)
 	person["wears"] = person["wears"].filter(func(thing: String) -> bool:
-		return not _is_special(thing) and not (_special == "hat" and Person.THINGS[thing]["row"] == "head"))
-	if _special == "hat":
-		person["wears"].append(Rules.HATS.filter(func(hat: String) -> bool:
-			return Person._can_wear(hat, person["gender"])).pick_random())
-	elif _special == "item":
-		person["wears"].append(Rules.item())
+		return not _is_special(thing) and not (_special == Rules.HAT and Person.THINGS[thing]["row"] == "head"))
+	if not _special.is_empty():
+		person["wears"].append(_special)
 	return person
 
 
@@ -325,7 +322,7 @@ func rulebook() -> Array[Dictionary]:
 	if _is_new_rule_for_them():
 		for part: Dictionary in parts:
 			for rule: Dictionary in part["rules"]:
-				rule["is_marked"] = rule["picture"] == (Rules.HAT_PICTURE if _wanted() == Rules.HAT_WAYS else Rules.item())
+				rule["is_marked"] = rule["picture"] == (Rules.HAT if _wanted() == Rules.HAT_WAYS else Rules.item())
 	return parts
 
 
