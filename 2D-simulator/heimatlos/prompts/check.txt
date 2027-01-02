@@ -9,6 +9,7 @@ Check whether the new sentence is correct {input}.
 - If it isn't, "correction" is the whole sentence with its mistakes fixed, in {input}. Fix only what's wrong and keep the rest word for word. "why" says what was wrong in one short sentence in {output}.
 - A sentence in another language is a mistake. Its correction is the {input} sentence with the same meaning.
 - Only the language counts. A sentence that is false, silly, rude or impossible in the scene is not a mistake.
+- "why" is only about the language. It never mentions the scene, the choices, a list or these instructions, because the player doesn't know them.
 - In "why", the reason has to be true. After "zu", "mit", "bei", "von", "aus" and "nach" it's always the dative, also for a movement.
 - Use the scene to tell a movement from a location. A verb that takes someone to a new place needs the form for movement.
 
@@ -22,6 +23,7 @@ What never counts as a mistake:
 - a sentence without a verb that people really say or shout, like "Good morning!", "No smoking!", "A soup, please." or "The apple, please." Its words still have to be right.
 - a short answer to a question
 - a correct sentence that could also be said in a more natural way
+- "a" in place of "the" or the other way round, like "eine Suppe" when you read "die Suppe" below. The article there only tells you the gender. Just the gender and the case have to be right.
 
 2. SET_NODE
 

@@ -164,6 +164,7 @@ func _start() -> void:
 	_test_sounds()
 	_test_typewriters()
 	_test_menu()
+	_test_settings()
 	_test_store()
 	_test_rooms()
 	_test_night()
@@ -799,7 +800,7 @@ func _test_levels() -> void:
 	var from_llm: Array = [{ "node": "customer", "to": "compliment" }]
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = ["bowler"]
-	var understood: Array = ["Super, Hut!", "toller hut", "Ich liebe deinen Hut.", "Hallo, super Hut!", "Hallo!", "Super Melone!", "Tschüss, super Hut!", "Super Hut?", "Hallo?"].map(func(sentence: String) -> Array:
+	var understood: Array = ["Super, Hut!", "toller hut", "Ich liebe deinen Hut.", "Hallo, super Hut!", "Hallo!", "Super Brille!", "Tschüss, super Hut!", "Super Hut?", "Hallo?"].map(func(sentence: String) -> Array:
 		return place.understand(sentence, from_llm).map(func(change: Dictionary) -> String: return change["to"]))
 	_check("the game decides what's the right thing", understood, [["compliment"], ["compliment"], ["compliment"], ["compliment"], ["hello"], [], [], ["compliment"], ["hello"]])
 	_check("however it's punctuated", ["Super, Hut.", "Super. Hut!", "super hut", "super hut?"].map(place.forgives), [true, true, true, true])
@@ -824,6 +825,7 @@ func _test_levels() -> void:
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = ["backpack"]
 	_check("the right words, however punctuated", ["Schöner Rucksack!", "ich liebe, deinen rucksack.", "Schoener Rucksack", "Schöne Rucksack!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
+	_test_your_own_words()
 	_check("they're in the list too", _ways()[-1], ["Schöner Rucksack!", "Toller Rucksack!", "Ich liebe deinen Rucksack!"])
 	_check("nothing for a choker anymore", "compliment" in _right_for("arrives", ["choker"]), false)
 	var others: Dictionary = {}
@@ -840,6 +842,70 @@ func _test_levels() -> void:
 		var item: String = rules.roll()["item"]
 		is_fair[load("res://heimatlos/person.gd").THINGS[item]["article"]] = not item in rules.HATS
 	_check("the thing is never a hat and can be of any gender", [is_fair.size(), false in is_fair.values()], [3, false])
+	_check("there's a name for everything they can have", (rules.ITEMS + rules.BACKGROUND + [rules.WITH_ANYTHING, place.BAG]).all(func(thing: String) -> bool: return thing in rules.NAMES), true)
+	_test_nice_words()
+
+
+# Any nice word is worth a hello, on every level, and only what a rule is about pays extra. A tutorial
+# waits for what it's about.
+func _test_nice_words() -> void:
+	var nice: Array = [{ "node": "customer", "to": "compliment" }]
+	for level: int in range(1, 5):
+		for with_german: bool in [false, true]:
+			_start_shift((level + 1) / 2, level % 2 == 0)
+			run.life["rules"] = { "things": ["bowler"], "item": "backpack" }
+			run.life["knows_german"] = with_german
+			var name: String = "level %d with %s German: " % [level, "some" if with_german else "no"]
+			var pays: Callable = func(sentence: String, wears: Array, kind: String = "arrives") -> int:
+				var before: int = run.life["money"]
+				run.life["person"] = _customer(kind)
+				run.life["person"]["wears"] = wears
+				place.apply(place.understand(sentence, nice))
+				place.finish_turn()
+				return run.life["money"] - before
+			_check(name + "nice words pay like a hello", [
+				pays.call("Coole Brille!", ["round_glasses"]), pays.call("Du siehst toll aus!", []), pays.call("Hallo, coole Brille!", ["round_glasses"]),
+				pays.call("Schöne Ohrringe!", ["earrings", "bowler"]), pays.call("Coole Tüte!", ["shopping_bag"], "leaves"),
+			], [1, 1, 1, 1, 1])
+			_check(name + "but not about something they don't have, or with the wrong greeting", [
+				pays.call("Ich mag deinen Hut!", ["round_glasses"]), pays.call("Coole Brille!", ["bowler"]),
+				pays.call("Tschüss, coole Brille!", ["round_glasses"]), pays.call("Hallo, coole Brille!", ["round_glasses"], "leaves"),
+			], [0, 0, 0, 0])
+			_check(name + "what a rule is about pays extra", [pays.call("Ich mag deinen Hut!", ["bowler"]), pays.call("Ich mag deinen Rucksack!", ["backpack"])],
+				[2 if level >= 3 else 1, 2 if level >= 4 else 1])
+			_check(name + "nobody tells you", "\n".join(_rulebook()).contains("nice"), false)
+			place._lesson = { "text": "" }
+			_check(name + "in a tutorial they wait", [pays.call("Coole Brille!", ["round_glasses"]), place._is_going, place.line({}, false)], [0, false, "The customer is still waiting."])
+
+
+# What isn't in the list counts too, whether you know some German or not. Only a tutorial without any
+# German waits for what the list has. The LLM tells whether it's something nice.
+func _test_your_own_words() -> void:
+	var nice: Array = [{ "node": "customer", "to": "compliment" }]
+	var lesson: Dictionary = place._lesson
+	var thing: Array = run.life["person"]["wears"]
+	var counts: Callable = func(sentence: String, means: Array) -> bool:
+		return place.understand(sentence, means).any(func(change: Dictionary) -> bool: return place._fits(change["to"]))
+	_check("the LLM knows what they wear", place.describe()[-1], "The customer wears or carries: Rucksack.")
+	for with_german: bool in [false, true]:
+		run.life["knows_german"] = with_german
+		for in_tutorial: bool in [false, true]:
+			place._lesson = { "text": "" } if in_tutorial else {}
+			var name: String = "%s German%s: " % ["some" if with_german else "no", ", in a tutorial" if in_tutorial else ""]
+			var all_count: bool = with_german or not in_tutorial
+			run.life["person"]["wears"] = ["backpack"]
+			_check(name + "what the list has", ["Schöner Rucksack!", "Hallo, toller Rucksack!"].map(counts.bind(nice)), [true, true])
+			_check(name + "your own compliments", ["Ich mag deinen Rucksack.", "Dein Rucksack ist schön!", "Hallo, ich mag deinen Rucksack!"].map(counts.bind(nice)),
+				[all_count, all_count, true if not in_tutorial else with_german])
+			_check(name + "but not for something else, or with a goodbye", ["Ich mag deinen Hut.", "Tschüss, ich mag deinen Rucksack!"].map(counts.bind(nice)), [false, false])
+			_check(name + "and only if it's nice", counts.call("Ich hasse deinen Rucksack.", []), false)
+			run.life["person"]["wears"] = ["baseball_cap"]
+			_check(name + "other words for a hat", ["Coole Cap!", "Ich mag deine Mütze."].map(counts.bind(nice)), [all_count, all_count])
+			run.life["person"]["wears"] = []
+			_check(name + "your own hello", counts.call("Hallöchen!", [{ "node": "customer", "to": "hello" }]), all_count)
+	run.life["knows_german"] = false
+	run.life["person"]["wears"] = thing
+	place._lesson = lesson
 
 
 # Whether people who leave come up with and without one of these.
@@ -1050,7 +1116,9 @@ func _test_tutorials_on_screen() -> void:
 		screen.popup.started.emit()
 		_check(name + "before the first customer there's no timer, and you can type, but not send it",
 			[screen.scene.is_timer_hidden(), screen.scene.is_clock_stopped(), screen._can_type(), screen.scene.can_talk()], [true, true, true, false])
+		_check(name + "and no phrasebook yet", screen.phrase_menu.visible, false)
 		await _wait_for_customer()
+		_check(name + "it comes with the first customer and what you read about them", [screen.phrase_menu.visible, screen.director.tip.is_empty()], [true, false])
 		await _check_customer(screen, name + "customer 1: ", level, 0)
 		if level == 4:
 			_check(name + "then it's over", [screen.director.is_running, run.needs_tip("level_4")], [false, false])
@@ -1068,6 +1136,27 @@ func _test_tutorials_on_screen() -> void:
 			screen._process(0)
 			_check(name + "and stays when the time starts", [run.life["person"] == before, screen.scene.is_clock_stopped(), screen._can_type()], [true, false, true])
 		_check(name + "after that you're free", [screen.director.is_running, screen.send_button.text], [false, "Send"])
+		await _close_screen(screen)
+
+	# A new rule in the middle of a shift, while the phrasebook is open.
+	for level: int in [2, 4]:
+		var name: String = "level %d in the middle of a shift: " % level
+		_start_tutorial(level - 1)
+		run.life["tips"] = ["level_%d" % (level - 1)]
+		run.save()
+		var screen: Control = _open_screen()
+		screen.popup.hide()
+		screen.popup.started.emit()
+		await _wait_for_customer()
+		screen.phrase_menu.button.button_pressed = true
+		_check(name + "the phrasebook is open", [screen.phrase_menu.visible, screen.phrase_menu.is_open()], [true, true])
+		screen.scene.pass_time(_seconds_on(level))
+		_check(name + "with the new rule it's gone", [screen.popup.visible, screen.phrase_menu.visible, screen.phrase_menu.is_open()], [true, false, false])
+		screen.popup.hide()
+		screen.popup.started.emit()
+		_check(name + "also before the first customer", screen.phrase_menu.visible, false)
+		await _wait_for_customer()
+		_check(name + "and then it's back", [screen.phrase_menu.visible, screen.phrase_menu.is_open(), screen.director.tip.is_empty()], [true, false, false])
 		await _close_screen(screen)
 
 	# Looking up what to say, and leaving in the middle.
@@ -1130,6 +1219,7 @@ func _test_customers_on_screen() -> void:
 	run.go("work")
 	var screen: Control = _open_screen()
 	_check("at work on the screen: first a popup", [screen.popup.visible, screen.popup.title.text, run.life["person"]], [true, "Your shift as a greeter", {}])
+	_check("at work on the screen: without a new rule, the phrasebook is always there", screen.phrase_menu.visible, true)
 	screen.popup.hide()
 	screen.popup.started.emit()
 	await _wait_for_customer()
@@ -1624,6 +1714,36 @@ func _test_menu() -> void:
 	menu.free()
 
 
+# What's saved comes back the same, and nonsense changes nothing. Your own settings aren't touched.
+func _test_settings() -> void:
+	var settings: Node = root.get_node("Settings")
+	var names: Array = settings._all_saved().keys()
+	var now: Callable = func() -> Array: return names.map(func(name: String) -> Variant: return settings.get(name))
+	var yours: Array = now.call()
+	var others: Array = ["fr", "tl", true, 4, "qwen", true, "gravel", "color_blind", 1.3, PackedStringArray(["kitchen", "level_1"]), "a key"]
+	_check("every setting that's saved exists", yours.has(null), false)
+	for i: int in names.size():
+		settings.set(names[i], others[i])
+	var file: ConfigFile = settings.as_file()
+	var texts: Array = names.map(func(name: String) -> String: return settings._as_text(settings.get(name)))
+	for i: int in names.size():
+		settings.set(names[i], yours[i])
+	settings.take_from(file)
+	_check("the settings in the file come back", now.call(), others)
+	for i: int in names.size():
+		settings.set(names[i], yours[i])
+		settings._take(names[i], settings._all_saved()[names[i]], texts[i])
+	_check("the ones in a browser too", now.call(), others)
+	for text: String in ["", "nonsense"]:
+		for name: String in ["input_language", "silence", "speech_model", "typewriter", "colors", "letters"]:
+			settings._take(name, settings._all_saved()[name], text)
+	_check("and nonsense doesn't change them", now.call(), others)
+	settings._take("voice_mode", {}, "off")
+	_check("off is saved too, so a setting can also be on by default", [settings._as_text(false), settings.voice_mode], ["off", false])
+	for i: int in names.size():
+		settings.set(names[i], yours[i])
+
+
 func _test_store() -> void:
 	_new_life()
 	run.life["money"] = 7
@@ -1638,6 +1758,17 @@ func _test_store() -> void:
 	_check("the basket is paid for", run.life["money"], 3)
 	_check("the food is in the fridge", run.life["fridge"], { "apple": 1, "cheese": 1 })
 	_check("shopping takes the afternoon", run.clock(), "18:00")
+
+	_new_life()
+	_skip_to("store")
+	_check("eine Suppe is as good as die Suppe", [
+		["Ich nehme eine Suppe.", "Ich nehme die Suppe."], ["ich nehme einen Apfel", "Ich nehme den Apfel."], ["Ein Brot, bitte!", "Das Brot, bitte."],
+		["Ich nehme die Suppe.", "Ich nehme eine Suppe."],
+	].map(func(pair: Array) -> bool: return place.forgives(pair[0], pair[1])), [true, true, true, true])
+	_check("but the gender and the case have to be right", [
+		["Ich nehme ein Suppe.", "Ich nehme die Suppe."], ["Ich nehme ein Apfel.", "Ich nehme den Apfel."], ["Ich nehme der Apfel.", "Ich nehme den Apfel."],
+		["Ich nehme eine Trauben.", "Ich nehme die Trauben."], ["Suppe", "die Suppe"], ["Ich nehmen eine Suppe.", "Ich nehme die Suppe."],
+	].map(func(pair: Array) -> bool: return place.forgives(pair[0], pair[1])), [false, false, false, false, false, false])
 
 
 # What the pictures of home, the store and the cafeteria show.

@@ -30,8 +30,6 @@ const SPEECH_MODELS: Dictionary = {
 # Slang saves its key under the same name, so a tab that already has slang's key
 # doesn't ask for it again.
 const SAVED_KEY_NAME: String = "openrouter_key"
-# It used to be "2d_speech_model". Whoever still has Scribe saved under that name gets Voxtral.
-const SAVED_SPEECH_MODEL: String = "2d_voice_model"
 const SAVED_FILE: String = "user://settings.cfg"   # only used outside a browser
 # The only Worker the game sends anything to, without a slash at the end. A new Worker's address
 # has to go in here, see worker/README.md.
@@ -69,67 +67,106 @@ var key_works: bool = false
 var key_problem: String = ""
 
 
+# Everything that's saved, in a browser in its storage, and on a computer in SAVED_FILE. A new setting only
+# needs its name here, with {}. The rest is for the ones that were already saved under another name, or
+# that can't be just anything:
+#   browser    what it's called there, otherwise "2d_" and its name
+#   file       its section and its name there, otherwise it's in "settings" under its name
+#   options    what it can be. If something else was saved, like colors that aren't there anymore, it's
+#              what it is above
+#   range      the same for a number that can be anything in between
+#   is_debug   it's only saved where there's debug, because all the pages in a browser share the rest
+#   for_tab    a browser forgets it once you close the tab
+func _all_saved() -> Dictionary:
+	return {
+		"input_language": { "file": ["languages", "input"], "options": LANGUAGES.keys() },
+		"output_language": { "file": ["languages", "output"], "options": LANGUAGES.keys() },
+		"send_speech": { "file": ["speech", "send"] },
+		"silence": { "file": ["speech", "silence"], "options": SILENCES },
+		# It used to be "2d_speech_model". Whoever still has Scribe saved under that name gets Voxtral.
+		"speech_model": { "browser": "2d_voice_model", "file": ["speech", "2d_voice_model"], "options": SPEECH_MODELS.keys(), "is_debug": true },
+		"voice_mode": { "file": ["speech", "voice_mode"] },
+		"typewriter": { "file": ["sounds", "typewriter"], "options": Typewriter.NAMES.keys() },
+		"colors": { "file": ["pictures", "colors"], "options": Palette.ALL.keys() },
+		"letters": { "file": ["text", "letters"], "range": [TurnList.SMALLEST, TurnList.BIGGEST] },
+		"tips": { "file": ["text", "tips"] },
+		"key": { "browser": SAVED_KEY_NAME, "file": ["auth", "api_key"], "for_tab": true },
+	}
+
+
 func _ready() -> void:
 	if Web.in_browser:
-		input_language = _known(Web.load_text("localStorage", "2d_input_language"), input_language)
-		output_language = _known(Web.load_text("localStorage", "2d_output_language"), output_language)
-		send_speech = Web.load_text("localStorage", "2d_send_speech") == "on"
-		silence = _known_silence(Web.load_text("localStorage", "2d_silence"))
-		if Web.has_debug():   # all the pages share what's saved
-			speech_model = _known_speech_model(Web.load_text("localStorage", SAVED_SPEECH_MODEL))
-		voice_mode = Web.load_text("localStorage", "2d_voice_mode") == "on"
-		typewriter = _known_typewriter(Web.load_text("localStorage", "2d_typewriter"))
-		colors = _known_colors(Web.load_text("localStorage", "2d_colors"))
-		letters = _known_letters(Web.load_text("localStorage", "2d_letters"))
-		tips = Web.load_text("localStorage", "2d_tips").split(" ", false)
-		key = Web.load_text("sessionStorage", SAVED_KEY_NAME)
+		var saved: Dictionary = _all_saved()
+		for setting: String in saved:
+			if not saved[setting].has("is_debug") or Web.has_debug():
+				_take(setting, saved[setting], Web.load_text(_storage(saved[setting]), _browser_name(setting, saved[setting])))
 		_load_worker()
 		return
 
 	var file: ConfigFile = ConfigFile.new()
 	if file.load(SAVED_FILE) == OK:
-		input_language = _known(str(file.get_value("languages", "input", "")), input_language)
-		output_language = _known(str(file.get_value("languages", "output", "")), output_language)
-		send_speech = file.get_value("speech", "send", false) == true
-		silence = _known_silence(str(file.get_value("speech", "silence", "")))
-		speech_model = _known_speech_model(str(file.get_value("speech", SAVED_SPEECH_MODEL, "")))
-		voice_mode = file.get_value("speech", "voice_mode", false) == true
-		typewriter = _known_typewriter(str(file.get_value("sounds", "typewriter", "")))
-		colors = _known_colors(str(file.get_value("pictures", "colors", "")))
-		letters = _known_letters(str(file.get_value("text", "letters", "")))
-		tips = str(file.get_value("text", "tips", "")).split(" ", false)
-		key = str(file.get_value("auth", "api_key", ""))
+		take_from(file)
 
 
 func save() -> void:
-	if Web.in_browser:
-		Web.save_text("localStorage", "2d_input_language", input_language)
-		Web.save_text("localStorage", "2d_output_language", output_language)
-		Web.save_text("localStorage", "2d_send_speech", "on" if send_speech else "")
-		Web.save_text("localStorage", "2d_silence", str(silence))
-		if Web.has_debug():
-			Web.save_text("localStorage", SAVED_SPEECH_MODEL, speech_model)
-		Web.save_text("localStorage", "2d_voice_mode", "on" if voice_mode else "")
-		Web.save_text("localStorage", "2d_typewriter", typewriter)
-		Web.save_text("localStorage", "2d_colors", colors)
-		Web.save_text("localStorage", "2d_letters", str(letters))
-		Web.save_text("localStorage", "2d_tips", " ".join(tips))
-		Web.save_text("sessionStorage", SAVED_KEY_NAME, key)
+	if not Web.in_browser:
+		as_file().save(SAVED_FILE)
 		return
+	var saved: Dictionary = _all_saved()
+	for setting: String in saved:
+		if not saved[setting].has("is_debug") or Web.has_debug():
+			Web.save_text(_storage(saved[setting]), _browser_name(setting, saved[setting]), _as_text(get(setting)))
 
+
+func as_file() -> ConfigFile:
 	var file: ConfigFile = ConfigFile.new()
-	file.set_value("languages", "input", input_language)
-	file.set_value("languages", "output", output_language)
-	file.set_value("speech", "send", send_speech)
-	file.set_value("speech", "silence", silence)
-	file.set_value("speech", SAVED_SPEECH_MODEL, speech_model)
-	file.set_value("speech", "voice_mode", voice_mode)
-	file.set_value("sounds", "typewriter", typewriter)
-	file.set_value("pictures", "colors", colors)
-	file.set_value("text", "letters", letters)
-	file.set_value("text", "tips", " ".join(tips))
-	file.set_value("auth", "api_key", key)
-	file.save(SAVED_FILE)
+	var saved: Dictionary = _all_saved()
+	for setting: String in saved:
+		var at: Array = saved[setting].get("file", ["settings", setting])
+		var value: Variant = get(setting)
+		file.set_value(at[0], at[1], _as_text(value) if value is PackedStringArray else value)
+	return file
+
+
+func take_from(file: ConfigFile) -> void:
+	var saved: Dictionary = _all_saved()
+	for setting: String in saved:
+		var at: Array = saved[setting].get("file", ["settings", setting])
+		_take(setting, saved[setting], _as_text(file.get_value(at[0], at[1], "")))
+
+
+func _storage(entry: Dictionary) -> String:
+	return "sessionStorage" if entry.has("for_tab") else "localStorage"
+
+
+func _browser_name(setting: String, entry: Dictionary) -> String:
+	return entry.get("browser", "2d_" + setting)
+
+
+func _as_text(value: Variant) -> String:
+	if value is bool:
+		return "on" if value else "off"
+	return " ".join(value) if value is PackedStringArray else str(value)
+
+
+# "text" is what was saved, or "" for nothing. If the setting can't be that, it stays what it is.
+func _take(setting: String, entry: Dictionary, text: String) -> void:
+	if text.is_empty():
+		return
+	var value: Variant = text
+	match typeof(get(setting)):
+		TYPE_BOOL:
+			value = text == "on"
+		TYPE_INT:
+			value = text.to_int()
+		TYPE_FLOAT:
+			value = text.to_float() if text.is_valid_float() else get(setting)
+		TYPE_PACKED_STRING_ARRAY:
+			value = text.split(" ", false)
+	if entry.has("range"):
+		value = clampf(value, entry["range"][0], entry["range"][1])
+	if not entry.has("options") or value in entry["options"]:
+		set(setting, value)
 
 
 # Local storage keeps it for every tab and every branch's page, so it's once per browser.
@@ -142,27 +179,3 @@ func _load_worker() -> void:
 		return   # also ignores a different address that was saved earlier
 	worker = WORKER
 	password = Web.load_text("localStorage", "2d_worker_password")
-
-
-func _known(language: String, otherwise: String) -> String:
-	return language if LANGUAGES.has(language) else otherwise
-
-
-func _known_silence(saved: String) -> int:
-	return saved.to_int() if saved.to_int() in SILENCES else silence
-
-
-func _known_speech_model(saved: String) -> String:
-	return saved if SPEECH_MODELS.has(saved) else speech_model
-
-
-func _known_typewriter(saved: String) -> String:
-	return saved if Typewriter.NAMES.has(saved) else typewriter
-
-
-func _known_colors(saved: String) -> String:
-	return saved if Palette.ALL.has(saved) else colors
-
-
-func _known_letters(saved: String) -> float:
-	return clampf(saved.to_float(), TurnList.SMALLEST, TurnList.BIGGEST) if saved.is_valid_float() else letters

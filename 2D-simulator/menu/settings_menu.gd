@@ -2,8 +2,8 @@ extends Control
 # The Menu: its button, the panel with the rows, the list that drops down from a row, and the page with
 # the typewriters. It's on every screen, so it's in main.tscn.
 #
-# What's in it is the table in _all_rows(). So a new setting is one more entry there, and a variable in
-# shared/settings.gd, which also saves it.
+# What's in it is the table in _all_rows(). So a new setting is one more entry there, and a variable with
+# an entry in _all_saved() in shared/settings.gd.
 #
 # Everything here has a z_index of 14 in settings_menu.tscn. The things in a scene use 1 to 6, and would
 # be drawn on top of the Menu otherwise. The page with the typewriters has 15, because it covers

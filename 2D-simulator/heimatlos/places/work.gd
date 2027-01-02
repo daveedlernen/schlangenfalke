@@ -37,7 +37,7 @@ const MEANS: Dictionary = {
 	"good_day": "good day, like \"Guten Tag\"",
 	"good_evening": "good evening or good night",
 	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
-	"compliment": "a compliment about what the customer wears or carries, like \"Super Hut!\"",
+	"compliment": "something nice about the customer or what they wear or carry, however it's said, like \"Super Hut!\", \"Ich mag deinen Hut\" or \"Du siehst toll aus\"",
 	"you_are_welcome": "you're welcome, like \"Bitte schön\", \"Gern geschehen\" or \"Kein Problem\"",
 }
 # What the list has. It's everything you say, whoever is in front of you.

@@ -57,6 +57,10 @@ const GOING: Dictionary = {
 }
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
+# "the" for every form of "a", with the same gender and case.
+const THE_FOR_A: Dictionary = {
+	"ein": ["der", "das"], "eine": ["die"], "einen": ["den"], "einem": ["dem"], "einer": ["der"], "eines": ["des"],
+}
 
 # Which one of the walls in palette.gd this place has.
 var walls: String = ""
@@ -210,9 +214,31 @@ func new_phrase() -> String:
 	return ""
 
 
-# Whether what you said counts, even if the grammar check found something.
-func forgives(_sentence: String, _correction: String = "") -> bool:
-	return false
+# Whether what you said counts, even if the grammar check found something. "Ich nehme eine Suppe" is as good
+# as "Ich nehme die Suppe", but the LLM reads "die Suppe", and can take that for the only right way.
+func forgives(sentence: String, correction: String = "") -> bool:
+	return _only_swaps_articles(sentence, correction)
+
+
+# Whether two sentences are the same, apart from "ein" in one and "der" in the other, with the same gender
+# and case. "ein Suppe" and "eine Trauben" are still mistakes.
+func _only_swaps_articles(one: String, other: String) -> bool:
+	var words: Array = [one, other].map(func(sentence: String) -> PackedStringArray:
+		for mark: String in [",", ".", "!", "?"]:
+			sentence = sentence.replace(mark, " ")
+		return sentence.split(" ", false))
+	if words[0].size() != words[1].size():
+		return false
+	for i: int in words[0].size():
+		var pair: Array = [words[0][i], words[1][i]]
+		if i == 0:   # the first letter of a sentence can be lowercase
+			pair = pair.map(func(word: String) -> String: return word.left(1).to_lower() + word.substr(1))
+		if pair[0] == pair[1]:
+			continue
+		var is_same_form: bool = pair[1] in THE_FOR_A.get(pair[0], []) or pair[0] in THE_FOR_A.get(pair[1], [])
+		if not is_same_form or Array(words[0].slice(i + 1)).any(Food.is_plural_noun):
+			return false
+	return true
 
 
 # What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
