@@ -61,10 +61,10 @@ const PLACES: Dictionary = {
 #   old       what it is once it has been standing around for too long
 #   picture   the one in images/
 const FOODS: Dictionary = {
-	"fish": { "german": "den Fisch", "seconds": 12, "old": "cold", "picture": "food/fish" },
-	"soup": { "german": "die Suppe", "seconds": 6, "old": "cold", "picture": "soup" },
-	"chicken": { "german": "das Hähnchen", "seconds": 10, "old": "cold", "picture": "food/chicken" },
-	"salad": { "german": "den Salat", "seconds": 4, "old": "wilted", "picture": "salad" },
+	"fish": { "german": "den Fisch", "seconds": 16, "old": "cold", "picture": "food/fish" },
+	"soup": { "german": "die Suppe", "seconds": 12, "old": "cold", "picture": "soup" },
+	"chicken": { "german": "das Hähnchen", "seconds": 20, "old": "cold", "picture": "food/chicken" },
+	"salad": { "german": "den Salat", "seconds": 8, "old": "wilted", "picture": "salad" },
 }
 
 # What customers say when they order, when they get it, and when it's something else.
@@ -83,11 +83,12 @@ const THROWN_OUT: float = 60
 #   seconds   how long the next customer waits for the last one who came. If that one is done before, the next one
 #             comes after NEXT_CUSTOMER. INF is for always waiting until then
 #   most      how many there can be at once. Whoever has their food doesn't count
+#   orders    which of the FOODS they order. The cook also makes the others
 const LEVELS: Array[Dictionary] = [
-	{ "seconds": INF, "most": 1 },
-	{ "seconds": 60.0, "most": 2 },
-	{ "seconds": 30.0, "most": 3 },
-	{ "seconds": 30.0, "most": 3 },
+	{ "seconds": INF, "most": 1, "orders": ["salad", "soup"] },
+	{ "seconds": 60.0, "most": 2, "orders": ["salad", "soup", "fish", "chicken"] },
+	{ "seconds": 30.0, "most": 3, "orders": ["salad", "soup", "fish", "chicken"] },
+	{ "seconds": 30.0, "most": 3, "orders": ["salad", "soup", "fish", "chicken"] },
 ]
 # When the first customer comes, and how long it takes at least after someone is done or a table is free.
 const FIRST_CUSTOMER: float = 2
@@ -235,7 +236,7 @@ func phrases() -> Array[Dictionary]:
 		return result
 	var ready: Array = _ready_food()
 	if _at == "kitchen":
-		result.append(_phrase("Tell the cook what to make", FOODS.keys().map(_order_for_cook)))
+		result.append(_phrase("Tell the cook what to make", _level()["orders"].map(_order_for_cook)))
 	if _in_hand.is_empty():
 		for food: String in ready:
 			if _at == "kitchen":
@@ -525,7 +526,7 @@ func _free_tables() -> Array:
 
 func _seat_customer() -> String:
 	var place: String = _free_tables().pick_random()
-	_customers[place] = { "person": Person.roll(), "order": FOODS.keys().pick_random(), "state": "new", "has_tip": true, "food": "", "seconds": 0.0 }
+	_customers[place] = { "person": Person.roll(), "order": _level()["orders"].pick_random(), "state": "new", "has_tip": true, "food": "", "seconds": 0.0 }
 	_newest = _customers[place]
 	_until_customer = _level()["seconds"]
 	return "A customer sits down at %s." % PLACES[place]["name"]

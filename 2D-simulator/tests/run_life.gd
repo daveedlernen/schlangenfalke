@@ -823,7 +823,7 @@ func _test_waiter_round() -> void:
 	_check("with empty hands you can only say hello", _walk(["table_left"]), "You come with empty hands. The customer is still waiting.")
 	_check("in the kitchen the cook does", _say_all(["player goes_to_kitchen", "cook makes_fish"]), "The cook starts on the fish.")
 	_check("it takes some time", _say_all(["player takes_fish"]), "The fish isn't ready yet.")
-	_check("then the bell rings", _wait(12), "A bell rings. The fish is ready.")
+	_check("then the bell rings", _wait(16), "A bell rings. The fish is ready.")
 	_check("and it's in the kitchen and in the list", [place.get_node("Counter").get_child_count(), "Take the fish" in _list()], [2, true])
 	_check("behind whoever sits in front of it", place.get_node("Counter").get_index() < place.get_node("Customers").get_index(), true)
 	_check("without taking it, you go there with empty hands", _walk(["table_left"]), "You come with empty hands. The customer is still waiting.")
@@ -838,7 +838,7 @@ func _test_waiter_round() -> void:
 	_start_waiter("soup")
 	_walk(["table_left"])
 	_say_all(["player goes_to_kitchen", "cook makes_soup", "player goes_to_table_left"])
-	_wait(6)
+	_wait(12)
 	_check("one sentence does everything", [_say_all(["player goes_to_kitchen", "player takes_soup", "player goes_to_table_left"]), place._at], ["The customer takes the soup and gives you a tip.", "table_left"])
 
 
@@ -856,7 +856,7 @@ func _test_waiter_poses() -> void:
 	_say_all(["cook makes_soup"])
 	_walk(["table_left"])
 	_check("at a table, at whoever sits there", pose.call(), place.Pose.AT_TABLE)
-	_wait(12)
+	_wait(16)
 	_say_all(["player goes_to_kitchen", "player takes_fish"])
 	_check("with a plate, at where it goes", pose.call(), place.Pose.WITH_PLATE)
 
@@ -892,14 +892,14 @@ func _test_waiter_mistakes() -> void:
 	_start_waiter("fish")
 	_walk(["table_left"])
 	_say_all(["player goes_to_kitchen", "cook makes_fish"])
-	_wait(12)
+	_wait(16)
 	_check("after 30 seconds it's cold", [_wait(29.5), _wait(0.5)], ["", "The fish is cold now."])
 	_say_all(["player takes_fish"])
 	_check("in your hands it stays cold", _walk(["table_left"]), "The customer takes the fish, but it's cold. There's no tip.")
 
 	_start_waiter("fish")
 	_say_all(["cook makes_fish"])
-	_wait(12)
+	_wait(16)
 	_say_all(["player takes_fish"])
 	_check("it also gets old in your hands, and then you have to throw it out", [_wait(30), _wait(30), place._in_hand, place.get_node("InHand").get_child_count()],
 		["The fish is cold now.", "You have to throw the fish out. It comes out of your paycheck.", {}, 0])
@@ -907,7 +907,7 @@ func _test_waiter_mistakes() -> void:
 	_start_waiter("fish")
 	_say_all(["cook makes_salad", "cook makes_soup", "cook makes_soup"])
 	_check("you can order food that nobody wants", place._dishes.size(), 3)
-	_check("but after 60 seconds it's thrown out, and you pay for it", [_wait(4), _wait(30), _wait(30)],
+	_check("but after 60 seconds it's thrown out, and you pay for it", [_wait(8), _wait(30), _wait(30)],
 		["A bell rings. The salad is ready.", "The salad is wilted now. A bell rings. The soup is ready. A bell rings. The soup is ready.",
 		"The cook throws the salad out. It comes out of your paycheck. The soup is cold now. The soup is cold now."])
 	_say_all(["player takes_soup"])
@@ -941,11 +941,10 @@ func _test_waiter_mistakes() -> void:
 	_check("nobody's food is left in the kitchen", place._dishes, [])
 
 
-# A new shift, with only one customer, who's at the table on the left and wants this.
+# A new shift, with only one customer, who's at the table on the left and wants this. It's level 2, because on
+# level 1 nobody orders fish or chicken.
 func _start_waiter(order: String) -> void:
-	_new_life(true, "waiter")
-	run.go("work")
-	_open_place()
+	_start_waiter_level(2)
 	_only_customer(order)
 
 
@@ -1038,6 +1037,26 @@ func _test_waiter_levels() -> void:
 		_feed(customer)
 	_check("two are eating, and someone sits down at the third table", [_came(4), place._customers.size()], [[4], 3])
 
+	# What they order, and what the list says for the cook.
+	for level: int in range(1, 5):
+		_start_waiter_level(level)
+		var orders: Dictionary = {}
+		for i: int in 200:
+			place._customers.clear()
+			place._seat_customer()
+			orders[place._newest["order"]] = true
+		var ordered: Array = orders.keys()
+		ordered.sort()
+		_check("level %d: what they order" % level, ordered, ["salad", "soup"] if level == 1 else ["chicken", "fish", "salad", "soup"])
+		_check("level %d: it's what you can tell the cook" % level, place.phrases().filter(func(phrase: Dictionary) -> bool: return phrase["name"] == "Tell the cook what to make")[0]["says"],
+			["Einmal den Salat, bitte!", "Einmal die Suppe, bitte!"] if level == 1 else ["Einmal den Salat, bitte!", "Einmal die Suppe, bitte!", "Einmal den Fisch, bitte!", "Einmal das Hähnchen, bitte!"])
+	_start_waiter_level(1)
+	place._until_customer = INF
+	_check("on level 1, the cook also makes a fish", [_say_all(["cook makes_fish"]), _wait(16)], ["The cook starts on the fish.", "A bell rings. The fish is ready."])
+	_wait(60)
+	_check("but nobody wants it, so you pay for it", place._wasted, 1)
+	_check("how long the cook needs", place.FOODS.keys().map(func(food: String) -> Array: return [food, place.FOODS[food]["seconds"]]), [["fish", 16], ["soup", 12], ["chicken", 20], ["salad", 8]])
+
 	_new_life(true, "waiter")
 	var levels: Array = []
 	for shift: int in 6:
@@ -1045,7 +1064,7 @@ func _test_waiter_levels() -> void:
 		run.life["place"] = "home"
 		run.go("work")
 		_open_place()
-		levels.append(place.LEVELS.find(place._level()) + 1)
+		levels.append(place.LEVELS.find(place._level()) + 1)   # 4 is the same as 3
 	_check("every shift is the next level, and then it stays the same", levels, [1, 2, 3, 3, 3, 3])
 	_check("there are four of them", place.LEVELS.size(), 4)
 
