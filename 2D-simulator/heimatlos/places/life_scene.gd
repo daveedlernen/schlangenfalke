@@ -121,7 +121,13 @@ func expected() -> PackedStringArray:
 	return result
 
 
-# What you read when you get there, and when you continue a saved life there.
+# You've just got here, or you continue a saved life here. If the place starts with a sequence, it runs it
+# now, see director.gd.
+func arrive() -> void:
+	pass
+
+
+# What you read then, if it doesn't.
 func opening() -> String:
 	return ""
 
@@ -196,10 +202,11 @@ func read_rulebook() -> void:
 # With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
 # "answer" for what you answer with, "phrases" for the list with the phrases, "phrasebook" for the same
 # with the highlights() bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
-# where it stays bright, "shortcut" for the first one in shortcuts(), or "health" for Next, with the bar
+# where it stays bright, "shortcut" for one of the shortcuts(), or "health" for Next, with the bar
 # with your health. The text for those last three is next to them. With "is_at_next", the text is at
 # Next. With "stays", it's still there while the list with the phrases is open. With "is_text_bright",
-# the text and the bar with your health stay bright too. Without any help, it's {}.
+# the text and the bar with your health stay bright too. "about" is what else does, if it's not the
+# highlights(). Without any help, it's {}. While a sequence is running, the director has the tip.
 func tip() -> Dictionary:
 	return {}
 
@@ -276,11 +283,6 @@ func what_is_next() -> String:
 	return ""
 
 
-# Whether you know about your money yet. Until then it isn't on the strip.
-func shows_money() -> bool:
-	return true
-
-
 # Where the arrows can take you, in a place with more than one room: -1 is the room on the left, and
 # 1 the one on the right.
 func ways() -> Array[int]:
@@ -297,28 +299,10 @@ func walks(_way: int) -> bool:
 	return false
 
 
-# What you can tap in the picture to go somewhere, instead of saying it, like
-# [{ "at": Rect2(5, 11, 10, 12), "place": "work" }].
+# What you can tap in the picture: where it is, like Rect2(5, 11, 10, 12), which "thing" that is, and the
+# function that runs when you've "tapped" it.
 func shortcuts() -> Array[Dictionary]:
 	return []
-
-
-# What you still read for a moment when you've tapped one of them, before you go, or "".
-func vest_phrase() -> String:
-	return ""
-
-
-func set_speaking(_speaking: bool) -> void:
-	pass
-
-
-func parting_thought() -> String:
-	return ""
-
-
-# You've tapped one of them. Returns "" when you've gone there, and otherwise why not.
-func take_shortcut(place: String) -> String:
-	return _go(place)
 
 
 # The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }]. One can

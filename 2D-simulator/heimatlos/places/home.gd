@@ -8,8 +8,7 @@ extends LifeScene
 # In the foyer hangs what you can tap to go somewhere: the vest for work, and from the second day on
 # the bag for the store. Everything else there is only background.
 #
-# On your very first morning there's a tutorial. You read about the apple, you eat it, you read why
-# you need money, and then you go to the foyer and tap the vest there.
+# Your very first morning is a sequence, see first_morning().
 
 # What you boil. Everything else that's raw goes in the pan.
 const BOILED: Array[String] = ["noodles", "rice"]
@@ -25,14 +24,9 @@ const KITCHEN: int = 1
 const FOYER: int = 2
 # How far around something you can still tap it, in pixels of the drawing.
 const TAP_MARGIN: float = 2
-# What Settings.tips has for the tutorial.
+# What Settings.tips has for the first morning.
 const TIP: String = "kitchen"
-# How many seconds you have for the first Next, until a tip tells you to hit it.
-const PATIENCE: float = 10
-# What you think on your way out, on that first morning.
-const PARTING_THOUGHT: String = "You hope people smile back."
-# What you say when you tap the vest, before that.
-const VEST_PHRASE: String = "Ich hoffe, die Leute lächeln zurück."
+const EMPTY_HOUSE: String = "The house is empty, and you don't feel your best. There's one apple in the fridge."
 # The two shelves in the fridge: the left end of each one, where the food has its feet.
 const SHELVES: Array[Vector2] = [Vector2(11, 30), Vector2(11, 47)]
 const SHELF_WIDTH: int = 25
@@ -50,30 +44,17 @@ const IN_PAN: Vector2 = Vector2(86.5, 28)
 # What you hear on your way to the foyer, the same as when someone comes up to the greeter.
 @export var footstep_sounds: Array[AudioStream]
 
+# What hangs in the foyer, in this order: the thing you can tap, what happens then, and what it is for
+# the LLM.
+@onready var hanging: Array[Dictionary] = [
+	{ "thing": $Foyer/Vest, "tapped": click_vest, "is": "the red vest for work" },
+	{ "thing": $Foyer/ShoppingBag, "tapped": click_bag, "is": "a shopping bag" },
+]
+
 # Where you are: at the "fridge" or the "stove" in the kitchen, in the "armchair", or in the "foyer".
 var _at: String = "fridge"
 # What you're doing in the picture: "", "cooking", "reading" or "with the cat".
 var _doing: String = ""
-# A text that's ready, so the LLM doesn't write one, like the ones in the tutorial.
-var _ready_text: String = ""
-# Where you are in the tutorial, or "" without one:
-#   "hungry"    you read about the apple, and hit Next
-#   "eat"       you say that you eat it, and nothing else works. Without any German you have to look up
-#               how to say that first
-#   "eaten"     you've just said it
-#   "full"      you read that you've eaten it, and then what your health is for, and hit Next
-#   "costs"     you read that food costs money, and hit Next
-#   "stipend"   you read what the government gives you, now you see your money, and you hit Next
-#   "wage"      you read that you have to work, and hit Next
-#   "leave"     you have to tap the arrow to the foyer
-#   "door"      you read what goes through your head there, and hit Next
-#   "outside"   the same
-#   "greeter"   the same
-#   "vest"      you have to tap the vest
-#   "speaking"  you've tapped it and say your phrase, and hit Next
-var _lesson: String = ""
-# How many seconds you've been on the first screen of the tutorial.
-var _waited: float = 0
 
 
 func _init() -> void:
@@ -87,15 +68,67 @@ func _ready() -> void:
 		_at = "armchair"
 	else:
 		_at = _place_in_kitchen()
-	if Run.life["day"] == 1 and Run.life["block"] == Run.MORNING and Run.needs_tip(TIP):
-		# Without the apple, you came back after you ate it.
-		_lesson = "hungry" if Run.has("apple") else "leave"
+	$Foyer/ShoppingBag.visible = Run.life["day"] > 1   # before that you haven't been to the store yet
 	super()
 
 
-func _process(delta: float) -> void:
-	if _lesson == "hungry":
-		_waited += delta
+func arrive() -> void:
+	if is_first_morning():
+		director.run(first_morning)
+
+
+# It's over once you've tapped the vest.
+func is_first_morning() -> bool:
+	return Run.life["day"] == 1 and Run.life["block"] == Run.MORNING and Run.needs_tip(TIP)
+
+
+# You eat the apple, you read why you need money, and then you go to the foyer and tap the vest there.
+# If you know some German, you find the words for the apple yourself.
+func first_morning() -> void:
+	var fridge: Array = [$Kitchen/Fridge, $Kitchen/InFridge]
+	var what_to_do: String = "Eat the apple. " + Rules.YOUR_OWN_WAY
+	var what_to_say: String = ""
+	director.hide_money()
+	await director.read(EMPTY_HOUSE, "Click Next to\u00a0continue.")   # that space keeps the "to" with the last word
+	if not Run.knows_german():
+		await director.until_looked_up("Eat the apple", "To eat the apple, you need to check the phrasebook.", fridge)
+		what_to_do = "Type or Say out loud:"
+		what_to_say = "Ich esse den Apfel"
+	await director.until_said({ "node": "apple", "to": "eaten" },
+		{ "text": what_to_do, "says": what_to_say, "needs": "answer", "about": fridge, "is_text_bright": true },
+		"You eat the apple. You feel better now.", "The apple is still in the fridge.")
+	await director.show_meal()
+	await director.next({
+		"text": "Heimatlos dies if their health goes to 0.\nEating food restores health.", "says": "", "needs": "health",
+	})
+
+	await director.read("That was all the food you had. More of it costs money.")
+	director.show_money()
+	if Run.life["stipend"]:
+		await director.read("The government gives you $%d a day." % Run.STIPEND)
+		await director.read("For the rest, you have to go to work.")
+	else:
+		await director.read("The government gives you nothing.")
+		await director.read("For money, you have to go to work.")
+
+	await director.tap_arrow("Click to head to work.")
+	await director.read("You're at the front door. You pause for a moment.")
+	await director.read("You realize this is your first day out in a very long time.")
+	await director.read("You're a greeter at a supermarket.")
+	await director.tap($Foyer/Vest, "This is your greeter vest.\nClick it to go to work.")
+	await click_vest()
+
+
+func click_vest() -> void:
+	if is_first_morning():
+		await director.say("Ich hoffe, die Leute lächeln zurück.")
+		await director.think("You hope people smile back.")
+		Run.drop_tip(TIP)   # now you know all of this
+	director.go_to_work("greeter")
+
+
+func click_bag() -> void:
+	director.go_to("store")
 
 
 func deeds() -> Array[Dictionary]:
@@ -135,7 +168,7 @@ func phrases() -> Array[Dictionary]:
 		if Food.is_raw(item) and _why_not_cook(item).is_empty():
 			var ways: Array = ["Ich koche %s."] if item in BOILED else ["Ich brate %s.", "Ich koche %s."]
 			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food)))
-	if not _lesson.is_empty():   # nothing else works yet
+	if is_first_morning():   # nothing else works yet
 		return result
 	if _why_not_cat().is_empty():
 		result.append(_phrase("Spend time with the cat", ["Ich streichle die Katze.", "Ich spiele mit der Katze."]))
@@ -165,15 +198,12 @@ func _place_in_kitchen() -> String:
 	return "stove" if not Run.life["pan"].is_empty() and not Run.life["fridge_open"] else "fridge"
 
 
-# You don't have the list with the phrases until the tutorial gets to the first one.
+# On your first morning you only have the list with the phrases while you need it.
 func has_phrases() -> bool:
-	return _lesson in ["", "eat"]
+	return not is_first_morning() or director.is_about_words()
 
 
-# In the tutorial you can only go to the foyer, and only once you know why.
 func ways() -> Array[int]:
-	if not _lesson.is_empty():
-		return [1] if _lesson == "leave" else []
 	match _room():
 		LIVING_ROOM:
 			return [1]
@@ -188,9 +218,6 @@ func move(way: int) -> String:
 		_play_one_of(footstep_sounds, $FootstepSound)
 	_at = ["armchair", _place_in_kitchen(), "foyer"][_room() + way]
 	_draw_now()
-	if _lesson == "leave":
-		_lesson = "door"
-		return "You're at the front door. You pause for a moment."
 	match _room():
 		LIVING_ROOM:
 			return "You're in the living room."
@@ -206,19 +233,13 @@ func walks(way: int) -> bool:
 func shortcuts() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if _room() == FOYER:
-		for shortcut: Array in [[$Foyer/Vest, "work"], [$Foyer/ShoppingBag, "store"]]:
-			var thing: Sprite2D = shortcut[0]
+		for hung: Dictionary in hanging:
+			var thing: Sprite2D = hung["thing"]
 			if thing.visible:
-				result.append({ "at": Rect2(thing.position, thing.texture.get_size()).grow(TAP_MARGIN), "place": shortcut[1] })
+				result.append({
+					"at": Rect2(thing.position, thing.texture.get_size()).grow(TAP_MARGIN), "thing": thing, "tapped": hung["tapped"],
+				})
 	return result
-
-
-func vest_phrase() -> String:
-	return VEST_PHRASE if _lesson == "vest" else ""
-
-
-func set_speaking(speaking: bool) -> void:
-	_lesson = "speaking" if speaking else "vest"
 
 
 # Where Heimatlos's body is, so the bubble knows where the head is.
@@ -226,21 +247,6 @@ func where_you_are() -> Rect2:
 	if _at != "foyer":
 		return Rect2()
 	return Rect2($Foyer/Heimatlos.position + Vector2(6, 3), Vector2(13, 34))
-
-
-func parting_thought() -> String:
-	return PARTING_THOUGHT if _lesson == "vest" else ""
-
-
-func take_shortcut(place: String) -> String:
-	if _lesson == "vest":   # that was the last step
-		Run.drop_tip(TIP)
-	return super(place)
-
-
-# On the first day you haven't been to the store yet.
-func _has_bag() -> bool:
-	return Run.life["day"] > 1
 
 
 func _set_fridge(open: bool) -> String:
@@ -351,100 +357,17 @@ func _read_book() -> String:
 	return why_not
 
 
-# In the tutorial, only eating the apple counts.
 func apply(changes: Array) -> Dictionary:
 	_doing = ""
-	if _lesson != "eat":
-		return super(changes)
-	var eats: Array = changes.filter(func(change: Dictionary) -> bool:
-		return change.get("node") == "apple" and change.get("to") == "eaten")
-	if eats.is_empty():
-		return apply_mistake()
-	_lesson = "eaten"
-	_ready_text = "You eat the apple. You feel better now."
-	return super(eats.slice(0, 1))
-
-
-func apply_mistake() -> Dictionary:
-	if _lesson == "eat":
-		_ready_text = "The apple is still in the fridge."
-	return super()
-
-
-func tip() -> Dictionary:
-	match _lesson:
-		"hungry":
-			if _waited >= PATIENCE:
-				# The space before the last word keeps the "to" with it.
-				return { "text": "Click Next to\u00a0continue.", "says": "", "needs": "next", "is_at_next": true }
-		"eat":
-			if Run.knows_german():
-				return { "text": "Eat the apple. " + Rules.YOUR_OWN_WAY, "says": "", "needs": "answer", "is_text_bright": true }
-			if not "Eat the apple" in Run.life["looked_up"]:
-				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "phrasebook" }
-			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }
-		"full":
-			return { "text": "Heimatlos dies if their health goes to 0.\nEating food restores health.", "says": "", "needs": "health" }
-		"leave":
-			return { "text": "Click to head to work.", "says": "", "needs": "arrow" }
-		"vest":
-			return { "text": "This is your greeter vest.\nClick it to go to work.", "says": "", "needs": "shortcut" }
-	return {}
-
-
-func highlights() -> Array[CanvasItem]:
-	return [$Foyer/Vest] if _lesson == "vest" else [$Kitchen/Fridge, $Kitchen/InFridge]
-
-
-func is_feedback() -> bool:
-	return _lesson in ["hungry", "full", "costs", "stipend", "wage", "door", "outside", "greeter", "speaking"]
-
-
-func go_on() -> bool:
-	_lesson = {
-		"hungry": "eat", "full": "costs", "costs": "stipend", "stipend": "wage", "wage": "leave",
-		"door": "outside", "outside": "greeter", "greeter": "vest",
-	}[_lesson]
-	return true
-
-
-func shows_money() -> bool:
-	return not _lesson in ["hungry", "eat", "eaten", "full", "costs"]
-
-
-func finish_turn() -> void:
-	if _lesson == "eaten":
-		_lesson = "full"
-	super()
-
-
-func line(_result: Dictionary, _had_mistake: bool) -> String:
-	var text: String = _ready_text
-	_ready_text = ""
-	return text
+	return super(changes)
 
 
 func opening() -> String:
 	if Run.life["block"] == Run.EVENING:
 		return "You're home, and it's getting dark. %s" % _where_is_cat()
 	if Run.life["day"] == 1 and Run.has("apple"):
-		return "The house is empty, and you don't feel your best. There's one apple in the fridge."
+		return EMPTY_HOUSE
 	return "It's a new day. %s" % _whats_in_fridge()
-
-
-func what_is_next() -> String:
-	match _lesson:
-		"costs":
-			return "That was all the food you had. More of it costs money."
-		"stipend":
-			return "The government gives you $%d a day." % Run.STIPEND if Run.life["stipend"] else "The government gives you nothing."
-		"wage":
-			return "For the rest, you have to go to work." if Run.life["stipend"] else "For money, you have to go to work."
-		"outside":
-			return "You realize this is your first day out in a very long time."
-		"greeter":
-			return "You're a greeter at a supermarket."
-	return ""
 
 
 func _where_is_cat() -> String:
@@ -476,10 +399,11 @@ func describe() -> PackedStringArray:
 
 
 func _whats_in_foyer() -> String:
-	var things: PackedStringArray = ["the front door", "the red vest for work"]
-	if _has_bag():
-		things.append("a shopping bag")
-	return " and ".join(things) if things.size() < 3 else "%s, %s and %s" % Array(things)
+	var things: Array = ["the front door"]
+	for hung: Dictionary in hanging:
+		if hung["thing"].visible:
+			things.append(hung["is"])
+	return "%s and %s" % [", ".join(things.slice(0, -1)), things[-1]]
 
 
 func _cat_is_here() -> bool:
@@ -549,7 +473,6 @@ func draw() -> void:
 		FOYER:
 			view_tall = FOYER_ON_PHONE
 			$Room.texture = foyer_by_night if evening else foyer_by_day
-			$Foyer/ShoppingBag.visible = _has_bag()
 			$Foyer/Heimatlos.frame_coords = Vector2i(_eyes_column(), 1)
 
 

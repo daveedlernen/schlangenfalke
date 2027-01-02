@@ -28,8 +28,6 @@ const BIG_BUTTON_SIZE: float = 143
 const BIG_BUTTON_GAP: float = 8
 # How much the letters grow with every notch of the mouse wheel, as a part of their normal size.
 const LETTER_STEP: float = 0.1
-# How many seconds you read what you think on your way out, see parting_thought() in places/life_scene.gd.
-const TIME_TO_READ: float = 3
 # The letters on a label in a dark color, and how small the ones on any label can get.
 const TAG_LETTERS: Color = Color("fbf0d2")
 const SMALLEST_TAG: int = 10
@@ -65,11 +63,10 @@ const SMALLEST_TAG: int = 10
 var scene: LifeScene
 var wide: bool = true
 var busy: bool = false
-# You've eaten, and your health is still going up. Next only works after that, so you don't miss it when
-# you were just about to hit Send.
-var is_counting: bool = false
 # You're on the way to another place, and it's getting dark or light again. Nothing else works.
 var is_leaving: bool = false
+# In a place you've just got to: where the first line goes.
+var empty_turn: VBoxContainer = null
 # The last few sentences, so the LLM knows who "sie" is.
 var before: PackedStringArray = []
 # Whether you've said something since you got here.
@@ -112,7 +109,7 @@ func _ready() -> void:
 	spotlight.pressed.connect(_on_pressed_in_dark)
 	Web.hold_keyboard(true)
 	_open_place()
-	_add_next(text.new_turn(), scene.opening())
+	_arrive(text.new_turn())
 	_show_life()
 	_focus_box()
 
@@ -179,18 +176,20 @@ func _process(delta: float) -> void:
 # While the list with the phrases is open, there's only room for a tip that stays, see tip() in
 # places/life_scene.gd. But what was dark stays dark.
 func _show_help() -> void:
-	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not is_counting and not director.is_running and not rulebook.is_open()
+	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not rulebook.is_open()
 	var is_list_open: bool = phrase_menu.is_open()
 	tip.make_room_for(phrase_menu.panel.get_rect() if is_list_open else Rect2())
 	if has_room_for_tip and is_list_open and not needs.is_empty():
 		if not tip.shown.get("stays", false):
 			tip.show_tip({})
 		return
-	var help: Dictionary = scene.tip() if has_room_for_tip else {}
+	var help: Dictionary = {}
+	if has_room_for_tip:
+		help = director.tip if director.is_running else scene.tip()
 	if is_list_open and (help.has("needs") or not help.get("stays", false)):
 		help = {}
 	tip.show_tip(help)
-	_set_needs(help.get("needs", "" if help.get("says", "").is_empty() else "answer"), help.get("is_text_bright", false))
+	_set_needs(help.get("needs", "" if help.get("says", "").is_empty() else "answer"), help)
 
 
 # In the dark, a tap next to the open list closes it too, and so does typing once you've looked at it.
@@ -204,10 +203,12 @@ func _on_pressed_in_dark(event: InputEvent) -> void:
 		_show_help()
 
 
-func _set_needs(now: String, is_text_bright: bool = false) -> void:
+func _set_needs(now: String, help: Dictionary = {}) -> void:
 	if now == needs:
 		return
 	needs = now
+	var is_text_bright: bool = help.get("is_text_bright", false)
+	var about: Array = help.get("about", scene.highlights())
 	behind_text.visible = is_text_bright
 	phrase_menu.mark(needs == "phrases")
 	scene.set_dark(spotlight.color.a if needs in ["answer", "phrasebook"] else 0.0)
@@ -217,9 +218,9 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 			spotlight.show_only([phrase_menu, tip], [phrase_menu.button, phrase_menu.panel])
 		"phrasebook":
 			_close_keyboard()
-			spotlight.show_only(scene.highlights() + [tip, phrase_menu], [phrase_menu.button, phrase_menu.panel])
+			spotlight.show_only(about + [tip, phrase_menu], [phrase_menu.button, phrase_menu.panel])
 		"shortcut":
-			spotlight.show_only(scene.highlights() + [tip], [shortcut])
+			spotlight.show_only(about + [tip], [shortcut])
 		"next":
 			spotlight.show_only([timer, tip, send_button], [send_button], spotlight.Keys.ENTER)
 		"health":
@@ -227,7 +228,7 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 		"answer":
 			var for_answer: Array = [box, talk_button, keyboard_button, send_button, paste_button]
 			var to_read: Array = [behind_text, text, status] if is_text_bright else []
-			spotlight.show_only(scene.highlights() + to_read + [tip, equalizer, phrase_menu] + for_answer,
+			spotlight.show_only(about + to_read + [tip, equalizer, phrase_menu] + for_answer,
 				for_answer + [phrase_menu.button, phrase_menu.panel], spotlight.Keys.ALL, [rulebook, stats_menu])
 		_:
 			spotlight.show_only([])
@@ -237,7 +238,8 @@ func _set_needs(now: String, is_text_bright: bool = false) -> void:
 # Against the clock you can't, from when you hit Send until what comes next. You also can't
 # while you talk, or while everything is dark and you have to hit something else first.
 func _can_type() -> bool:
-	return not talk_button.is_talking and not is_leaving and not _is_reading() and not (busy and scene.is_timed()) and needs in ["", "answer"]
+	return (not talk_button.is_talking and not is_leaving and not _is_reading() and not (busy and scene.is_timed())
+			and needs in ["", "answer"] and director.allows(director.For.WORDS))
 
 
 # Voice mode, unless you've brought the box back.
@@ -273,12 +275,11 @@ func _on_typed(_text: String) -> void:
 func _send() -> void:
 	if is_leaving:
 		return
-	if director.is_running:
+	if not director.allows(director.For.WORDS):
 		director.happened(director.For.NEXT)
 		return
 	if _is_reading():
-		if not is_counting:
-			_next()
+		_next()
 		return
 	if talk_button.is_talking:
 		if talk_button.has_started:
@@ -322,9 +323,10 @@ func _send() -> void:
 	if had_mistake:
 		text.add_correction(turn, sentence, check["correction"], "" if is_timed else check["why"])
 		turn.move_child(typed, -1)
+		director.hear([])
 		result = scene.apply_mistake()
 	else:
-		result = scene.apply(scene.understand(sentence, check["set_node"]))
+		result = scene.apply(director.hear(scene.understand(sentence, check["set_node"])))
 		before.append(sentence)
 		before = before.slice(-3)
 
@@ -336,15 +338,13 @@ func _send() -> void:
 	else:
 		await _write(output, sentence, had_mistake, result)
 		if _is_reading():
-			_show_life()
-			layout(wide)
+			refresh()
 		else:
 			_finish_turn(turn)
 		if has_eaten:
 			status.show_meal(Run.life["health"] > health, scene.sound_left())
-			if _is_reading():
-				_wait_for_status()
 	_set_busy(false)
+	director.finish_turn()
 
 
 func _on_talking(status: String) -> void:
@@ -411,7 +411,9 @@ func _next() -> void:
 
 # The text for what happened. A place has some of it ready.
 func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: Dictionary) -> void:
-	var line: String = scene.line(result, had_mistake)
+	var line: String = director.line()
+	if line.is_empty():
+		line = scene.line(result, had_mistake)
 	if line.is_empty():
 		var written: Dictionary = await Llm.write_text(sentence, had_mistake, result, scene)
 		if not written["error"].is_empty():
@@ -423,68 +425,45 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 
 # You can't move around while anything else is going on.
 func _can_move() -> bool:
-	return not (busy or is_leaving or popup.visible or talk_button.is_talking or _is_reading()) and needs in ["", "arrow", "shortcut"]
+	return (not (busy or is_leaving or popup.visible or talk_button.is_talking or _is_reading())
+			and (director.allows(director.For.ARROW) or director.allows(director.For.THING)))
 
 
 # You've tapped an arrow, and see another room of the same place.
 func _move(arrow: Button) -> void:
-	if not _can_move():
+	if not _can_move() or not director.allows(director.For.ARROW):
 		return
 	if not scene.walks(arrow.way):
 		page_turn.play()
 	var line: String = scene.move(arrow.way)
 	_close_menus()
 	text.clear()
-	_add_next(text.new_turn(), line)
-	_show_life()
-	layout(wide)
+	if director.is_running:   # then that knows what you read there
+		director.happened(director.For.ARROW)
+	else:
+		show_line(line)
 
 
-# You've tapped something in the picture that takes you somewhere, like the vest.
+# You've tapped something in the picture, like the vest.
 func _on_picture_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT or not _can_move():
 		return
 	var at: Vector2 = (event.position - scene.position) / scene.scale
 	for shortcut: Dictionary in scene.shortcuts():
 		if shortcut["at"].has_point(at):
-			_take_shortcut(shortcut["place"])
+			_tap(shortcut)
 			return
 
 
-func _take_shortcut(place: String) -> void:
-	var phrase: String = scene.vest_phrase()
-	if not phrase.is_empty():
-		is_leaving = true   # so that Next only does what's below
-		scene.set_speaking(true)
-		text.clear()
-		text.new_turn()   # the list can't be laid out with nothing in it
-		layout(wide)
-		bubble.say(phrase, true)
-		await send_button.pressed
-		is_leaving = false
-		scene.set_speaking(false)
-	var thought: String = scene.parting_thought()
-	if not thought.is_empty():
-		is_leaving = true
-		_show_whether_you_can_type()
-		text.clear()
-		_add_next(text.new_turn(), thought)
-		layout(wide)
-		var pause: Tween = create_tween()   # it's gone too if you leave this screen
-		pause.tween_interval(TIME_TO_READ)
-		await pause.finished
-		is_leaving = false
-	var why_not: String = scene.take_shortcut(place)
-	if why_not.is_empty():
+func _tap(shortcut: Dictionary) -> void:
+	if director.is_running:
+		director.tap_on(shortcut["thing"])
+		return
+	director.run(shortcut["tapped"])
+	if is_leaving:   # what you were typing doesn't come along
 		if is_typing:
 			_stop_typing()
 		_set_box("")
-		bubble.hide()
-		leave_place()
-		return
-	text.clear()
-	_add_next(text.new_turn(), why_not)
-	layout(wide)
 
 
 # You're going somewhere else. The picture gets dark, and then you see the next place. You read what
@@ -509,17 +488,24 @@ func leave_place() -> void:
 	await darkness.lift(scene.walls)
 	is_leaving = false
 	_introduce()
-	_add_next(turn, scene.opening())
-	send_button.disabled = busy
-	_show_life()
-	layout(wide)
+	_arrive(turn)
+	show_whether_you_can_send()
+	refresh()
+
+
+# It starts with a sequence, or only with a line to read.
+func _arrive(turn: VBoxContainer) -> void:
+	empty_turn = turn
+	scene.arrive()
+	if not director.is_running:
+		_add_next(turn, scene.opening())
+	empty_turn = null
 
 
 func _finish_turn(turn: VBoxContainer) -> void:
 	scene.finish_turn()
 	_add_next(turn, scene.what_is_next())
-	_show_life()
-	layout(wide)
+	refresh()
 
 
 # If you've just read the same, it isn't there twice.
@@ -558,22 +544,16 @@ func _go_on() -> void:
 
 # Something new to read, on a turn of its own.
 func show_line(line: String) -> void:
-	_add_next(text.new_turn(), line)
+	_add_next(text.new_turn() if empty_turn == null else empty_turn, line)
+	empty_turn = null
 	refresh()
 
 
 # Something in the life or in the place has changed.
 func refresh() -> void:
 	_show_life()
-	layout(wide)
-
-
-func _wait_for_status() -> void:
-	is_counting = true
-	show_whether_you_can_send()
-	await status.finished
-	is_counting = false
-	show_whether_you_can_send()
+	if is_node_ready():   # main.gd does it for the first time, and knows how wide the screen is
+		layout(wide)
 
 
 # So you can type right away, and Enter sends it. With a touchscreen, focusing the box would
@@ -631,7 +611,6 @@ func _introduce() -> void:
 
 
 func _show_stats() -> void:
-	status.has_money = scene.shows_money()
 	status.show_life()
 	stats_menu.show_life()
 
@@ -699,7 +678,7 @@ func _set_busy(now_busy: bool) -> void:
 
 # Or hit Next, if that's what the button says.
 func show_whether_you_can_send() -> void:
-	send_button.disabled = busy or is_counting or director.is_next_blocked()
+	send_button.disabled = busy or director.is_next_blocked()
 
 
 func _show_whether_you_can_type() -> void:
@@ -825,16 +804,17 @@ func layout(is_wide: bool) -> void:
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
 	rulebook.layout(wide, phrases, size.y)
 	for arrow: Button in arrows:
-		arrow.visible = arrow.way in scene.ways()
+		if not scene.is_left():   # until it's dark, everything stays the way it was
+			arrow.visible = arrow.way in director.ways()
 		arrow.size = Vector2.ONE * arrow.SIZE
 		var margin: float = phrase_menu.button.position.x
 		arrow.position = Vector2(margin if arrow.way < 0 else picture.size.x - margin - arrow.SIZE, picture.size.y - margin - arrow.SIZE)
 	tip.next = Rect2(send_button.position, send_button.size)
 	tip.lowest = size.y
 	tip.arrow = Rect2(arrows[1].position, arrows[1].size)
-	for first: Dictionary in scene.shortcuts().slice(0, 1):
-		shortcut.position = scene.position + first["at"].position * scene.scale
-		shortcut.size = first["at"].size * scene.scale
+	for awaited: Dictionary in scene.shortcuts().filter(func(other: Dictionary) -> bool: return other["thing"] == director.thing):
+		shortcut.position = scene.position + awaited["at"].position * scene.scale
+		shortcut.size = awaited["at"].size * scene.scale
 	tip.shortcut = Rect2(shortcut.position, shortcut.size)
 	tip.health = Rect2(status.position + status.health.position, Vector2(status.size.x, status.size.y - status.health.position.y))
 	if is_timed:

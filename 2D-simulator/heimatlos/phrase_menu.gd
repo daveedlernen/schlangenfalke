@@ -31,6 +31,8 @@ const IN_LIST: float = 6
 
 # You've opened it.
 signal opened
+# You see how to say one of them.
+signal looked_up(phrase_name: String)
 
 @onready var button: Button = $Button
 @onready var bubble: Control = $Button/Bubble
@@ -155,6 +157,8 @@ func _pick(phrase_name: String) -> void:
 		Run.life["looked_up"].append(picked)
 	copied = ""
 	_show_rows()
+	if not picked.is_empty():
+		looked_up.emit(picked)
 
 
 func _is_looked_up(phrase_name: String) -> bool:

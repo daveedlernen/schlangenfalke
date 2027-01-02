@@ -6,6 +6,12 @@ extends SceneTree
 # player, and prints how long they last. That's for trying out other numbers in run.gd.
 # PACE=8 lets them take 8 seconds for each customer as a greeter.
 
+const FAKE_LLM: String = """extends "res://shared/llm.gd"
+var means: Array = []
+
+func check_sentence(_sentence: String, _before: PackedStringArray, _scene: BaseScene) -> Dictionary:
+	return { "error": "", "correction": "", "why": "", "set_node": means }
+"""
 const ALL_TIPS: PackedStringArray = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
 
 var run: Node
@@ -28,17 +34,48 @@ var pace: float = 15
 class StandIn extends Node:
 	var steps: Array = []
 	var goes_to: String = ""
+	var place: Node = null   # where the sequence is
 
 	func run(sequence: Callable) -> void:
 		steps = []
 		goes_to = ""
 		sequence.call()
 
-	func read(line: String) -> void:
+	func read(line: String, _late_tip: String = "") -> void:
 		steps.append(line)
 
-	func next() -> void:
-		steps.append("Next")
+	func next(tip: Dictionary = {}) -> void:
+		steps.append("Next" if tip.is_empty() else "Next: " + tip["text"])
+
+	func say(sentence: String) -> void:
+		steps.append("Heimatlos says: " + sentence)
+
+	func think(line: String) -> void:
+		steps.append("Heimatlos thinks: " + line)
+
+	func tap(thing: Node2D, tip: String) -> void:
+		steps.append("tap %s: %s" % [thing.name, tip])
+
+	func tap_arrow(tip: String) -> void:
+		steps.append("the arrow: " + tip)
+		place.move(1)
+
+	func until_looked_up(phrase_name: String, tip: String, _about: Array) -> void:
+		steps.append("look up %s: %s" % [phrase_name, tip])
+
+	func until_said(wanted: Dictionary, tip: Dictionary, right: String = "", _wrong: String = "") -> void:
+		steps.append(("say it: %s %s" % [tip["text"], tip["says"]]).strip_edges())
+		place.apply([wanted])
+		steps.append(right)
+
+	func show_meal() -> void:
+		steps.append("the meal")
+
+	func hide_money() -> void:
+		steps.append("you don't see your money yet")
+
+	func show_money() -> void:
+		steps.append("now you see it")
 
 	func show_pay(pay: Dictionary) -> void:
 		steps.append(pay)
@@ -46,8 +83,14 @@ class StandIn extends Node:
 	func show_health_loss() -> void:
 		steps.append("the health is gone")
 
-	func go_to(place: String) -> void:
-		goes_to = place
+	func go_to(where: String) -> void:
+		goes_to = where
+
+	func go_to_work(_job: String) -> void:
+		goes_to = "work"
+
+	func is_about_words() -> bool:
+		return false
 
 	func end_life() -> void:
 		steps.append("the life is over")
@@ -70,6 +113,7 @@ func _start() -> void:
 	await _test_strip()
 	await _test_end_of_shift()
 	await _test_director()
+	await _test_first_morning()
 	_test_schedule()
 	_test_second_shift()
 	_test_lives()
@@ -80,6 +124,7 @@ func _start() -> void:
 	_test_levels()
 	_test_tips()
 	_test_kitchen()
+	_test_foyer()
 	_test_highlights()
 	_test_clothes()
 	_test_debug()
@@ -136,6 +181,7 @@ func _open_place() -> void:
 		# LifeScene itself needs Run, which doesn't exist yet when this file is read.
 		place = load(load("res://heimatlos/places/life_scene.gd").file_now()).instantiate()
 		place.director = director
+		director.place = place
 		root.add_child(place)
 		if not place.can_talk():
 			place.begin()   # the greeter is alone until Start and a moment after
@@ -498,16 +544,6 @@ func _test_schedule() -> void:
 	_check("the cat and the book are in the list", ["Spend time with the cat", "Read the book"].all(func(phrase: String) -> bool: return phrase in _list()), true)
 	_check("you can do both", [_do("cat", "has_company"), _do("book", "read")], ["", ""])
 	_check("but they don't do anything", run.life["health"], run.START_HEALTH)
-
-	var settings: Node = root.get_node("Settings")
-	settings.tips = []
-	_new_life()
-	place.go_on()
-	place.apply([{ "node": "apple", "to": "eaten" }])
-	place.finish_turn()
-	_open_place()
-	_check("after the apple you can come back to the tutorial", [run.clock(), place.tip().get("needs"), place.opening()], ["06:00", "arrow", "It's a new day. The fridge is empty."])
-	settings.tips = ALL_TIPS
 
 
 # On the first day the greeter goes back to work after the cafeteria.
@@ -1002,46 +1038,160 @@ func _check_lesson(name: String, words: Dictionary, which: int) -> void:
 	_check(name + "who is someone else", run.life["person"] == before, false)
 
 
-# Your very first morning.
+# Your very first morning, without and with some German.
 func _test_kitchen() -> void:
 	var settings: Node = root.get_node("Settings")
 	settings.tips = []
 	_new_life()
-	_check("the kitchen: first there's only something to read", [place.is_feedback(), place.tip(), place.opening()], [true, {}, "The house is empty, and you don't feel your best. There's one apple in the fridge."])
-	run.life["looked_up"] = ["Eat the apple"]
-	_check("the kitchen: then you read what to say", [place.go_on(), place.is_feedback(), place.tip()], [true, false, { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }])
-	for change: Dictionary in [{ "node": "player", "to": "goes_work" }, { "node": "apple", "to": "given_to_cat" }, { "node": "fridge", "to": "closed" }]:
-		var result: Dictionary = place.apply([change])
-		_check("the kitchen: not %s" % change["to"], [place.line(result, false), run.life["place"], run.life["fridge_open"]], ["The apple is still in the fridge.", "home", true])
-		place.finish_turn()
-	place.line(place.apply_mistake(), true)
-	place.finish_turn()
-	_check("the kitchen: that takes no time", [run.clock(), place.tip().get("says")], ["06:00", "Ich esse den Apfel"])
-	var eaten: Dictionary = place.apply([{ "node": "apple", "to": "eaten" }])
-	_check("the kitchen: only eating the apple counts", [place.line(eaten, false), run.life["fridge"]], ["You eat the apple. You feel better now.", {}])
-	_check("the kitchen: and that's true", run.life["health"], run.MAX_HEALTH)
-	place.finish_turn()
-	_check("the kitchen: you read that", [place.is_feedback(), place.tip().get("text"), run.clock()], [true, "Heimatlos dies if their health goes to 0.\nEating food restores health.", "06:00"])
-	_check("the kitchen: after three more texts you can only go to the foyer", [place.go_on() and place.go_on() and place.go_on() and place.go_on(), place.is_feedback(), place.tip().get("needs"), place.ways()], [true, false, "arrow", [1]])
+	place.arrive()
+	_check("the first morning", director.steps, [
+		"you don't see your money yet",
+		"The house is empty, and you don't feel your best. There's one apple in the fridge.",
+		"look up Eat the apple: To eat the apple, you need to check the phrasebook.",
+		"say it: Type or Say out loud: Ich esse den Apfel",
+		"You eat the apple. You feel better now.",
+		"the meal",
+		"Next: Heimatlos dies if their health goes to 0.\nEating food restores health.",
+		"That was all the food you had. More of it costs money.",
+		"now you see it",
+		"The government gives you $2 a day.",
+		"For the rest, you have to go to work.",
+		"the arrow: Click to head to work.",
+		"You're at the front door. You pause for a moment.",
+		"You realize this is your first day out in a very long time.",
+		"You're a greeter at a supermarket.",
+		"tap Vest: This is your greeter vest.\nClick it to go to work.",
+		"Heimatlos says: Ich hoffe, die Leute lächeln zurück.",
+		"Heimatlos thinks: You hope people smile back.",
+	])
+	_check("the first morning: then you go to work, and it's over", [director.goes_to, place.is_first_morning(), run.needs_tip("kitchen")], ["work", false, false])
+	_check("the first morning: you've eaten the apple", [run.life["fridge"], run.life["health"]], [{}, run.MAX_HEALTH])
+	run.back_to_your_life()
 	_open_place()
-	_check("the kitchen: also if you come back", [place.tip().get("needs"), run.needs_tip("kitchen")], ["arrow", true])
-	_check("the foyer: you read three texts", [place.move(1), place.go_on(), place.what_is_next(), place.go_on(), place.what_is_next(), place.is_feedback(), place.ways()],
-		["You're at the front door. You pause for a moment.", true, "You realize this is your first day out in a very long time.", true, "You're a greeter at a supermarket.", true, []])
-	_check("the foyer: then you have to tap the vest", [place.go_on(), place.is_feedback(), place.tip().get("needs"), place.shortcuts().size(), place.parting_thought()], [true, false, "shortcut", 1, "You hope people smile back."])
-	_check("the foyer: which takes you to work, and it's over", [place.take_shortcut("work"), run.life["place"], run.needs_tip("kitchen")], ["", "work", false])
+	_check("the first morning: if you leave in the middle, it starts over", [place.is_first_morning(), run.life["fridge"]], [true, { "apple": 1 }])
+
+	run.new_life("female", "greeter", false, 0, true)
+	_open_place()
+	place.arrive()
+	_check("the first morning with some German: you find the words yourself", director.steps.slice(1, 5), [
+		"The house is empty, and you don't feel your best. There's one apple in the fridge.",
+		"say it: Eat the apple. Check the phrasebook for suggestions, but try saying it your own way!",
+		"You eat the apple. You feel better now.",
+		"the meal",
+	])
+	_check("the first morning without a stipend", director.steps.slice(8, 10), ["The government gives you nothing.", "For money, you have to go to work."])
+
+	_new_life()
+	_check("the first morning: nothing else is in the list", [_list(), place.has_phrases()], [["Eat the apple"], false])
+	_skip_to("home")
+	director.run(place.click_vest)
+	_check("in the evening the vest is only a vest", [place.is_first_morning(), director.steps, director.goes_to], [false, [], "work"])
 	settings.tips = ALL_TIPS
 	_new_life()
-	_check("the kitchen: in the next life you know that", [place.is_feedback(), place.tip()], [false, {}])
+	_check("in the next life you know all that", place.is_first_morning(), false)
 	run.start_made_up_life("greeter")
 	_open_place()
-	_check("the kitchen: the debug list still shows it", place.is_feedback(), true)
+	_check("but the debug list still shows it", place.is_first_morning(), true)
 	run.back_to_your_life()
-	settings.tips = []
+
+
+# What you can tap in the foyer, and what the LLM knows about it.
+func _test_foyer() -> void:
 	_new_life()
+	_check("nothing to tap in the kitchen", place.shortcuts(), [])
+	place.move(1)
+	_check("the vest hangs in the foyer", place.shortcuts().map(func(shortcut: Dictionary) -> String: return shortcut["thing"].name), ["Vest"])
+	_check("the LLM knows that", "a foyer with the front door and the red vest for work." in "\n".join(place.describe()), true)
 	run.life["day"] = 2
 	_open_place()
-	_check("the kitchen: it's only on the first day", [place.is_feedback(), place.tip()], [false, {}])
+	place.move(1)
+	_check("from the second day on, the shopping bag too", place.shortcuts().map(func(shortcut: Dictionary) -> String: return shortcut["thing"].name), ["Vest", "ShoppingBag"])
+	_check("the LLM knows that too", "a foyer with the front door, the red vest for work and a shopping bag." in "\n".join(place.describe()), true)
+	var goes_to: Array = []
+	for shortcut: Dictionary in place.shortcuts():
+		director.run(shortcut["tapped"])
+		goes_to.append(director.goes_to)
+	_check("they take you to work and to the store", goes_to, ["work", "store"])
+
+
+# The same first morning on the real screen, with an LLM that always understands you.
+func _test_first_morning() -> void:
+	var settings: Node = root.get_node("Settings")
+	settings.tips = []
+	_new_life()
+	place.free()
+	place = null
+	var llm: Node = root.get_node("Llm")
+	var real_llm: Script = llm.get_script()
+	var fake: GDScript = GDScript.new()
+	fake.source_code = FAKE_LLM
+	fake.reload()
+	llm.set_script(fake)
+	Engine.time_scale = 4
+	var screen: Control = load("res://heimatlos/life_screen.tscn").instantiate()
+	root.add_child(screen)
+	screen.layout(true)
+	var name: String = "the first morning on the screen: "
+	_check(name + "a text, Next, and no money", [_last_read(screen), screen.send_button.text, screen.status.money.visible, screen.phrase_menu.visible],
+		["The house is empty, and you don't feel your best. There's one apple in the fridge.", "Next", false, false])
+	screen._send()
+	_type(screen, "Ich esse den Apfel.", [{ "node": "apple", "to": "eaten" }])
+	_check(name + "before you've looked it up, saying it does nothing", [run.life["fridge"], screen.phrase_menu.visible], [{ "apple": 1 }, true])
+	screen.phrase_menu._pick("Eat the apple")
+	_type(screen, "Ich gehe zur Arbeit.", [{ "node": "player", "to": "goes_work" }])
+	_check(name + "nothing else counts", [_last_read(screen), run.life["place"]], ["The apple is still in the fridge.", "home"])
+	_type(screen, "Ich esse den Apfel.", [{ "node": "apple", "to": "eaten" }])
+	_check(name + "but this does, and then you have to wait for Next", [_last_read(screen), run.life["fridge"], screen.send_button.text, screen.send_button.disabled],
+		["You eat the apple. You feel better now.", {}, "Next", true])
+	while screen.send_button.disabled:
+		await process_frame
+	_check(name + "a tip about your health", screen.director.tip["needs"], "health")
+	screen._send()
+	screen._send()
+	_check(name + "the money comes with its text", [_last_read(screen), screen.status.has_money], ["The government gives you $2 a day.", true])
+	screen._send()
+	screen._tap({ "thing": screen.scene.get_node("Foyer/Vest") })
+	screen._send()
+	_check(name + "only the arrow to the right works", [screen.arrows.map(func(arrow: Button) -> bool: return arrow.visible), screen._can_type(), screen.send_button.text], [[false, true], false, "Send"])
+	screen._move(screen.arrows[1])
+	_check(name + "it takes you to the door", _last_read(screen), "You're at the front door. You pause for a moment.")
+	for i: int in 3:
+		screen._send()
+	_check(name + "where only the vest works", [screen.arrows.map(func(arrow: Button) -> bool: return arrow.visible), screen._can_type(), screen.director.thing.name], [[false, false], false, &"Vest"])
+	screen._tap(screen.scene.shortcuts()[0])
+	_check(name + "you say something in a bubble", [screen.bubble.visible, screen.bubble.label.text, screen.send_button.text], [true, "Ich hoffe, die Leute lächeln zurück.", "Next"])
+	screen.box.text_submitted.emit("")
+	_check(name + "Enter goes on from there", [_last_read(screen), screen.send_button.text], ["You hope people smile back.", "Send"])
+	screen._send()
+	_check(name + "then you have to wait", run.life["place"], "home")
+	while run.life["place"] == "home" or screen.is_leaving:
+		await process_frame
+	_check(name + "and go to work", [run.life["place"], screen.bubble.visible, screen.director.is_running], ["work", false, false])
+	screen.free()
+
+	_new_life()
+	_skip_to("home")
+	place.free()
+	place = null
+	screen = load("res://heimatlos/life_screen.tscn").instantiate()
+	root.add_child(screen)
+	screen.layout(true)
+	for i: int in 2:
+		screen._move(screen.arrows[1])
+	screen._tap(screen.scene.shortcuts()[0])
+	_check("in the evening the vest doesn't take you anywhere", [_last_read(screen), run.life["place"], screen.director.is_running], ["You can't go there now.", "home", false])
+	screen.free()
+	Engine.time_scale = 1
+	llm.set_script(real_llm)
 	settings.tips = ALL_TIPS
+	_new_life()
+
+
+# You type this on the real screen and send it, and that's what the LLM makes of it.
+func _type(screen: Control, sentence: String, means: Array) -> void:
+	root.get_node("Llm").means = means
+	screen.box.text = sentence
+	screen._send()
 
 
 # On the real screen: while you read what to say, only that, what it's about and what you answer with
@@ -1061,7 +1211,7 @@ func _test_highlights() -> void:
 		if level == 0:
 			screen._process(0)
 			_check("on a screen with only Next, the box has no text cursor", screen.box.get_cursor_shape(), Control.CURSOR_ARROW)
-			screen._next()
+			screen._send()
 		else:
 			screen.popup.hide()
 			screen._start()
