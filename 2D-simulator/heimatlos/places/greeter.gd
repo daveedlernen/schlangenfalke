@@ -179,9 +179,10 @@ func introduction() -> Dictionary:
 	}
 
 
-# On your first shift, the list comes with the first customer.
+# When there's a new rule, the list only comes with the first customer. It already has how to say what you
+# read about then.
 func has_phrases() -> bool:
-	return not _is_serving() or Rules.level() > 1 or not Run.life["person"].is_empty()
+	return not _is_serving() or not Rules.has_new_rules() or not Run.life["person"].is_empty()
 
 
 # From the level with a new rule on, there's also how to say that: hello on level 1, goodbye on level 2,

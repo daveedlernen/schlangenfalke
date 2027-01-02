@@ -1079,7 +1079,9 @@ func _test_tutorials_on_screen() -> void:
 		screen.popup.started.emit()
 		_check(name + "before the first customer there's no timer, and you can type, but not send it",
 			[screen.scene.is_timer_hidden(), screen.scene.is_clock_stopped(), screen._can_type(), screen.scene.can_talk()], [true, true, true, false])
+		_check(name + "and no phrasebook yet", screen.phrase_menu.visible, false)
 		await _wait_for_customer()
+		_check(name + "it comes with the first customer and what you read about them", [screen.phrase_menu.visible, screen.director.tip.is_empty()], [true, false])
 		await _check_customer(screen, name + "customer 1: ", level, 0)
 		if level == 4:
 			_check(name + "then it's over", [screen.director.is_running, run.needs_tip("level_4")], [false, false])
@@ -1097,6 +1099,27 @@ func _test_tutorials_on_screen() -> void:
 			screen._process(0)
 			_check(name + "and stays when the time starts", [run.life["person"] == before, screen.scene.is_clock_stopped(), screen._can_type()], [true, false, true])
 		_check(name + "after that you're free", [screen.director.is_running, screen.send_button.text], [false, "Send"])
+		await _close_screen(screen)
+
+	# A new rule in the middle of a shift, while the phrasebook is open.
+	for level: int in [2, 4]:
+		var name: String = "level %d in the middle of a shift: " % level
+		_start_tutorial(level - 1)
+		run.life["tips"] = ["level_%d" % (level - 1)]
+		run.save()
+		var screen: Control = _open_screen()
+		screen.popup.hide()
+		screen.popup.started.emit()
+		await _wait_for_customer()
+		screen.phrase_menu.button.button_pressed = true
+		_check(name + "the phrasebook is open", [screen.phrase_menu.visible, screen.phrase_menu.is_open()], [true, true])
+		screen.scene.pass_time(_seconds_on(level))
+		_check(name + "with the new rule it's gone", [screen.popup.visible, screen.phrase_menu.visible, screen.phrase_menu.is_open()], [true, false, false])
+		screen.popup.hide()
+		screen.popup.started.emit()
+		_check(name + "also before the first customer", screen.phrase_menu.visible, false)
+		await _wait_for_customer()
+		_check(name + "and then it's back", [screen.phrase_menu.visible, screen.phrase_menu.is_open(), screen.director.tip.is_empty()], [true, false, false])
 		await _close_screen(screen)
 
 	# Looking up what to say, and leaving in the middle.
@@ -1159,6 +1182,7 @@ func _test_customers_on_screen() -> void:
 	run.go("work")
 	var screen: Control = _open_screen()
 	_check("at work on the screen: first a popup", [screen.popup.visible, screen.popup.title.text, run.life["person"]], [true, "Your shift as a greeter", {}])
+	_check("at work on the screen: without a new rule, the phrasebook is always there", screen.phrase_menu.visible, true)
 	screen.popup.hide()
 	screen.popup.started.emit()
 	await _wait_for_customer()
