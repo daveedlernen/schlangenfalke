@@ -330,7 +330,7 @@ func _tutorial_now() -> Dictionary:
 		return _tutorial()
 	if _tutorial().get("needs") == "phrases":
 		return {}
-	if after.is_empty() or not after["phrase"] in Run.life.get("looked_up", []):
+	if after.is_empty() or not after["phrase"] in Run.life["looked_up"]:
 		return _tutorial()
 	return { "text": "Say:", "says": after["says"] }
 

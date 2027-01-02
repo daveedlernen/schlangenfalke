@@ -65,16 +65,31 @@ func exists() -> bool:
 
 # "eyes" is 50 or 100. Without it, it's one that goes with the gender.
 func new_life(gender: String, job: String, stipend: bool, eyes: int = 0, with_german: bool = false) -> void:
-	life = {
-		"knows_german": with_german,   # what you picked in level_page.gd
-		"gender": gender,
-		"eyes": eyes if eyes > 0 else Person.eyes_of_heimatlos(gender),
-		"job": job,
-		"stipend": stipend,
+	life = _blank_life()
+	life["knows_german"] = with_german
+	life["gender"] = gender
+	life["eyes"] = eyes if eyes > 0 else Person.eyes_of_heimatlos(gender)
+	life["job"] = job
+	life["stipend"] = stipend
+	life["rules"] = Rules.roll()
+	# A life from the debug list always has all of them.
+	life["tips"] = [] if is_made_up or repeats_tips else Array(Settings.tips)
+	_wake_up()
+	save()
+
+
+# Everything that's in a life. A saved one needs all of it too, see _can_go_on().
+func _blank_life() -> Dictionary:
+	return {
+		"knows_german": false,   # what you picked in level_page.gd
+		"gender": "",
+		"eyes": 0,
+		"job": "",
+		"stipend": false,
 		"day": 0,
 		"block": 0,        # which of the BLOCKS it is
 		"used": 0,         # how many of the SHIFT_STEPS are over
-		"place": "home",   # or work, cafeteria, store, bed
+		"place": "home",   # one of the places in DAY
 		"money": 0,
 		"health": START_HEALTH,
 		"fridge": { "apple": 1 },
@@ -86,23 +101,33 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0, with_ge
 		"greeted": 0,      # how many customers that was
 		"compliments": 0,  # and how many of them paid extra
 		"shifts": 0,       # how many you've started
-		"rules": Rules.roll(),
-		# Which tips you don't need anymore. A life from the debug list always has all of them.
-		"tips": [] if is_made_up or repeats_tips else Array(Settings.tips),
+		"rules": {},       # see roll() in rules.gd
+		"tips": [],        # which ones you don't need anymore
 		"listed": [],      # the names of the phrases you've seen in the list
 		"looked_up": [],   # and of the ones you've clicked there
 		"person": {},      # who's in front of you at work
-		"today": {},
+		"today": _blank_day(),
 	}
-	_wake_up()
-	save()
+
+
+# What the page at the end of the day needs, and what you can only do once a day.
+func _blank_day() -> Dictionary:
+	return {
+		"money": 0,        # what you woke up with
+		"stipend": 0,
+		"earned": 0,
+		"bought": {},
+		"worked": false,
+		"soup": false,
+		"cat": false,
+		"book": false,
+	}
 
 
 # Whether you know some German. Without any, you read off everything you say for the first time. With
-# some, the game's texts only tell you what to do, and more of your own German counts. A life from
-# before you could pick that goes on without.
+# some, the game's texts only tell you what to do, and more of your own German counts.
 func knows_german() -> bool:
-	return life.get("knows_german", false)
+	return life["knows_german"]
 
 
 # What your health is called.
@@ -124,17 +149,9 @@ func back_to_your_life() -> void:
 
 func _wake_up() -> void:
 	var stipend: int = STIPEND if life["stipend"] else 0
-	# What the page at the end of the day needs, and what you can only do once a day.
-	life["today"] = {
-		"money": life["money"],
-		"stipend": stipend,
-		"earned": 0,
-		"bought": {},
-		"worked": false,
-		"soup": false,
-		"cat": false,
-		"book": false,
-	}
+	life["today"] = _blank_day()
+	life["today"]["money"] = life["money"]
+	life["today"]["stipend"] = stipend
 	life["day"] += 1
 	life["block"] = MORNING
 	life["used"] = 0
@@ -262,15 +279,15 @@ func earn(extra: int = 0) -> void:
 	life["money"] += wage
 	life["today"]["earned"] += wage
 	if life["job"] == "greeter":
-		life["unpaid"] = unpaid() + wage
-		life["greeted"] = life.get("greeted", 0) + 1
+		life["unpaid"] += wage
+		life["greeted"] += 1
 		if extra > 0:
-			life["compliments"] = life.get("compliments", 0) + 1
+			life["compliments"] += 1
 
 
 # You already have this money, but you only see it once the shift is over.
 func unpaid() -> int:
-	return life.get("unpaid", 0)
+	return life["unpaid"]
 
 
 # The greeter's shift is over. Returns how many customers got the right words, how many of them paid
@@ -278,7 +295,7 @@ func unpaid() -> int:
 # of your life, see is_over().
 func end_shift() -> Dictionary:
 	var result: Dictionary = {
-		"greeted": life.get("greeted", 0), "compliments": life.get("compliments", 0), "earned": unpaid(),
+		"greeted": life["greeted"], "compliments": life["compliments"], "earned": life["unpaid"],
 	}
 	life["unpaid"] = 0
 	life["greeted"] = 0
@@ -386,53 +403,28 @@ func _load() -> void:
 func _read(text: String) -> void:
 	if text.is_empty():
 		return
-	var saved: Variant = JSON.parse_string(text)
-	if saved is Dictionary and saved.has("today"):
-		life = _whole_numbers(saved)
-		_update_old_life()
+	var saved: Variant = _whole_numbers(JSON.parse_string(text))
+	if saved is Dictionary and _can_go_on(saved):
+		life = saved
 
 
-# A life that was saved when there were only apples, tuna and sausages, before Heimatlos had
-# their own eyes, or before the greeter had levels. There used to be a cashier and a guard too.
-func _update_old_life() -> void:
-	if life["job"] == "cashier":
-		life["job"] = "greeter"
-		life["person"] = {}
-	if life["place"] == "interview":
-		life["place"] = "home"
-	if life["job"] == "guard":
-		_become_greeter()
-	if not life.has("stock"):
-		life["stock"] = Food.pick_stock()
-	if not life.has("eyes"):
-		life["eyes"] = Person.eyes_of_heimatlos(life["gender"])
-	if not life.has("rules"):
-		life["shifts"] = 1 if life["today"]["worked"] else 0
-		life["rules"] = Rules.roll()
-		life["tips"] = Array(Settings.tips)
-	# Another version of the greeter had no thing of its own, or one that isn't there anymore.
-	if not life["rules"].get("item", "") in Rules.ITEMS:
-		life["rules"] = Rules.roll()
-	if life["pan"] is int:
-		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
-	# Some food isn't in the game anymore.
-	for food: Dictionary in [life["fridge"], life["pan"], life["basket"], life["today"]["bought"]]:
-		for item: String in food.keys():
-			if not Food.ALL.has(item):
-				food.erase(item)
-	life["stock"] = life["stock"].filter(func(item: String) -> bool: return Food.ALL.has(item))
-	if life["person"].has("scene"):
-		life["person"]["scene"] = life["person"]["scene"].replace("€", "$")
+# Whether the game can go on with a saved life. One from an older version can miss something, or have
+# a job, a place or food that's gone. Then it's as if there was none.
+func _can_go_on(saved: Dictionary) -> bool:
+	if not _has_all(saved, _blank_life()) or not _has_all(saved["today"], _blank_day()):
+		return false
+	var food: Array = saved["stock"].duplicate()
+	for some: Dictionary in [saved["fridge"], saved["pan"], saved["basket"], saved["today"]["bought"]]:
+		food.append_array(some.keys())
+	return (WAGES.has(saved["job"])
+			and DAY.any(func(stop: Dictionary) -> bool: return stop["place"] == saved["place"])
+			and food.all(func(item: String) -> bool: return Food.ALL.has(item))
+			and saved["rules"].get("item") in Rules.ITEMS)
 
 
-# A guard goes on as a greeter who has never worked, also in the middle of a shift.
-func _become_greeter() -> void:
-	life["job"] = "greeter"
-	life["person"] = {}
-	life["shifts"] = 0
-	if life["place"] == "work" and life["block"] == MIDDAY and life["used"] < SHIFT_STEPS:
-		life["shifts"] = 1
-		life["used"] = 0
+# Whether everything that's in "needed" is there too, and of the same kind.
+func _has_all(saved: Dictionary, needed: Dictionary) -> bool:
+	return needed.keys().all(func(key: String) -> bool: return typeof(saved.get(key)) == typeof(needed[key]))
 
 
 # JSON turns every number into a float, and there are only whole ones in a life.

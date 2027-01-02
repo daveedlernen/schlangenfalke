@@ -115,7 +115,7 @@ func show_phrases(now: Array[Dictionary], new_one: String = "") -> void:
 
 # With the list open, you see them all.
 func _look_for_news() -> void:
-	var listed: Array = Run.life.get("listed", [])
+	var listed: Array = Run.life["listed"]
 	var news: Array = phrases.map(func(phrase: Dictionary) -> String: return phrase["name"]).filter(
 		func(phrase_name: String) -> bool: return not phrase_name in listed)
 	has_news = not news.is_empty() and not is_open()
@@ -152,13 +152,13 @@ func _on_toggled(open: bool) -> void:
 func _pick(phrase_name: String) -> void:
 	picked = phrase_name
 	if not picked.is_empty() and not _is_looked_up(picked):
-		Run.life["looked_up"] = Run.life.get("looked_up", []) + [picked]
+		Run.life["looked_up"].append(picked)
 	copied = ""
 	_show_rows()
 
 
 func _is_looked_up(phrase_name: String) -> bool:
-	return phrase_name in Run.life.get("looked_up", [])
+	return phrase_name in Run.life["looked_up"]
 
 
 func _copy(says: String) -> void:

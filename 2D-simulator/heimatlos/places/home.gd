@@ -380,7 +380,7 @@ func tip() -> Dictionary:
 		"eat":
 			if Run.knows_german():
 				return { "text": "Eat the apple. " + Rules.YOUR_OWN_WAY, "says": "", "needs": "answer", "is_text_bright": true }
-			if not "Eat the apple" in Run.life.get("looked_up", []):
+			if not "Eat the apple" in Run.life["looked_up"]:
 				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "phrasebook" }
 			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }
 		"full":

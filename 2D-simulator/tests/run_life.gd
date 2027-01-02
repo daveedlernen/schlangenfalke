@@ -62,7 +62,6 @@ func _start() -> void:
 	_test_pictures()
 	_test_people()
 	_test_colors()
-	_test_placeholder()
 	_test_phrases()
 	_test_saying_phrases()
 	_test_saving()
@@ -285,16 +284,6 @@ func _test_health() -> void:
 	_check("at 0 your life is over, and you can't say anything", [run.is_over(), place.can_talk()], [true, false])
 	_check("it was that many days", [run.end_life(), run.exists()], [4, false])
 
-	for used: int in [3, 8]:
-		_new_life()
-		_do("player", "goes_work")
-		run.life["job"] = "guard"
-		run.life["shifts"] = 6
-		run.life["used"] = used
-		run._update_old_life()
-		_open_place()
-		_check("a saved guard is a greeter, %d customers into a shift" % used, [run.life["job"], place._is_serving(), run.life["shifts"]], ["greeter", used == 3, 1 if used == 3 else 0])
-
 
 # What the strip shows while a shift ends and after you've eaten.
 func _test_strip() -> void:
@@ -478,30 +467,6 @@ func _test_second_shift() -> void:
 	_do_shift()
 	_do("player", "goes_cafeteria")
 	_check("the second day: a second shift too", run.next_places(), ["work"])
-
-	# Saved in the store on the first day, before there was a second shift.
-	_new_life()
-	run.life["today"]["worked"] = true
-	run.life["shifts"] = 1
-	run.life["place"] = "store"
-	run.life["block"] = run.AFTERNOON
-	_open_place()
-	for next: String in ["home", "bed"]:
-		_do("player", "goes_" + next)
-	run.sleep()
-	_open_place()
-	_do("player", "goes_work")
-	_check("a saved life past the cafeteria has level 3 on day 2", [run.life["day"], rules.level()], [2, 3])
-	# And in the cafeteria, with the time that the first shift left.
-	_new_life()
-	run.life["today"]["worked"] = true
-	run.life["shifts"] = 1
-	run.life["place"] = "cafeteria"
-	run.life["block"] = run.MIDDAY
-	run.life["used"] = 9
-	_open_place()
-	_do("player", "goes_work")
-	_check("one in the cafeteria still has the whole second shift", [rules.level(), place._is_serving(), place.seconds_left()], [3, true, 60.0])
 
 	var debug: GDScript = load("res://heimatlos/debug.gd")
 	for level: int in [3, 4]:
@@ -1107,11 +1072,6 @@ func _test_clothes() -> void:
 			by_others[thing] = true
 	_check("everyone else has everything but the choker, the bag and the chef's hat", by_others.size(), person.THINGS.size() - 3)
 
-	_new_life()
-	run.life["rules"] = { "things": ["straw_hat"], "item": "choker" }
-	run._update_old_life()
-	_check("a saved life gets one of the new things", run.life["rules"]["item"] in rules.ITEMS, true)
-
 
 func _test_debug() -> void:
 	var debug: GDScript = load("res://heimatlos/debug.gd")
@@ -1464,14 +1424,6 @@ func _test_colors() -> void:
 	_check("every thing with more than one gender has two halves", without_middle, [])
 
 
-func _test_placeholder() -> void:
-	_new_life()
-	run.life["job"] = "cashier"
-	run.life["place"] = "interview"
-	run._update_old_life()
-	_check("a saved cashier goes on as a greeter at home", [run.life["job"], run.life["place"]], ["greeter", "home"])
-
-
 func _test_accents() -> void:
 	var llm: Node = root.get_node("Llm")
 	_check("no sounds", llm.only_words("[Musik] Auf... Wiedersehen (lacht), der Herr [Türklingel]!"), "Auf Wiedersehen, der Herr!")
@@ -1642,27 +1594,55 @@ func _tap_german(menu: Control, index: int) -> void:
 
 
 func _test_saving() -> void:
+	# A day and a half, with something in the basket, in the pan and in the fridge.
 	_new_life()
-	run.life.erase("stock")
-	run.life["pan"] = 1
-	run.life["today"]["worked"] = true
-	for key: String in ["rules", "shifts", "tips"]:
-		run.life.erase(key)
-	run._update_old_life()
-	_check("a life from before the levels goes on with the next one", [run.life["shifts"], run.life["rules"]["things"].size()], [1, 1])
-	run.life["today"]["worked"] = false
-	_check("a life from before there was more food goes on", [run.life["stock"].size(), run.life["pan"]], [8, { "sausage": 1 }])
-	run.life["stock"] = ["apple", "tuna"]
-	run.life["fridge"] = { "apple": 1, "water": 2 }
-	run.life["pan"] = { "sausage": 1, "meat": 1 }
-	run.life["basket"] = { "muesli": 1 }
-	run.life["today"]["bought"] = { "croissant": 2, "bread": 4 }
-	run._update_old_life()
-	_check("food that isn't in the game anymore is gone from a saved life", [run.life["stock"], run.life["fridge"], run.life["pan"], run.life["basket"], run.life["today"]["bought"]],
-			[["apple"], { "apple": 1 }, { "sausage": 1 }, {}, { "bread": 4 }])
-	_do("player", "goes_work")
-	var saved: Variant = JSON.parse_string(JSON.stringify(run.life))
-	_check("a saved life is the same afterwards", run._whole_numbers(saved), run.life)
+	run.life["money"] = 20
+	run.life["stock"] = ["bread", "sausage", "sausage"]
+	var changed: Array = []
+	for stop: int in 10:
+		var before: Dictionary = run.life.duplicate(true)
+		if _after_loading(before) != before:
+			changed.append("%s %s" % [before["place"], run.clock() if run.exists() else "is gone"])
+			run.life = before
+		if _is_at("bed"):
+			run.sleep()
+			_open_place()
+			continue
+		if _is_at("store"):
+			_do("bread", "in_basket")
+			_do("sausage", "in_basket")
+		elif _is_at("home") and run.has("sausage"):
+			_do("sausage", "cooked")
+		_skip_to(run.next_places()[0])
+	_check("a saved life is the same afterwards, wherever you are", changed, [])
+
+	var life: Dictionary = run.life.duplicate(true)
+	var still_there: Array = []
+	for key: String in run._blank_life():
+		var without: Dictionary = life.duplicate(true)
+		without.erase(key)
+		if not _after_loading(without).is_empty():
+			still_there.append(key)
+	for key: String in run._blank_day():
+		var without: Dictionary = life.duplicate(true)
+		without["today"].erase(key)
+		if not _after_loading(without).is_empty():
+			still_there.append("today: " + key)
+	_check("one that misses anything is ignored", still_there, [])
+	for gone: Dictionary in [
+			{ "job": "cashier" }, { "job": "guard" }, { "place": "interview" }, { "pan": 1 }, { "stock": ["apple", "tuna"] },
+			{ "fridge": { "water": 2 } }, { "basket": { "muesli": 1 } }, { "rules": { "things": ["straw_hat"], "item": "choker" } }]:
+		_check("one with something that's gone is ignored: %s" % [gone], _after_loading(life.merged(gone, true)), {})
+	run._read("[1, 2]")
+	_check("so is anything that isn't a life", run.life, {})
+	_check("and this one is fine", _after_loading(life), life)
+
+
+# The life you have when this one was saved, or {} if it's ignored.
+func _after_loading(life: Dictionary) -> Dictionary:
+	run.life = {}
+	run._read(JSON.stringify(life))
+	return run.life
 
 
 func _try_players(lives: int) -> void:
