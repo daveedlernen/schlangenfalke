@@ -81,9 +81,6 @@ var talk_status: String = ""
 var sends_what_you_say: bool = false
 # In voice mode, you've brought the box back to type a sentence.
 var is_typing: bool = false
-# What you have to do before anything else works, or "": "answer" while a tip has something to say,
-# or what else tip() in places/life_scene.gd needs.
-var needs: String = ""
 
 
 func _ready() -> void:
@@ -97,7 +94,7 @@ func _ready() -> void:
 	for arrow: Button in arrows:
 		arrow.pressed.connect(_move.bind(arrow))
 	box.text_submitted.connect(func(_text: String) -> void:
-		if _can_type() or _is_reading():   # Enter goes on from there
+		if _can_type() or director.shows_next:   # Enter goes on from there
 			Typewriter.clack()
 		_send())
 	box.text_changed.connect(_on_typed)
@@ -160,7 +157,7 @@ func _process(delta: float) -> void:
 	rulebook.visible = stats_menu.visible
 	_show_help()
 	timer.visible = scene.seconds_left() > 0 and not scene.is_timer_hidden() and not popup.visible and not is_leaving
-	timer.show_running(not busy and not scene.is_clock_stopped() or needs == "next")
+	timer.show_running(not busy and not scene.is_clock_stopped() or spotlight.reason == "next")
 	if not timer.visible or busy:
 		return
 	var clock: String = Run.clock()
@@ -180,7 +177,7 @@ func _show_help() -> void:
 	var has_room_for_tip: bool = not popup.visible and not busy and not is_leaving and not rulebook.is_open()
 	var is_list_open: bool = phrase_menu.is_open()
 	tip.make_room_for(phrase_menu.panel.get_rect() if is_list_open else Rect2())
-	if has_room_for_tip and is_list_open and not needs.is_empty():
+	if has_room_for_tip and is_list_open and not spotlight.reason.is_empty():
 		if not tip.shown.get("stays", false):
 			tip.show_tip({})
 		return
@@ -190,7 +187,7 @@ func _show_help() -> void:
 	if is_list_open and (help.has("needs") or not help.get("stays", false)):
 		help = {}
 	tip.show_tip(help)
-	_set_needs(help.get("needs", "" if help.get("says", "").is_empty() else "answer"), help)
+	_light_up(help)
 
 
 # In the dark, a tap next to the open list closes it too, and so does typing once you've looked at it.
@@ -199,15 +196,17 @@ func _on_pressed_in_dark(event: InputEvent) -> void:
 	if not phrase_menu.is_open():
 		return
 	var is_tap: bool = event is InputEventMouseButton or event is InputEventScreenTouch
-	if is_tap and not phrase_menu.has_point(event.position) or needs == "phrases" and event is InputEventKey and event.unicode > 0:
+	if is_tap and not phrase_menu.has_point(event.position) or spotlight.reason == "phrases" and event is InputEventKey and event.unicode > 0:
 		phrase_menu.close()
 		_show_help()
 
 
-func _set_needs(now: String, help: Dictionary = {}) -> void:
-	if now == needs:
+# Makes everything dark but what a tip needs, or light again.
+func _light_up(help: Dictionary) -> void:
+	var needs: String = help.get("needs", "" if help.get("says", "").is_empty() else "answer")
+	if needs == spotlight.reason:
 		return
-	needs = now
+	spotlight.reason = needs
 	var is_text_bright: bool = help.get("is_text_bright", false)
 	var about: Array = help.get("about", [])
 	behind_text.visible = is_text_bright
@@ -239,8 +238,8 @@ func _set_needs(now: String, help: Dictionary = {}) -> void:
 # Against the clock you can't, from when you hit Send until what comes next. You also can't
 # while you talk, or while everything is dark and you have to hit something else first.
 func _can_type() -> bool:
-	return (not talk_button.is_talking and not is_leaving and not _is_reading() and not (busy and scene.is_timed())
-			and needs in ["", "answer"] and director.allows(director.For.WORDS))
+	return (not talk_button.is_talking and not is_leaving and not (busy and scene.is_timed())
+			and director.allows(director.For.WORDS) and spotlight.lets_you_type())
 
 
 # Voice mode, unless you've brought the box back.
@@ -384,11 +383,6 @@ func _new_turn(sentence: String) -> VBoxContainer:
 	return turn
 
 
-# There's only something to read, and you hit Next to go on.
-func _is_reading() -> bool:
-	return director.shows_next
-
-
 # The text for what happened. A place has some of it ready.
 func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: Dictionary) -> void:
 	var line: String = director.line()
@@ -405,7 +399,7 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 
 # You can't move around while anything else is going on.
 func _can_move() -> bool:
-	return (not (busy or is_leaving or popup.visible or talk_button.is_talking or _is_reading())
+	return (not (busy or is_leaving or popup.visible or talk_button.is_talking or director.shows_next)
 			and (director.allows(director.For.ARROW) or director.allows(director.For.THING)))
 
 
@@ -677,10 +671,10 @@ func layout(is_wide: bool) -> void:
 	text.set_wide(wide)
 	side.visible = wide
 	behind_menu.visible = wide
-	var is_feedback: bool = _is_reading()
-	send_button.text = "Next" if is_feedback else "Send" if wide or is_timed else "↑"
-	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
-	send_button.add_theme_font_size_override("font_size", 18 if wide else 16 if is_timed or is_feedback else 24)
+	var shows_next: bool = director.shows_next
+	send_button.text = "Next" if shows_next else "Send" if wide or is_timed else "↑"
+	send_button.theme_type_variation = &"NextButton" if shows_next else &"SendButton"
+	send_button.add_theme_font_size_override("font_size", 18 if wide else 16 if is_timed or shows_next else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
 	is_typing = is_typing and Settings.voice_mode
 	Mic.keep_open(Settings.voice_mode)
@@ -694,7 +688,7 @@ func layout(is_wide: bool) -> void:
 	box.visible = not has_big_button
 	for part: Control in [bottom, equalizer, keyboard_button]:
 		part.visible = has_big_button
-	send_button.visible = not has_big_button or is_feedback
+	send_button.visible = not has_big_button or shows_next
 	_show_whether_you_can_type()
 	_show_hint()
 	status.visible = not is_timed or is_leaving   # so you see that it's later
@@ -739,7 +733,7 @@ func layout(is_wide: bool) -> void:
 		var top: float = text.position.y + text_height
 		_layout_bottom(Rect2(0, top, size.x, size.y - top))
 	else:
-		var send_width: float = 74 if is_timed or is_feedback else 46
+		var send_width: float = 74 if is_timed or shows_next else 46
 		var room: float = size.y - status_height - 60
 		var picture_height: float = minf(size.x * 400 / 390, room - minf(TEXT_HEIGHT, room * 0.4))
 		var text_height: float = room - picture_height
@@ -818,7 +812,7 @@ func _layout_bottom(part: Rect2) -> void:
 	var middle: Vector2 = part.get_center() - Vector2(0, 5)
 	var button_size: float = minf(BIG_BUTTON_SIZE, part.size.y - BIG_BUTTON_GAP * 2)
 	for other: Control in [equalizer, keyboard_button, send_button]:
-		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed() and not _is_reading():
+		if other == equalizer and not equalizer.visible or other == send_button and not scene.is_timed() and not director.shows_next:
 			continue
 		var nearest: Vector2 = middle.clamp(other.position, other.position + other.size)
 		button_size = minf(button_size, (middle.distance_to(nearest) - BIG_BUTTON_GAP) * 2)

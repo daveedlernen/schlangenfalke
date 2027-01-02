@@ -10,6 +10,8 @@ signal pressed(event: InputEvent)
 
 const BRIGHT: int = 13
 
+# What everything is dark for, one of the "needs" of a tip, or "". For "arrow" it isn't dark.
+var reason: String = ""
 # What stays bright, and the z_index that each one has otherwise.
 var parts: Array[CanvasItem] = []
 var usual: Array[int] = []
@@ -37,6 +39,10 @@ func show_only(new_parts: Array, new_working: Array = [], new_keys: Keys = Keys.
 	working.assign(new_working)
 	keys = new_keys
 	visible = not parts.is_empty()
+
+
+func lets_you_type() -> bool:
+	return not visible or keys == Keys.ALL
 
 
 func _input(event: InputEvent) -> void:
