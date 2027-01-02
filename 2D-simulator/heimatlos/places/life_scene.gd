@@ -250,12 +250,7 @@ func understand(_sentence: String, changes: Array) -> Array:
 
 # Whether there's only something to read, like how your words went, and you hit Next to go on.
 func is_feedback() -> bool:
-	return not leads_to().is_empty()
-
-
-# Where Next takes you, once there's nothing left to do here. Otherwise it's "".
-func leads_to() -> String:
-	return ""
+	return false
 
 
 # You've hit Next. Returns whether that was all, so nothing else happens.
@@ -342,21 +337,24 @@ func choice_lines() -> PackedStringArray:
 
 
 # Goes through the deeds in order. It stops at the first one that isn't possible, and
-# when you've gone somewhere else.
+# when you've gone somewhere else. "done" has the changes that did happen.
 func apply(changes: Array) -> Dictionary:
 	_news = []
 	has_eaten = false
 	var refused: String = ""
+	var done: Array = []
 	var place: String = Run.life["place"]
 	for change: Dictionary in changes:
 		var deed: Dictionary = _find_deed(change)
 		if deed.is_empty():
 			continue
 		refused = deed["do"].call()
+		if refused.is_empty():
+			done.append(change)
 		if not refused.is_empty() or Run.life["place"] != place:
 			break
 	_draw_now()
-	return { "happened": _news.duplicate(), "revealed": [], "refused": refused }
+	return { "happened": _news.duplicate(), "revealed": [], "refused": refused, "done": done }
 
 
 # How the game reads what you said or typed, and what you see of it.

@@ -11,6 +11,9 @@ var means: Array = []
 
 func check_sentence(_sentence: String, _before: PackedStringArray, _scene: BaseScene) -> Dictionary:
 	return { "error": "", "correction": "", "why": "", "set_node": means }
+
+func write_text(_sentence: String, _had_mistake: bool, _result: Dictionary, _scene: BaseScene) -> Dictionary:
+	return { "error": "", "text": "Written." }
 """
 const ALL_TIPS: PackedStringArray = ["kitchen", "level_1", "level_2", "level_3", "level_4"]
 
@@ -41,6 +44,12 @@ class StandIn extends Node:
 		goes_to = ""
 		sequence.call()
 
+	func show(line: String) -> void:
+		steps.append(line)
+
+	func add(line: String) -> void:
+		steps.append(line)
+
 	func read(line: String, _late_tip: String = "") -> void:
 		steps.append(line)
 
@@ -63,10 +72,11 @@ class StandIn extends Node:
 	func until_looked_up(phrase_name: String, tip: String, _about: Array) -> void:
 		steps.append("look up %s: %s" % [phrase_name, tip])
 
-	func until_said(wanted: Dictionary, tip: Dictionary, right: String = "", _wrong: String = "") -> void:
-		steps.append(("say it: %s %s" % [tip["text"], tip["says"]]).strip_edges())
+	func until_said(wanted: Dictionary, tip: Dictionary = {}, right: String = "", _wrong: String = "") -> void:
+		steps.append("say it: %s %s" % [tip["text"], tip["says"]] if tip.has("text") else "say it: %s %s" % [wanted["node"], wanted["to"]])
 		place.apply([wanted])
-		steps.append(right)
+		if not right.is_empty():
+			steps.append(right)
 
 	func show_meal() -> void:
 		steps.append("the meal")
@@ -114,6 +124,7 @@ func _start() -> void:
 	await _test_end_of_shift()
 	await _test_director()
 	await _test_first_morning()
+	await _test_lunch_on_screen()
 	_test_schedule()
 	_test_second_shift()
 	_test_lives()
@@ -125,6 +136,7 @@ func _start() -> void:
 	_test_tips()
 	_test_kitchen()
 	_test_foyer()
+	_test_lunch()
 	_test_highlights()
 	_test_clothes()
 	_test_debug()
@@ -213,15 +225,11 @@ func _do(node: String, to: String) -> String:
 	return result["refused"]
 
 
-# Takes you on once you're done. At work the end of the shift does that, and in the cafeteria it's Next
-# after your answer.
+# Takes you on to where the last sequence goes. In the cafeteria you have lunch first.
 func _go_on() -> void:
-	if _is_at("cafeteria") and place.leads_to().is_empty():
-		if not run.life["today"]["soup"]:
-			_do("soup", "ordered")
-		place.what_is_next()
-		_do("neighbour", "talked_to")
-	run.go(director.goes_to if _is_at("work") else place.leads_to())
+	if _is_at("cafeteria"):
+		place.arrive()
+	run.go(director.goes_to)
 	place.finish_turn()
 	_open_place()
 
@@ -456,7 +464,7 @@ func _test_end_of_shift() -> void:
 			while screen.is_leaving:
 				says[[screen.scene.is_left(), screen.send_button.text]] = true
 				await process_frame
-			_check(name + "it says Next until you see the next place, and then the sequence is over", [says.keys(), screen.director.is_running], [[[true, "Next"], [false, "Send"]], false])
+			_check(name + "it says Next until you see the next place, and that's it", [says.keys(), _last_read(screen).left(14)], [[[true, "Next"], [false, "Send"]], "Everyone sits "])
 		await process_frame
 		screen.free()
 	Engine.time_scale = 1
@@ -1075,7 +1083,7 @@ func _test_kitchen() -> void:
 	place.arrive()
 	_check("the first morning with some German: you find the words yourself", director.steps.slice(1, 5), [
 		"The house is empty, and you don't feel your best. There's one apple in the fridge.",
-		"say it: Eat the apple. Check the phrasebook for suggestions, but try saying it your own way!",
+		"say it: Eat the apple. Check the phrasebook for suggestions, but try saying it your own way! ",
 		"You eat the apple. You feel better now.",
 		"the meal",
 	])
@@ -1114,23 +1122,94 @@ func _test_foyer() -> void:
 	_check("they take you to work and to the store", goes_to, ["work", "store"])
 
 
-# The same first morning on the real screen, with an LLM that always understands you.
-func _test_first_morning() -> void:
-	var settings: Node = root.get_node("Settings")
-	settings.tips = []
+func _test_lunch() -> void:
 	_new_life()
-	place.free()
-	place = null
-	var llm: Node = root.get_node("Llm")
-	var real_llm: Script = llm.get_script()
+	_skip_to("cafeteria")
+	place.arrive()
+	_check("lunch", director.steps, [
+		"Everyone sits at one long table in the public cafeteria. There's soup today, and it's free.",
+		"say it: soup ordered",
+		"„Bist du neu hier?“ asks the person next to you.",
+		"say it: neighbour talked_to",
+		"Next",
+	])
+	_check("lunch: then you go back to work", director.goes_to, "work")
+	_check("lunch: the soup gives 1", [run.life["health"], run.life["today"]["soup"]], [run.START_HEALTH + 1, true])
+	_check("lunch: every day has another question", range(1, 9).map(func(day: int) -> bool:
+		run.life["day"] = day
+		return place._question() == place.QUESTIONS.keys()[(day - 1) % 7]).has(false), false)
+	_check("lunch: one bowl for everyone", place.apply([{ "node": "soup", "to": "ordered" }, { "node": "neighbour", "to": "talked_to" }]),
+		{ "happened": [], "revealed": [], "refused": "There's one bowl of soup for everyone, and the player has had it.", "done": [] })
+
+	# With some German, any answer on the first day is right.
+	for day: int in [1, 2]:
+		run.new_life("female", "greeter", true, 0, true)
+		_skip_to("cafeteria")
+		run.life["day"] = day
+		var anything: Array = [{ "node": "player", "to": "goes_home" }]
+		var before: Array = place.understand("Das Wetter ist schön.", anything)
+		place.arrive()
+		var answer: Array = [{ "node": "neighbour", "to": "talked_to" }] if day == 1 else anything
+		_check("lunch with some German, day %d" % day, [before, place.understand("Das Wetter ist schön.", anything), director.steps[3]],
+			[anything, answer, "say it: %s " % place.TIP if day == 1 else "say it: neighbour talked_to"])
+
+
+# The same on the real screen: you can say other things in between, but only the right ones go on.
+func _test_lunch_on_screen() -> void:
+	_new_life()
+	_skip_to("cafeteria")
+	var screen: Control = _open_screen()
+	var soup: Dictionary = { "node": "soup", "to": "ordered" }
+	var answer: Dictionary = { "node": "neighbour", "to": "talked_to" }
+	var asked: Callable = func() -> bool: return _all_read(screen).has("„Bist du neu hier?“ asks the person next to you.")
+	_check("lunch on the screen: you can talk right away", [_last_read(screen), screen._can_type(), screen.send_button.text],
+		["Everyone sits at one long table in the public cafeteria. There's soup today, and it's free.", true, "Send"])
+	_type(screen, "Hallo!", [answer])
+	_check("lunch on the screen: talking to someone isn't an answer yet", [_last_read(screen), asked.call(), screen._can_type()], ["Written.", false, true])
+	_type(screen, "Eine Suppe! Ich bin neu.", [soup, answer])
+	_check("lunch on the screen: nor is it together with the soup", [asked.call(), screen._can_type(), screen.scene._has_asked], [true, true, true])
+	_type(screen, "Noch eine Suppe! Ich bin neu.", [soup, answer])
+	_check("lunch on the screen: nor after something that isn't possible", screen._can_type(), true)
+	_type(screen, "Ja, ich bin neu hier.", [answer])
+	_check("lunch on the screen: but this is one", [_last_read(screen), screen._can_type(), screen.send_button.text], ["Written.", false, "Next"])
+	screen._send()
+	_check("lunch on the screen: and Next takes you to work", [run.life["place"], run.clock()], ["work", "15:00"])
+	_close_screen(screen)
+
+
+# The screen of the life you have now, with an LLM that always understands you. Time goes by faster.
+func _open_screen() -> Control:
+	if place != null:
+		place.free()
+		place = null
 	var fake: GDScript = GDScript.new()
 	fake.source_code = FAKE_LLM
 	fake.reload()
-	llm.set_script(fake)
+	root.get_node("Llm").set_script(fake)
 	Engine.time_scale = 4
 	var screen: Control = load("res://heimatlos/life_screen.tscn").instantiate()
 	root.add_child(screen)
 	screen.layout(true)
+	return screen
+
+
+func _close_screen(screen: Control) -> void:
+	screen.free()
+	root.get_node("Llm").set_script(load("res://shared/llm.gd"))
+	Engine.time_scale = 1
+	_new_life()
+
+
+func _all_read(screen: Control) -> Array:
+	return screen.text.turns.find_children("*", "RichTextLabel", true, false).map(func(line: Node) -> String: return line.text)
+
+
+# The same first morning on the real screen.
+func _test_first_morning() -> void:
+	var settings: Node = root.get_node("Settings")
+	settings.tips = []
+	_new_life()
+	var screen: Control = _open_screen()
 	var name: String = "the first morning on the screen: "
 	_check(name + "a text, Next, and no money", [_last_read(screen), screen.send_button.text, screen.status.money.visible, screen.phrase_menu.visible],
 		["The house is empty, and you don't feel your best. There's one apple in the fridge.", "Next", false, false])
@@ -1167,24 +1246,16 @@ func _test_first_morning() -> void:
 	while run.life["place"] == "home" or screen.is_leaving:
 		await process_frame
 	_check(name + "and go to work", [run.life["place"], screen.bubble.visible, screen.director.is_running], ["work", false, false])
-	screen.free()
+	_close_screen(screen)
 
-	_new_life()
 	_skip_to("home")
-	place.free()
-	place = null
-	screen = load("res://heimatlos/life_screen.tscn").instantiate()
-	root.add_child(screen)
-	screen.layout(true)
+	screen = _open_screen()
 	for i: int in 2:
 		screen._move(screen.arrows[1])
 	screen._tap(screen.scene.shortcuts()[0])
 	_check("in the evening the vest doesn't take you anywhere", [_last_read(screen), run.life["place"], screen.director.is_running], ["You can't go there now.", "home", false])
-	screen.free()
-	Engine.time_scale = 1
-	llm.set_script(real_llm)
 	settings.tips = ALL_TIPS
-	_new_life()
+	_close_screen(screen)
 
 
 # You type this on the real screen and send it, and that's what the LLM makes of it.

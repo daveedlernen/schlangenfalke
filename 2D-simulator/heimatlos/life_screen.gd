@@ -323,12 +323,12 @@ func _send() -> void:
 	if had_mistake:
 		text.add_correction(turn, sentence, check["correction"], "" if is_timed else check["why"])
 		turn.move_child(typed, -1)
-		director.hear([])
 		result = scene.apply_mistake()
 	else:
-		result = scene.apply(director.hear(scene.understand(sentence, check["set_node"])))
+		result = scene.apply(director.sift(scene.understand(sentence, check["set_node"])))
 		before.append(sentence)
 		before = before.slice(-3)
+	director.hear(result.get("done", []))
 
 	var has_eaten: bool = scene.has_eaten
 	if Run.life["place"] != place:
@@ -396,10 +396,6 @@ func _is_reading() -> bool:
 
 # You've read the feedback, or whatever else there was.
 func _next() -> void:
-	if not scene.leads_to().is_empty():
-		Run.go(scene.leads_to())
-		leave_place()
-		return
 	if scene.go_on():
 		if _is_reading():
 			_add_next(text.new_turn(), scene.what_is_next())
@@ -546,6 +542,12 @@ func _go_on() -> void:
 func show_line(line: String) -> void:
 	_add_next(text.new_turn() if empty_turn == null else empty_turn, line)
 	empty_turn = null
+	refresh()
+
+
+# The same right below the last one.
+func add_line(line: String) -> void:
+	_add_next(text.turns.get_child(-1), line)
 	refresh()
 
 

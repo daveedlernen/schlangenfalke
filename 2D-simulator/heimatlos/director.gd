@@ -124,13 +124,19 @@ func ways() -> Array[int]:
 
 
 # You've said something that means all this. Returns what of it counts.
-func hear(changes: Array) -> Array:
-	if waits_for != For.WORDS:
+func sift(changes: Array) -> Array:
+	if waits_for != For.WORDS or _wrong.is_empty():
 		return changes
-	var wanted: Array = changes.filter(func(change: Dictionary) -> bool:
-		return change.get("node") == _wanted["node"] and change.get("to") == _wanted["to"])
-	_is_said = not wanted.is_empty()
-	return changes if _wrong.is_empty() else wanted.slice(0, 1)
+	return changes.filter(_is_wanted).slice(0, 1)
+
+
+# And this is what you've really done with it.
+func hear(done: Array) -> void:
+	_is_said = waits_for == For.WORDS and done.any(_is_wanted)
+
+
+func _is_wanted(change: Dictionary) -> bool:
+	return change.get("node") == _wanted["node"] and change.get("to") == _wanted["to"]
 
 
 # What you read about what you've just said, or "" if the place or the LLM knows that.
@@ -199,7 +205,9 @@ func read(new_line: String, late_tip: String = "") -> void:
 
 # Only waits for Next.
 func next(new_tip: Dictionary = {}) -> void:
-	shows_next = true
+	if not shows_next:
+		shows_next = true
+		screen.refresh()
 	await _wait_for(For.NEXT, new_tip)
 
 
@@ -240,8 +248,8 @@ func until_looked_up(phrase_name: String, new_tip: String, about: Array) -> void
 
 # Waits until you've said this, like { "node": "apple", "to": "eaten" }, one of the deeds() of a place.
 # "right" is what you read then. With "wrong", nothing else counts, and that's what you read instead.
-# Without them, it's the same as always.
-func until_said(wanted: Dictionary, new_tip: Dictionary, right: String = "", wrong: String = "") -> void:
+# Without them, you can also say anything else in the meantime, and it's the same as always.
+func until_said(wanted: Dictionary, new_tip: Dictionary = {}, right: String = "", wrong: String = "") -> void:
 	_wanted = wanted
 	_right = right
 	_wrong = wrong
@@ -274,6 +282,16 @@ func show_health_loss() -> void:
 
 
 # The steps that don't take any time
+
+# Shows a line, and goes on right away.
+func show(new_line: String) -> void:
+	screen.show_line(new_line)
+
+
+# The same, right below what you've just read.
+func add(new_line: String) -> void:
+	screen.add_line(new_line)
+
 
 # Until you know about your money, it isn't on the strip. Then it blinks before it stays.
 func hide_money() -> void:
