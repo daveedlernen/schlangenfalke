@@ -100,6 +100,11 @@ static func gender(item: String) -> String:
 	return "plural" if ALL[item].has("plural") else GENDERS[ALL[item]["article"]]
 
 
+# Whether there's no "ein" for it, like for "Trauben".
+static func is_plural_noun(noun: String) -> bool:
+	return ALL.values().any(func(food: Dictionary) -> bool: return food["noun"] == noun and food.has("plural"))
+
+
 # The color of its gender, for its label.
 static func color(item: String) -> Color:
 	return Palette.of("plural" if ALL[item].has("plural") else ALL[item]["article"])[0]

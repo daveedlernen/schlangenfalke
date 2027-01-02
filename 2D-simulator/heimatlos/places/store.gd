@@ -26,7 +26,7 @@ func _init() -> void:
 	super()
 	walls = "store"
 	view_tall = SHELVES_SIDE
-	hints = "The store has only what's on the shelves today. Wanting, taking or buying something puts it in the basket. If the player wants two of something, list it twice. Just naming something with its article is enough, like \"der Apfel\" or \"den Apfel, bitte\", and both are correct. The labels leave out the article, so just the noun, like \"Apfel\", is a mistake, and the correction is \"der Apfel\". Paying means leaving the store, so that's going home."
+	hints = "The store has only what's on the shelves today. Wanting, taking or buying something puts it in the basket. If the player wants two of something, list it twice. Just naming something with an article is enough, like \"der Apfel\", \"den Apfel, bitte\" or \"einen Apfel, bitte\", and all of them are correct. \"Ich nehme eine Suppe\" is as correct as \"Ich nehme die Suppe\". The labels leave out the article, so just the noun, like \"Apfel\", is a mistake, and the correction is \"der Apfel\". Paying means leaving the store, so that's going home."
 	text_hints = "The player is shopping. Prices are only in whole dollars."
 
 

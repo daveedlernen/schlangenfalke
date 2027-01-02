@@ -1759,6 +1759,17 @@ func _test_store() -> void:
 	_check("the food is in the fridge", run.life["fridge"], { "apple": 1, "cheese": 1 })
 	_check("shopping takes the afternoon", run.clock(), "18:00")
 
+	_new_life()
+	_skip_to("store")
+	_check("eine Suppe is as good as die Suppe", [
+		["Ich nehme eine Suppe.", "Ich nehme die Suppe."], ["ich nehme einen Apfel", "Ich nehme den Apfel."], ["Ein Brot, bitte!", "Das Brot, bitte."],
+		["Ich nehme die Suppe.", "Ich nehme eine Suppe."],
+	].map(func(pair: Array) -> bool: return place.forgives(pair[0], pair[1])), [true, true, true, true])
+	_check("but the gender and the case have to be right", [
+		["Ich nehme ein Suppe.", "Ich nehme die Suppe."], ["Ich nehme ein Apfel.", "Ich nehme den Apfel."], ["Ich nehme der Apfel.", "Ich nehme den Apfel."],
+		["Ich nehme eine Trauben.", "Ich nehme die Trauben."], ["Suppe", "die Suppe"], ["Ich nehmen eine Suppe.", "Ich nehme die Suppe."],
+	].map(func(pair: Array) -> bool: return place.forgives(pair[0], pair[1])), [false, false, false, false, false, false])
+
 
 # What the pictures of home, the store and the cafeteria show.
 func _test_rooms() -> void:
