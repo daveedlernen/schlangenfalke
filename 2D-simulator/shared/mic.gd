@@ -70,7 +70,14 @@ const SCRIPT: String = """
 			mic.context.resume();
 			const stopWatching = this.watchForSilence(mic.source, silence, () => this.stop());
 			const stopPitches = this.watchPitches(mic.source, wasOpen, (pitches) => tell("pitches", pitches));
+			let isEnding = false;
 			this.finish = async () => {
+				// Until it's over, you're still silent and can still tap the button, and each of these
+				// would send the same recording again.
+				if (isEnding) {
+					return;
+				}
+				isEnding = true;
 				if (run === this.run) {   // the end of what you said is still on its way
 					await new Promise((resolve) => setTimeout(resolve, 100));
 				}
