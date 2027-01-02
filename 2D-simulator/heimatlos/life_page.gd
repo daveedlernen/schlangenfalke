@@ -9,7 +9,7 @@ signal life_goes_on
 signal wants_new_life
 
 const GENDERS: Dictionary = { "female": "Female", "male": "Male", "nonbinary": "Non-binary" }
-const JOBS: Dictionary = { "greeter": "Greeter", "guard": "Security guard" }
+const JOBS: Dictionary = { "greeter": "Greeter" }
 
 const CELL: Texture2D = preload("res://heimatlos/images/cell.png")
 const OFFICE: Texture2D = preload("res://heimatlos/images/office.png")
@@ -37,14 +37,10 @@ var wide: bool = true
 # What the next life starts with. All of it is rolled, and you can change it.
 var gender: String = GENDERS.keys().pick_random()
 var eyes: int = Person.eyes_of_heimatlos(gender)
-var job: String = _roll_job()
+var job: String = "greeter"
 var stipend: bool = [true, false].pick_random()
 # You've already picked this one, see level_page.gd.
 var knows_german: bool = false
-
-
-func _roll_job() -> String:
-	return JOBS.keys().pick_random() if Run.has_guard else "greeter"
 
 
 func show_new_life() -> void:
@@ -89,10 +85,7 @@ func _show_eyes() -> void:
 func show_release() -> void:
 	_start_page(OFFICE, "Release form", &"PageTitle")
 	var card: VBoxContainer = _add_card()
-	var change_job: Callable = func() -> void:
-		job = "guard" if job == "greeter" else "greeter"
-		show_release()
-	_add_row(card, "Job", JOBS[job], change_job if Run.has_guard else Callable())
+	_add_row(card, "Job", JOBS[job])
 	_add_row(card, "Shift", "10:00 to 14:00")
 	_add_row(card, "Stipend", "$%d a day" % Run.STIPEND if stipend else "None", func() -> void:
 		stipend = not stipend
@@ -123,24 +116,11 @@ func show_day_over() -> void:
 	_add_row(money, "Money now", "$%d" % life["money"])
 
 	var night: VBoxContainer = _add_card()
-	var health: String = Run.health_name()
-	if Run.has_hunger:
-		_add_row(night, "Hunger", "%d of %d" % [life["hunger"], Run.MAX_HUNGER])
-	if Run.is_hungry_night():
-		_add_row(night, "You go to bed hungry", "− 1 " + health)
-	else:
-		if today["cat"] and Run.has_comfort:
-			_add_row(night, "Evening with the cat", "+ 1 " + health)
-		if today["book"] and Run.has_comfort:
-			_add_row(night, "Evening with the book", "+ 1 " + health)
-	_add_row(night, health, "%d of %d" % [Run.health_after_night(), Run.MAX_HEALTH])
+	_add_row(night, Run.health_name(), "%d of %d" % [life["health"], Run.MAX_HEALTH])
 
 	_add_button("Go to sleep", func() -> void:
-		var days: int = Run.sleep()
-		if days > 0:
-			show_life_over(days)
-		else:
-			life_goes_on.emit())
+		Run.sleep()
+		life_goes_on.emit())
 
 
 func show_life_over(days: int = Run.life["day"]) -> void:

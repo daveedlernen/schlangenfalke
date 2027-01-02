@@ -2,12 +2,8 @@ class_name Person
 extends Node2D
 # A skeleton with things to wear. Everyone at the door and in the cafeteria is one of these.
 #
-# The greeter's customers and the people in the cafeteria have the new look, see show_person()
-# and show_at_table(). The guard and the cashier still have the old one, see dress(). There,
-# everyone has a coat, and the pictures of the things are images/wear/side/<name>.png. They're
-# all the same size and fit over the same skeleton, so any of them go together.
-
-const COATS: Array[String] = ["plum", "teal", "rust", "forest"]
+# The greeter's customers are drawn with show_person(), and the people in the cafeteria with
+# show_at_table().
 
 # Everyone you meet is rolled by chance, see roll(). Whether someone is a man, a woman or
 # non-binary is only about how they look, and nobody asks. 2 in 100 are non-binary, and the
@@ -121,7 +117,7 @@ const RARE: float = 0.15
 # is kept for a job.
 const NEVER_BY_CHANCE: Array[String] = ["shopping_bag", "choker", "chef_hat"]
 
-# The pictures of the new look are images/people/<name>.png. A person is 24 pixels wide and 32
+# The pictures are images/people/<name>.png. A person is 24 pixels wide and 32
 # tall and looks to the left, and there's more room around them for things that stick out.
 # The left half is for the eyes called 50 and the right half for the ones called 100.
 # What someone holds comes with the whole body, because that's different with a bag in both
@@ -142,11 +138,6 @@ const HEAD_HEIGHT: int = 14   # without the body below it
 # Someone with a full bag leans over it, so what's around the neck is this much further back.
 const LEANS: Dictionary = { "shopping_bag": 3 }
 const SHADER: Shader = preload("res://heimatlos/person.gdshader")
-
-# Where the skeleton is in the old pictures of the things. They look to the right, and a
-# customer looks to the left, so they're turned around.
-const SKELETON: Vector2 = Vector2(19, 20)
-
 
 # Someone new. If a text already says who it is or what they have on, that stays, and only
 # the rest is by chance. "eyes" is 50 or 100, and "bone" is the two steps for bone_colors().
@@ -275,7 +266,7 @@ static func _can_wear(thing: String, gender: String) -> bool:
 	return gender == "nonbinary" or THINGS[thing].get("who", gender) == gender
 
 
-# The new look, from the side, for someone from roll(). The shadow on the floor has the color
+# From the side, for someone from roll(). The shadow on the floor has the color
 # of the place, see shadow_in() in palette.gd.
 func show_person(person: Dictionary, shadow: Color) -> void:
 	for old: Node in get_children():
@@ -296,7 +287,7 @@ func show_person(person: Dictionary, shadow: Color) -> void:
 				_put(thing, person)
 
 
-# The new look, from the front, for someone from roll() who sits at a table. The table hides
+# From the front, for someone from roll() who sits at a table. The table hides
 # everything below the hands. With "turns", only the head is from the side: -1 looks to the left
 # and 1 to the right.
 func show_at_table(person: Dictionary, turns: float = 0) -> void:
@@ -355,23 +346,3 @@ func _put(thing: String, person: Dictionary, halves: int = 1, half: int = 0, fol
 	sprite.material = colors
 	add_child(sprite)
 	return sprite
-
-
-# The old look. The newer things don't have a picture there.
-func dress(coat: String, wears: Array) -> void:
-	for old: Node in get_children():
-		old.free()
-	_add("res://heimatlos/images/person_%s.png" % coat, Vector2.ZERO, false)
-	for thing: String in wears:
-		var file: String = "res://heimatlos/images/wear/side/%s.png" % thing
-		if ResourceLoader.exists(file):
-			_add(file, -SKELETON, true)
-
-
-func _add(file: String, at: Vector2, turned: bool) -> void:
-	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = load(file)
-	sprite.centered = false
-	sprite.position = at
-	sprite.flip_h = turned
-	add_child(sprite)

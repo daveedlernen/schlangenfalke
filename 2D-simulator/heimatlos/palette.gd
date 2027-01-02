@@ -54,7 +54,6 @@ const WALLS: Dictionary = {
 	"greeter": "7c86a4",   # the entrance of the store
 	"store": "7c86a4",
 	"cafeteria": "7c7da4",
-	"interview": "7c7da4",
 	"prison": "7c7da4",
 	"release": "7c7da4",
 }

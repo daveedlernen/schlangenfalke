@@ -585,8 +585,7 @@ func _go_on() -> void:
 # Your shift is over. Everything that comes of it happens here, one step after the other:
 #   1. You read that it's over. The strip still shows your money and health from before.
 #   2. Once you hit Next, you're paid. You see what you earned and the money come in.
-#   3. Once you hit Next, you see the health that the shift took, and then read why. Without
-#      hunger only, because with it a shift takes none.
+#   3. Once you hit Next, you see the health that the shift took, and then read why.
 #   4. Once you hit Next, you read what's next, like going to the cafeteria.
 # At the end of your life there's no Next after 2. You see the health go right away, and that's all.
 func end_shift() -> void:
@@ -597,17 +596,16 @@ func end_shift() -> void:
 	text.add_sums(text.new_turn(), result["rows"], result["earned"])
 	_show_life()
 	layout(wide)
-	status.show_earnings(result["earned"], not Run.has_hunger)
+	status.show_earnings(result["earned"])
 	await _wait_for_status()
 	if Run.is_over():
 		status.show_health_loss()
 		await _wait_for_status()
 		day_over.emit()
 		return
-	if not Run.has_hunger:
-		await next_hit
-		status.show_health_loss()
-		await _wait_for_status(HEALTH_NOTE_DELAY, _read.bind(scene.health_note()))
+	await next_hit
+	status.show_health_loss()
+	await _wait_for_status(HEALTH_NOTE_DELAY, _read.bind(scene.health_note()))
 	await next_hit
 	is_ending_shift = false
 	_read(scene.what_is_next())

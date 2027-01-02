@@ -102,7 +102,7 @@ func leads_to() -> String:
 func _places() -> Array[String]:
 	if Run.has_schedule:
 		return []
-	return ["store", "interview", "home"]
+	return ["store", "home"]
 
 
 func _is_open() -> bool:
@@ -135,7 +135,7 @@ func _order() -> String:
 	Run.eat_soup()
 	has_eaten = true
 	_neighbour_asks = true
-	_tell("The player gets a bowl of soup and %s." % _how_you_feel())
+	_tell("The player gets a bowl of soup and feels better now.")
 	return ""
 
 
@@ -149,8 +149,7 @@ func line(result: Dictionary, had_mistake: bool) -> String:
 	if had_mistake:
 		return "The person next to you didn't get that." if Run.life["today"]["soup"] else "You don't get any soup yet."
 	if _is_open() and Run.life["today"]["soup"] and result["happened"].size() == 1 and "bowl" in result["happened"][0]:
-		var thin: Array[String] = ["", " It's thinner than last week.", " It's mostly water.", " It's water with a carrot in it."]
-		return "You get a bowl of soup.%s" % (thin[mini(Run.weeks(), 3)])
+		return "You get a bowl of soup."
 	return ""
 
 
@@ -194,7 +193,7 @@ func _has_asked() -> bool:
 
 
 func draw() -> void:
-	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
+	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0)
 	$Soup.visible = Run.life["today"]["soup"]
 	_clear($Others)
 	var table: Array = Run.life["today"].get("table", [])

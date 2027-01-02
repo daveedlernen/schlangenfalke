@@ -191,7 +191,7 @@ func show_debug_list() -> void:
 	page.add_big_card(DEBUG.FEATURED, DEBUG.picture(DEBUG.FEATURED), show_debug_scene.bind(DEBUG.FEATURED))
 	for scene_name: String in DEBUG.SCENES:
 		if scene_name != DEBUG.FEATURED:
-			page.add_name(scene_name, "", show_debug_scene.bind(scene_name), DEBUG.is_on(scene_name))
+			page.add_name(scene_name, "", show_debug_scene.bind(scene_name))
 	page.add_small_button("Clear tutorials", func() -> void:
 		Run.clear_tips()
 		page.small_button.text = "Tutorials cleared")

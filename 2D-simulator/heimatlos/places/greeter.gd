@@ -211,11 +211,6 @@ func _coming() -> Array:
 	return ["arrives"] if Rules.level() == 1 else super()
 
 
-# Anyone can come twice in a row.
-func _coming_after(_before: String) -> Array:
-	return _coming()
-
-
 # Once there's extra money for hats, whoever wears one has nothing else on, apart from the
 # BACKGROUND, the earrings and the bag of someone who leaves, and the same goes for the one thing. So
 # their text can't say anything about that either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
@@ -383,7 +378,7 @@ func can_talk() -> bool:
 func seconds_left() -> float:
 	if not _is_serving():
 		return 0
-	var steps: int = Run.sentences_left() - (0 if Run.life["overtime"] else Run.LUNCH_SENTENCES)
+	var steps: int = Run.sentences_left() - Run.LUNCH_SENTENCES
 	if Rules.is_before_break():
 		steps -= Rules.steps_in_half()
 	return steps * _step() - _since_step
@@ -467,10 +462,6 @@ func is_timed() -> bool:
 
 func is_feedback() -> bool:
 	return _is_going or _is_missed or _is_about_timer() or super()
-
-
-func opening() -> String:
-	return what_is_next()
 
 
 func what_is_next() -> String:

@@ -1,7 +1,6 @@
 extends LifeScene
 # Your house: the living room with the armchair, the book and the window with the cat, the kitchen
-# with the fridge and the stove, the foyer with the front door, and your phone. The phone is only for
-# the job ads, so it's off together with the cashier, see has_cashier in run.gd.
+# with the fridge and the stove, and the foyer with the front door.
 #
 # You only see the room you're in. You stay where you did the last thing, and in the evening
 # you sit down in the living room. The arrows take you from room to room.
@@ -12,21 +11,6 @@ extends LifeScene
 # On your very first morning there's a tutorial. You read about the apple, you eat it, you read why
 # you need money, and then you go to the foyer and tap the vest there.
 
-# The ads on your phone, one after the other, and what you think of each.
-const ADS: Array[Array] = [
-	[
-		"„Lagerhelfer (m/w/d) gesucht. Nur nachts, von 22 bis 6 Uhr. Führerschein nötig.“",
-		"You don't have a driver's license.",
-	],
-	[
-		"„Küchenhilfe (m/w/d) gesucht. Montag bis Samstag, 10 bis 14 Uhr. Drei Jahre Erfahrung nötig.“",
-		"You've never worked in a kitchen.",
-	],
-	[
-		"„Kassierer (m/w/d) gesucht. 10 bis 14 Uhr, 2 $ pro Kunde. Auch ohne Erfahrung.“",
-		"You could apply for this one.",
-	],
-]
 # What you boil. Everything else that's raw goes in the pan.
 const BOILED: Array[String] = ["noodles", "rice"]
 # What a phone shows of the kitchen, for where you are, and of the other rooms.
@@ -70,8 +54,7 @@ const IN_PAN: Vector2 = Vector2(86.5, 28)
 var _at: String = "fridge"
 # What you're doing in the picture: "", "cooking", "reading" or "with the cat".
 var _doing: String = ""
-# A text that's ready, so the LLM doesn't write one: the ones about your phone, with German in them
-# that has to stay the way it is, and the ones in the tutorial.
+# A text that's ready, so the LLM doesn't write one, like the ones in the tutorial.
 var _ready_text: String = ""
 # Where you are in the tutorial, or "" without one:
 #   "hungry"    you read about the apple, and hit Next
@@ -134,12 +117,7 @@ func deeds() -> Array[Dictionary]:
 	])
 	if not Run.has_schedule:
 		result.append(_deed("player", "waits", "the player lets time pass, like \"Ich warte\" or \"Ich mache eine Pause\"", _wait))
-	if Run.has_cashier:
-		result.append_array([
-			_deed("job_ad", "read", "the player reads a job ad or looks for a new job on the phone", _read_ad),
-			_deed("application", "sent", "the player applies for the job or writes the application", _apply_for_job),
-		])
-	result.append_array(_going_to(["work", "cafeteria", "store", "interview", "bed"]))
+	result.append_array(_going_to(["work", "cafeteria", "store", "bed"]))
 	return result
 
 
@@ -159,25 +137,19 @@ func phrases() -> Array[Dictionary]:
 				result.append(_phrase("Eat the %s" % Food.english(item), says))
 		if Food.is_raw(item) and _why_not_cook(item).is_empty():
 			var ways: Array = ["Ich koche %s."] if item in BOILED else ["Ich brate %s.", "Ich koche %s."]
-			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food), _costs("cook")))
+			result.append(_phrase("Cook the %s" % Food.english(item), ways.map(func(way: String) -> String: return way % food)))
 	if not _lesson.is_empty():   # nothing else works yet
 		return result
 	if _why_not_cat().is_empty():
-		result.append(_phrase("Spend time with the cat", ["Ich streichle die Katze.", "Ich spiele mit der Katze."], _costs("cat")))
+		result.append(_phrase("Spend time with the cat", ["Ich streichle die Katze.", "Ich spiele mit der Katze."]))
 		for item: String in _food_here():
 			if item in Food.CAT_LIKES and _why_not_take(item).is_empty():
-				result.append(_phrase("Give the cat the %s" % Food.english(item), ["Ich gebe der Katze %s." % Food.accusative(item)], _costs("cat")))
+				result.append(_phrase("Give the cat the %s" % Food.english(item), ["Ich gebe der Katze %s." % Food.accusative(item)]))
 	if Run.lists_all_phrases and _why_not_read_book().is_empty():
-		result.append(_phrase("Read the book", ["Ich lese das Buch.", "Ich möchte das Buch lesen."], _costs("book")))
-	# The phone waits until work is over.
-	if Run.has_cashier and Run.life["block"] >= Run.AFTERNOON:
-		if _why_not_read_ad().is_empty():
-			result.append(_phrase("Read a job ad", ["Ich lese die Anzeige.", "Ich suche eine neue Arbeit."], _costs("ad")))
-		if _why_not_apply().is_empty():
-			result.append(_phrase("Apply for the job", ["Ich bewerbe mich.", "Ich bewerbe mich um die Stelle."], "Cashier, " + _costs("apply")))
+		result.append(_phrase("Read the book", ["Ich lese das Buch.", "Ich möchte das Buch lesen."]))
 	if Run.lists_all_phrases:
 		result.append_array(_phrases_for_going_to(["work"]))
-	result.append_array(_phrases_for_going_to(["cafeteria", "store", "interview", "bed"]))
+	result.append_array(_phrases_for_going_to(["cafeteria", "store", "bed"]))
 	if Run.life["block"] < Run.EVENING and not Run.has_schedule:
 		result.append(_phrase("Wait", ["Ich warte.", "Ich mache eine Pause."], "Until %s" % ["10:00", "14:00", "18:00"][Run.life["block"]]))
 	return result
@@ -319,15 +291,14 @@ func _eat(item: String) -> String:
 		Run.eat(item)
 		has_eaten = true
 		_at = "stove" if Food.is_raw(item) else "fridge"
-		_tell("The player has the %s and %s." % [Food.english(item), _how_you_feel()])
+		_tell("The player has the %s and feels better now." % Food.english(item))
 	return why_not
 
 
 func _why_not_cook(item: String) -> String:
 	if Run.life["pan"].has(item) and not Run.has(item):
 		return "You've already cooked the %s. Look in the pan." % Food.english(item)
-	var why_not: String = _why_not_take(item)
-	return why_not if not why_not.is_empty() else Run.why_not_spend("cook")
+	return _why_not_take(item)
 
 
 func _cook(item: String) -> String:
@@ -345,7 +316,7 @@ func _why_not_cat() -> String:
 		return "The cat isn't here. It only comes in the evening."
 	if Run.life["today"]["cat"]:
 		return "The cat has had enough for today. It wants to sleep."
-	return Run.why_not_spend("cat")
+	return ""
 
 
 func _be_with_cat() -> String:
@@ -354,7 +325,7 @@ func _be_with_cat() -> String:
 		Run.be_with_cat()
 		_at = "armchair"
 		_doing = "with the cat"
-		_tell("The player spends time with the cat in the armchair. The cat likes it%s." % (", and the player feels better" if Run.has_comfort else ""))
+		_tell("The player spends time with the cat in the armchair. The cat likes it.")
 	return why_not
 
 
@@ -367,12 +338,12 @@ func _feed_cat(item: String) -> String:
 	Run.feed_cat(item)
 	_at = "armchair"
 	_doing = "with the cat"
-	_tell("The cat gets the player's %s and purrs.%s" % [Food.english(item), " The player feels better." if Run.has_comfort else ""])
+	_tell("The cat gets the player's %s and purrs." % Food.english(item))
 	return ""
 
 
 func _why_not_read_book() -> String:
-	return "That's enough reading for today." if Run.life["today"]["book"] else Run.why_not_spend("book")
+	return "That's enough reading for today." if Run.life["today"]["book"] else ""
 
 
 func _read_book() -> String:
@@ -381,46 +352,7 @@ func _read_book() -> String:
 		Run.read_book()
 		_at = "armchair"
 		_doing = "reading"
-		_tell("The player reads the book for a while%s." % (" and feels better" if Run.has_comfort else ""))
-	return why_not
-
-
-func _why_not_read_ad() -> String:
-	if Run.life["job"] == "cashier":
-		return "There's no ad for anything better than the job as a cashier."
-	if Run.life["applied"]:
-		return "The player has already applied. The interview is at 14:00."
-	if Run.life["ads"] >= Run.ADS:
-		return "There are no new ads. The player can apply for the job as a cashier."
-	return Run.why_not_spend("ad")
-
-
-func _read_ad() -> String:
-	var why_not: String = _why_not_read_ad()
-	if why_not.is_empty():
-		_ready_text = "\n".join(ADS[Run.life["ads"]])
-		Run.read_ad()
-		_tell("The player reads a job ad.")
-	return why_not
-
-
-func _why_not_apply() -> String:
-	if Run.life["job"] == "cashier":
-		return "The player already has the job as a cashier."
-	if Run.life["applied"]:
-		return "The player has already applied. The interview is at 14:00."
-	if Run.life["ads"] < Run.ADS:
-		return "The player hasn't found an ad for a fitting job yet. There are more ads on the phone."
-	return Run.why_not_spend("apply")
-
-
-func _apply_for_job() -> String:
-	var why_not: String = _why_not_apply()
-	if why_not.is_empty():
-		Run.apply_for_job()
-		_ready_text = "You send your application, and the answer comes right away. Your interview is %s at 14:00." % (
-			"today" if Run.life["block"] < Run.AFTERNOON else "tomorrow")
-		_tell("The player applies for the job as a cashier.")
+		_tell("The player reads the book for a while.")
 	return why_not
 
 
@@ -444,7 +376,7 @@ func apply(changes: Array) -> Dictionary:
 	if eats.is_empty():
 		return apply_mistake()
 	_lesson = "eaten"
-	_ready_text = "You eat the apple. %s" % ("You are full now." if Run.has_hunger else "You feel better now.")
+	_ready_text = "You eat the apple. You feel better now."
 	return super(eats.slice(0, 1))
 
 
@@ -468,8 +400,7 @@ func tip() -> Dictionary:
 				return { "text": "To eat the apple, you need to check the phrasebook.", "says": "", "needs": "phrasebook" }
 			return { "text": "Type or Say out loud:", "says": "Ich esse den Apfel", "is_text_bright": true }
 		"full":
-			if not Run.has_hunger:   # with that, the apple does nothing for your health
-				return { "text": "Heimatlos dies if their health goes to 0.\nEating food restores health.", "says": "", "needs": "health" }
+			return { "text": "Heimatlos dies if their health goes to 0.\nEating food restores health.", "says": "", "needs": "health" }
 		"leave":
 			return { "text": "Click to head to work.", "says": "", "needs": "arrow" }
 		"vest":
@@ -526,7 +457,7 @@ func opening() -> String:
 			if Run.life["used"] > 0:
 				return "It's %s. %s" % [Run.clock(), _whats_in_fridge()]
 			if Run.life["day"] == 1 and Run.has("apple"):
-				return "The house is empty, and %s. There's one apple in the fridge." % ("you're hungry" if Run.has_hunger else "you don't feel your best")
+				return "The house is empty, and you don't feel your best. There's one apple in the fridge."
 			return "It's a new day. %s" % _whats_in_fridge()
 		Run.EVENING:
 			return "You're home, and it's getting dark. %s" % _where_is_cat()
@@ -581,15 +512,11 @@ func describe() -> PackedStringArray:
 		lines.append("Cooked and ready to eat in the pan on the stove: %s." % _list(Run.life["pan"]))
 	lines.append("The cat is sitting at the window." if _cat_is_here() else "The cat isn't here. It only comes in the evening.")
 	lines.append("The house has a living room with an armchair and a book on the table, a kitchen with a fridge and a stove, and a foyer with %s. There's nothing else in it." % _whats_in_foyer())
-	if Run.has_cashier:
-		lines.append("The player has a phone.")
 	return lines
 
 
 func _whats_in_foyer() -> String:
-	var things: PackedStringArray = ["the front door"]
-	if _has_vest():
-		things.append("the red vest for work")
+	var things: PackedStringArray = ["the front door", "the red vest for work"]
 	if _has_bag():
 		things.append("a shopping bag")
 	return " and ".join(things) if things.size() < 3 else "%s, %s and %s" % Array(things)
@@ -662,7 +589,6 @@ func draw() -> void:
 		FOYER:
 			view_tall = FOYER_ON_PHONE
 			$Room.texture = foyer_by_night if evening else foyer_by_day
-			$Foyer/Vest.visible = _has_vest()
 			$Foyer/ShoppingBag.visible = _has_bag()
 			$Foyer/Heimatlos.frame_coords = Vector2i(_eyes_column(), 1)
 

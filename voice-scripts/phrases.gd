@@ -3,8 +3,7 @@ extends SceneTree
 #   godot --headless --path 2D-simulator -s ../voice-scripts/phrases.gd
 #
 # It opens every place at every time of the day, with every food there is, and reads the list
-# there, without the schedule. What else is switched off in run.gd isn't in it, and neither is the
-# guard's work.
+# there, without the schedule.
 
 const PLACES: Array[String] = ["home", "work", "cafeteria", "store"]
 

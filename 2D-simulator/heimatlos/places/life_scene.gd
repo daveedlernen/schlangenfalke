@@ -1,8 +1,7 @@
 class_name LifeScene
 extends BaseScene
-# What home, work, the cafeteria, the store and the interview share. In scenes 1 to 3
-# whatever you say becomes true. Here you're in the scene yourself, and a sentence is
-# something you do.
+# What home, work, the cafeteria and the store share. In scenes 1 to 3 whatever you say becomes
+# true. Here you're in the scene yourself, and a sentence is something you do.
 #
 # So instead of rules about things, a place has deeds. Each one is something you can do
 # there:
@@ -28,13 +27,11 @@ const WIDE: Rect2 = Rect2(-2, 1, 100, 62)
 
 const SCENES: Dictionary = {
 	"home": "res://heimatlos/places/home.tscn",
-	"work": "res://heimatlos/places/work.tscn",
 	"cafeteria": "res://heimatlos/places/cafeteria.tscn",
 	"store": "res://heimatlos/places/store.tscn",
-	"interview": "res://heimatlos/places/interview.tscn",
 }
-# What work looks like for the greeter.
-const GREETER: String = "res://heimatlos/places/greeter.tscn"
+# What work looks like for each job.
+const JOBS: Dictionary = { "greeter": "res://heimatlos/places/greeter.tscn" }
 const GOING: Dictionary = {
 	"home": {
 		"means": "goes home",
@@ -56,11 +53,6 @@ const GOING: Dictionary = {
 		"name": "Go shopping",
 		"says": ["Ich gehe einkaufen.", "Ich gehe in den Supermarkt.", "Ich muss einkaufen."],
 	},
-	"interview": {
-		"means": "goes to the job interview",
-		"name": "Go to the interview",
-		"says": ["Ich gehe zum Vorstellungsgespräch.", "Ich muss zum Vorstellungsgespräch."],
-	},
 	"bed": {
 		"means": "goes to bed or to sleep",
 		"name": "Go to bed",
@@ -70,7 +62,7 @@ const GOING: Dictionary = {
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
 
-# Which one of the walls in palette.gd this place has. The guard's work doesn't have any yet.
+# Which one of the walls in palette.gd this place has.
 var walls: String = ""
 # Where the picture ends on the left and on the right. The screen fills this in.
 var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
@@ -79,7 +71,7 @@ var dark: float = 0
 
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
-# Going somewhere and starting overtime don't take any time.
+# Going somewhere doesn't take any time.
 var _is_free: bool = false
 # Whether you ate something with this sentence.
 var has_eaten: bool = false
@@ -89,9 +81,7 @@ var _here: String = Run.life.get("place", "")
 
 # The place you're in now.
 static func file_now() -> String:
-	if Run.life["place"] == "work" and Run.life["job"] == "greeter":
-		return GREETER
-	return SCENES[Run.life["place"]]
+	return JOBS[Run.life["job"]] if Run.life["place"] == "work" else SCENES[Run.life["place"]]
 
 
 func _init() -> void:
@@ -115,7 +105,7 @@ func deeds() -> Array[Dictionary]:
 
 # What you can do right now, in the order you see it:
 #   name     what it is in English, like "Go to work"
-#   detail   what else is good to know, like "Starts at 10:00, 4 energy", or ""
+#   detail   what else is good to know, like "Starts at 10:00", or ""
 #   says     one to three ways to say it in German. "…" is for a word you have to know
 func phrases() -> Array[Dictionary]:
 	return []
@@ -440,15 +430,9 @@ func _phrase(phrase_name: String, says: Array, detail: String = "") -> Dictionar
 	return { "name": phrase_name, "detail": detail, "says": says }
 
 
-func _costs(what: String) -> String:
-	return "%d energy" % Run.cost(what) if Run.cost(what) > 0 else ""
-
-
 func _going_to(places: Array[String]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in places:
-		if place == "interview" and not Run.has_cashier:
-			continue
 		result.append(_deed("player", "goes_" + place, "the player " + GOING[place]["means"], _go.bind(place)))
 	return result
 
@@ -474,12 +458,8 @@ func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
 		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
-	elif place == "interview":
-		about.append("Starts at 14:00")
 	elif place == "home" and Run.basket_total() > 0:
 		about.append("$%d for your basket" % Run.basket_total())
-	if Run.COSTS.has(place) and Run.cost(place) > 0:
-		about.append(_costs(place))
 	return ", ".join(about)
 
 
@@ -507,19 +487,8 @@ func describe() -> PackedStringArray:
 	var gender: String = "non-binary" if life["gender"] == "nonbinary" else life["gender"]
 	return PackedStringArray([
 		"It's %s in the %s on day %d of the player's new life." % [Run.clock(), Run.BLOCKS[life["block"]], life["day"]],
-		"The player is %s, has $%d and works as a %s." % [gender + (" and " + _how_hungry() if Run.has_hunger else ""), life["money"], life["job"]],
+		"The player is %s, has $%d and works as a %s." % [gender, life["money"], life["job"]],
 	])
-
-
-# After eating, for the LLM.
-func _how_you_feel() -> String:
-	return "is %s now" % _how_hungry() if Run.has_hunger else "feels better now"
-
-
-func _how_hungry() -> String:
-	if Run.life["hunger"] > Run.HUNGRY:
-		return "very hungry"
-	return "a little hungry" if Run.life["hunger"] > 2 else "full"
 
 
 # The food in this place, for the LLM: "canned soup (die Suppe)".
@@ -531,11 +500,6 @@ func _in_both(item: String) -> String:
 # on the right.
 func _eyes_column() -> int:
 	return 1 if Run.life["eyes"] == 100 else 0
-
-
-# The guard doesn't have the red vest.
-func _has_vest() -> bool:
-	return Run.life["job"] != "guard"
 
 
 # Puts a picture of the food into the parent, standing on this point.

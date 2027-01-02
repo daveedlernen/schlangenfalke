@@ -42,11 +42,9 @@ func add_word_card(card_name: String, words: String, small_words: String, letter
 
 
 # A card with only a name, and maybe a small note on the right.
-func add_name(card_name: String, note: String, picked: Callable, is_on: bool = true) -> void:
+func add_name(card_name: String, note: String, picked: Callable) -> void:
 	var card: MenuCard = _new_card(card_name, picked, &"CardButton")
 	card.note = note
-	if not is_on:
-		card.ready.connect(card.set_grey.bind(true))
 	$Cards.add_child(card)
 
 
