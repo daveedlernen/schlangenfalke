@@ -13,13 +13,14 @@ extends "res://heimatlos/places/work.gd"
 #
 # The first customer after a new rule doesn't go until you've got it right. The very first time,
 # that's a tutorial with one to three customers, see start_shift() here and tutorial() in rules.gd.
-# Each of them stays until you say something that fits. There's no timer until it's over. In a later
-# life the time stands still from your first wrong sentence.
+# Each of them stays until you say what you read, or one of the other ways in the list with the
+# phrases. If you know some German, anything that fits is right there too. There's no timer until it's
+# over. In a later life the time stands still from your first wrong sentence.
 #
-# The list with the phrases only has suggestions. Any hello or goodbye that fits is right, also in your
-# own words. A compliment that fits brings extra money, with one of them or alone. It can be in your own
-# words too, as long as it names the right thing. What the list has always ends with a "!", see
-# as_meant().
+# After that, the list only has suggestions. Any hello or goodbye that fits is right, also in your own
+# words. A compliment that fits brings extra money, with one of them or alone. It can be in your own
+# words too, as long as it names the right thing. Any other nice word is worth as much as a hello. The
+# game never tells you that. What the list has always ends with a "!", see as_meant().
 #
 # There's more to say from shift to shift, see rules.gd. When there's a new rule in the middle of a
 # shift, everything stops until you've read it.
@@ -305,8 +306,9 @@ func as_meant(sentence: String) -> String:
 	return Rules.as_exclamations(sentence, PHRASES["Say hello"] + PHRASES["Say goodbye"] + OTHER_GREETINGS.keys() + Rules.all_ways())
 
 
+# Also before there's a rule about compliments, because a nice word is always right, see understand().
 func _words() -> Array:
-	return super() + (["compliment"] if Rules.has_things() else [])
+	return super() + ["compliment"]
 
 
 func right_words() -> Array:
@@ -465,24 +467,37 @@ func is_timed() -> bool:
 # Only the game decides whether a compliment fits. The LLM would let any thing you name count, and
 # it can miss the hello next to a compliment. If it's one of your own, the LLM decides whether it's a
 # compliment, and the game whether it names the right thing. The wrong greeting next to it is still
-# wrong. In a tutorial about a compliment, a hello isn't enough.
+# wrong.
+#
+# A compliment that nobody pays extra for, like "Coole Brille!", is as good as a hello or a goodbye, as long
+# as they have what it names.
+#
+# A tutorial is stricter, because you're learning something there. Without any German, only what the list
+# has is right. A nice word isn't enough, and if it's about a compliment, neither is a hello.
 func understand(sentence: String, changes: Array) -> Array:
 	if not _is_serving():
 		return changes
+	var is_tutorial: bool = not _lesson.is_empty()
+	var your_own_counts: bool = not is_tutorial or Run.knows_german()
+	var greeting: Dictionary = { "node": "customer", "to": "hello" if _is_coming("arrives") else "goodbye" }
 	var said: Array = []
-	if not Rules.is_made_of(sentence, Rules.all_ways()):
+	if your_own_counts and not Rules.is_made_of(sentence, Rules.all_ways()):
 		said = changes.filter(func(change: Dictionary) -> bool: return change["to"] != "compliment")
 		if Rules.has_one_of(sentence, Rules.all_ways()):
 			said += _other_greetings_in(sentence)
 	if Rules.has_one_of(sentence, _greetings()):
-		said.append({ "node": "customer", "to": "hello" if _is_coming("arrives") else "goodbye" })
+		said.append(greeting)
 	var is_greeting: bool = said.any(func(change: Dictionary) -> bool: return _fits(change["to"]))
-	var is_your_own: bool = (Rules.names_thing_of(Run.life["person"], sentence)
-			and not Rules.has_one_of(sentence, _wrong_greetings())
+	var is_nice: bool = (your_own_counts and not Rules.has_one_of(sentence, _wrong_greetings())
 			and changes.any(func(change: Dictionary) -> bool: return change["to"] == "compliment"))
-	if Rules.says(sentence, _wanted()) or is_greeting and Rules.has_one_of(sentence, _wanted()) or is_your_own:
+	if (Rules.says(sentence, _wanted()) or is_greeting and Rules.has_one_of(sentence, _wanted())
+			or is_nice and Rules.names_thing_of(Run.life["person"], sentence)):
 		return [{ "node": "customer", "to": "compliment" }]
-	return [] if not _lesson.is_empty() and not _wanted().is_empty() else said
+	if is_tutorial:
+		return said if _wanted().is_empty() else []
+	if is_nice and not is_greeting and not Rules.names_something_else(Run.life["person"], sentence):
+		return [greeting]
+	return said
 
 
 func _other_greetings_in(sentence: String) -> Array:

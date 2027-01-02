@@ -6,7 +6,7 @@ class_name Rules
 #   4  and for whoever wears one certain thing, like "Schöner Rucksack!"
 # Any hello and any goodbye is right, whatever someone wears. A compliment has to be one of the
 # ways() to say it or one of your own that names the thing, see names_thing_of(), alone or with a hello
-# or a goodbye.
+# or a goodbye. No rule says so, but any other nice word is as good as a hello.
 #
 # Which thing that is, is by chance, and it stays the same for a whole life, see roll(). So
 # this file has no rules for a life itself. Run.life["rules"] has them.
@@ -42,10 +42,16 @@ const ITEM_WAYS: Dictionary = {
 	"die": ["Schöne %s!", "Tolle %s!", "Ich liebe deine %s!"],
 	"das": ["Schönes %s!", "Tolles %s!", "Ich liebe dein %s!"],
 }
-# What you can call these things in a compliment of your own. A longer word for one ends like this too,
-# like "Baskenmütze" or "Handtasche".
+# What you can call everything a customer can have in a compliment of your own. A longer word for it ends
+# like this too, like "Baskenmütze" or "Handtasche".
 const NAMES: Dictionary = {
+	# There can be extra money for these.
 	"hat": ["Hut", "Mütze", "Kappe", "Cap", "Barett", "Melone"], "backpack": ["Rucksack"], "handbag": ["Tasche"], "skateboard": ["Board"],
+	# And never for these.
+	"round_glasses": ["Brille"], "choker": ["Choker", "Halsband", "Kette"], "tie": ["Krawatte", "Schlips"],
+	"neckerchief": ["Tuch", "Schal"], "hair_bow": ["Schleife"], "flower": ["Blume"], "headscarf": ["Tuch"],
+	"headband": ["Stirnband", "Haarband"], "earrings": ["Ohrringe", "Ohrringen", "Ohrring"],
+	"shopping_bag": ["Tasche", "Tüte", "Beutel"],
 }
 
 # What you read in a tutorial if you know some German.
@@ -135,11 +141,20 @@ static func ways_for(person: Dictionary) -> Array:
 
 # Whether a sentence names what someone pays extra for, like "Dein Hut ist schön!"
 static func names_thing_of(person: Dictionary, sentence: String) -> bool:
-	if ways_for(person).is_empty():
-		return false
-	var names: Array = NAMES["hat" if has_hat(person) else item()]
+	return not ways_for(person).is_empty() and _names(sentence, "hat" if has_hat(person) else item())
+
+
+# Whether a sentence is about something that a customer can have, but this one doesn't.
+static func names_something_else(person: Dictionary, sentence: String) -> bool:
+	var has: Array = person.get("wears", []).map(func(thing: String) -> String: return "hat" if thing in HATS else thing)
+	var named: Array = NAMES.keys().filter(func(thing: String) -> bool: return _names(sentence, thing))
+	return not named.is_empty() and not named.any(func(thing: String) -> bool: return thing in has)
+
+
+# "thing" is one of NAMES.
+static func _names(sentence: String, thing: String) -> bool:
 	return Array(_letters(sentence).split(" ")).any(func(word: String) -> bool:
-		return names.any(func(thing: String) -> bool: return word.ends_with(_letters(thing))))
+		return NAMES[thing].any(func(ending: String) -> bool: return word.ends_with(_letters(ending))))
 
 
 # Whether a sentence is one of these phrases and nothing more.

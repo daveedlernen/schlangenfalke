@@ -842,10 +842,44 @@ func _test_levels() -> void:
 		var item: String = rules.roll()["item"]
 		is_fair[load("res://heimatlos/person.gd").THINGS[item]["article"]] = not item in rules.HATS
 	_check("the thing is never a hat and can be of any gender", [is_fair.size(), false in is_fair.values()], [3, false])
+	_check("there's a name for everything they can have", (rules.ITEMS + rules.BACKGROUND + [rules.WITH_ANYTHING, place.BAG]).all(func(thing: String) -> bool: return thing in rules.NAMES), true)
+	_test_nice_words()
 
 
-# What isn't in the list counts too, whether you know some German or not, and also in a tutorial. The LLM
-# tells whether it's something nice.
+# Any nice word is worth a hello, on every level, and only what a rule is about pays extra. A tutorial
+# waits for what it's about.
+func _test_nice_words() -> void:
+	var nice: Array = [{ "node": "customer", "to": "compliment" }]
+	for level: int in range(1, 5):
+		for with_german: bool in [false, true]:
+			_start_shift((level + 1) / 2, level % 2 == 0)
+			run.life["rules"] = { "things": ["bowler"], "item": "backpack" }
+			run.life["knows_german"] = with_german
+			var name: String = "level %d with %s German: " % [level, "some" if with_german else "no"]
+			var pays: Callable = func(sentence: String, wears: Array, kind: String = "arrives") -> int:
+				var before: int = run.life["money"]
+				run.life["person"] = _customer(kind)
+				run.life["person"]["wears"] = wears
+				place.apply(place.understand(sentence, nice))
+				place.finish_turn()
+				return run.life["money"] - before
+			_check(name + "nice words pay like a hello", [
+				pays.call("Coole Brille!", ["round_glasses"]), pays.call("Du siehst toll aus!", []), pays.call("Hallo, coole Brille!", ["round_glasses"]),
+				pays.call("Schöne Ohrringe!", ["earrings", "bowler"]), pays.call("Coole Tüte!", ["shopping_bag"], "leaves"),
+			], [1, 1, 1, 1, 1])
+			_check(name + "but not about something they don't have, or with the wrong greeting", [
+				pays.call("Ich mag deinen Hut!", ["round_glasses"]), pays.call("Coole Brille!", ["bowler"]),
+				pays.call("Tschüss, coole Brille!", ["round_glasses"]), pays.call("Hallo, coole Brille!", ["round_glasses"], "leaves"),
+			], [0, 0, 0, 0])
+			_check(name + "what a rule is about pays extra", [pays.call("Ich mag deinen Hut!", ["bowler"]), pays.call("Ich mag deinen Rucksack!", ["backpack"])],
+				[2 if level >= 3 else 1, 2 if level >= 4 else 1])
+			_check(name + "nobody tells you", "\n".join(_rulebook()).contains("nice"), false)
+			place._lesson = { "text": "" }
+			_check(name + "in a tutorial they wait", [pays.call("Coole Brille!", ["round_glasses"]), place._is_going, place.line({}, false)], [0, false, "The customer is still waiting."])
+
+
+# What isn't in the list counts too, whether you know some German or not. Only a tutorial without any
+# German waits for what the list has. The LLM tells whether it's something nice.
 func _test_your_own_words() -> void:
 	var nice: Array = [{ "node": "customer", "to": "compliment" }]
 	var lesson: Dictionary = place._lesson
@@ -858,14 +892,17 @@ func _test_your_own_words() -> void:
 		for in_tutorial: bool in [false, true]:
 			place._lesson = { "text": "" } if in_tutorial else {}
 			var name: String = "%s German%s: " % ["some" if with_german else "no", ", in a tutorial" if in_tutorial else ""]
+			var all_count: bool = with_german or not in_tutorial
 			run.life["person"]["wears"] = ["backpack"]
-			_check(name + "your own compliments", ["Ich mag deinen Rucksack.", "Dein Rucksack ist schön!", "Hallo, ich mag deinen Rucksack!"].map(counts.bind(nice)), [true, true, true])
+			_check(name + "what the list has", ["Schöner Rucksack!", "Hallo, toller Rucksack!"].map(counts.bind(nice)), [true, true])
+			_check(name + "your own compliments", ["Ich mag deinen Rucksack.", "Dein Rucksack ist schön!", "Hallo, ich mag deinen Rucksack!"].map(counts.bind(nice)),
+				[all_count, all_count, true if not in_tutorial else with_german])
 			_check(name + "but not for something else, or with a goodbye", ["Ich mag deinen Hut.", "Tschüss, ich mag deinen Rucksack!"].map(counts.bind(nice)), [false, false])
 			_check(name + "and only if it's nice", counts.call("Ich hasse deinen Rucksack.", []), false)
 			run.life["person"]["wears"] = ["baseball_cap"]
-			_check(name + "other words for a hat", ["Coole Cap!", "Ich mag deine Mütze."].map(counts.bind(nice)), [true, true])
+			_check(name + "other words for a hat", ["Coole Cap!", "Ich mag deine Mütze."].map(counts.bind(nice)), [all_count, all_count])
 			run.life["person"]["wears"] = []
-			_check(name + "your own hello", counts.call("Hallöchen!", [{ "node": "customer", "to": "hello" }]), true)
+			_check(name + "your own hello", counts.call("Hallöchen!", [{ "node": "customer", "to": "hello" }]), all_count)
 	run.life["knows_german"] = false
 	run.life["person"]["wears"] = thing
 	place._lesson = lesson
