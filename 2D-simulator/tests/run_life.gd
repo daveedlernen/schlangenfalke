@@ -869,6 +869,19 @@ func _test_waiter_mistakes() -> void:
 	_check("asking again does", [_say_all(["customer asked"]), "das Hähnchen" in place.heard()["says"]], ["The customer sighs. They want the chicken. You've lost your tip.", true])
 	_check("so there's none", _bring("chicken"), "The customer takes the chicken. There's no tip.")
 
+	_start_waiter("chicken")
+	_walk(["table_left"])
+	_check("they like it if you say \"Gerne!\"", [_say_all(["customer answered"]), place.heard()["says"] in place.GLAD, place._customers["table_left"]["has_tip"]], ["The customer smiles.", true, true])
+	_check("also on your way", [_say_all(["customer answered", "player goes_to_kitchen"]), place.heard()["says"] in place.GLAD], ["You're in the kitchen.", true])
+	_check("without a customer, nobody hears it", [_say_all(["customer answered"]), place.heard()], ["You stay where you are.", {}])
+	_check("and it doesn't get in the way of anything", _say_all(["customer answered", "cook makes_chicken"]), "The cook starts on the chicken.")
+	for deed: String in ["asked", "answered"]:
+		_start_waiter("chicken")
+		place._at = "table_left"
+		_check("whoever sits down where you already are, orders when they're %s" % deed, [_say_all(["customer " + deed]), place._customers["table_left"]["has_tip"], place._customers["table_left"]["state"]],
+			["The customer wants the chicken.", true, "waiting"])
+	_check("it's never a mistake", place.judge("Gerne", { "correction": "Gern!", "why": "", "set_node": [{ "node": "customer", "to": "answered" }] })["correction"], "")
+
 	_start_waiter("salad")
 	_walk(["table_left"])
 	_until_they_send_it_back("soup")
@@ -880,7 +893,7 @@ func _test_waiter_mistakes() -> void:
 	_walk(["table_left"])
 	_say_all(["player goes_to_kitchen", "cook makes_fish"])
 	_wait(12)
-	_check("after 10 seconds it's cold", [_wait(9.5), _wait(0.5)], ["", "The fish is cold now."])
+	_check("after 30 seconds it's cold", [_wait(29.5), _wait(0.5)], ["", "The fish is cold now."])
 	_say_all(["player takes_fish"])
 	_check("in your hands it stays cold", _walk(["table_left"]), "The customer takes the fish, but it's cold. There's no tip.")
 
@@ -888,13 +901,13 @@ func _test_waiter_mistakes() -> void:
 	_say_all(["cook makes_fish"])
 	_wait(12)
 	_say_all(["player takes_fish"])
-	_check("it also gets old in your hands, and then you have to throw it out", [_wait(10), _wait(10), place._in_hand, place.get_node("InHand").get_child_count()],
+	_check("it also gets old in your hands, and then you have to throw it out", [_wait(30), _wait(30), place._in_hand, place.get_node("InHand").get_child_count()],
 		["The fish is cold now.", "You have to throw the fish out. It comes out of your paycheck.", {}, 0])
 
 	_start_waiter("fish")
 	_say_all(["cook makes_salad", "cook makes_soup", "cook makes_soup"])
 	_check("you can order food that nobody wants", place._dishes.size(), 3)
-	_check("but after 20 seconds it's thrown out, and you pay for it", [_wait(4), _wait(10), _wait(10)],
+	_check("but after 60 seconds it's thrown out, and you pay for it", [_wait(4), _wait(30), _wait(30)],
 		["A bell rings. The salad is ready.", "The salad is wilted now. A bell rings. The soup is ready. A bell rings. The soup is ready.",
 		"The cook throws the salad out. It comes out of your paycheck. The soup is cold now. The soup is cold now."])
 	_say_all(["player takes_soup"])
@@ -994,18 +1007,18 @@ func _test_waiter_shift() -> void:
 func _test_waiter_levels() -> void:
 	_start_waiter_level(1)
 	_check("level 1: the first one comes after 2 seconds, and then nobody else", _came(100), [2])
-	_check("only once they have their food, 2 seconds later", [_feed_newest(), _came(10)], [5, [2]])
+	_check("only once they have their food, 4 seconds later", [_feed_newest(), _came(10)], [5, [4]])
 	_check("whoever is still eating then leaves", place._customers.size(), 1)
 	_lose_newest()
-	_check("walking out counts too", _came(5), [2])
+	_check("walking out counts too", _came(6), [4])
 
 	_start_waiter_level(2)
 	_check("level 2: if you're too slow, another one comes after 60 seconds", _came(70), [2, 62])
 	_check("but never a third one", [_came(45), place._customers.size()], [[], 2])
 	_start_waiter_level(2)
 	_came(40)
-	_check("if you're faster, they come right away", [_feed_newest(), _came(30)], [5, [2]])
-	_check("and the 60 seconds start again", _came(40), [32])
+	_check("if you're faster, they come after 4 seconds", [_feed_newest(), _came(30)], [5, [4]])
+	_check("and the 60 seconds start again", _came(40), [34])
 	_start_waiter_level(2)
 	_came(65)
 	var first: Dictionary = place._customers.values().filter(func(customer: Dictionary) -> bool: return not is_same(customer, place._newest))[0]
@@ -1016,14 +1029,14 @@ func _test_waiter_levels() -> void:
 		_start_waiter_level(level)
 		_check("level %d: one comes every 30 seconds, until there are three" % level, [_came(110), place._customers.size()], [[2, 32, 62], 3])
 		_feed(place._customers.values()[0])
-		_check("then the next one comes as soon as a table is free", [_came(4), _came(3)], [[], [2]])
+		_check("then the next one comes soon after a table is free", [_came(5), _came(5)], [[], [3]])
 
 	# Someone who's eating still has the table, but doesn't need you.
 	_start_waiter_level(2)
 	_came(62)
 	for customer: Dictionary in place._customers.values():
 		_feed(customer)
-	_check("two are eating, and someone sits down at the third table", [_came(3), place._customers.size()], [[2], 3])
+	_check("two are eating, and someone sits down at the third table", [_came(4), place._customers.size()], [[4], 3])
 
 	_new_life(true, "waiter")
 	var levels: Array = []

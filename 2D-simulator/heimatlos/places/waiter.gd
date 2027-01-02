@@ -69,16 +69,19 @@ const FOODS: Dictionary = {
 
 # What customers say when they order, when they get it, and when it's something else.
 const ORDERS: Array[String] = ["Ich möchte %s, bitte.", "Ich nehme %s, bitte.", "Für mich %s, bitte."]
+# What you can say to them, just to be nice, and what they say then. Anything like that works.
+const NICE_WORDS: Array[String] = ["Gerne!", "Sehr gerne!", "Kommt sofort!", "Alles klar!", "Guten Appetit!"]
+const GLAD: Array[String] = ["Danke!", "Super!", "Prima!"]
 const THANKS: Array[String] = ["Danke schön!", "Vielen Dank!", "Super, danke!", "Lecker, danke!"]
 const NOT_MINE: String = "Das habe ich nicht bestellt."
 const LOOKS_GOOD: String = "Oh, das sieht gut aus!"
 
 # In seconds: how long food can stand in the kitchen until it's old, and until the cook throws it out.
-const GETS_OLD: float = 10
-const THROWN_OUT: float = 20
+const GETS_OLD: float = 30
+const THROWN_OUT: float = 60
 # The levels of your first shifts, from level 1 on. Every shift after these is like the last one.
 #   seconds   how long the next customer waits for the last one who came. If that one is done before, the next one
-#             comes right away. INF is for always waiting until then
+#             comes after NEXT_CUSTOMER. INF is for always waiting until then
 #   most      how many there can be at once. Whoever has their food doesn't count
 const LEVELS: Array[Dictionary] = [
 	{ "seconds": INF, "most": 1 },
@@ -86,8 +89,9 @@ const LEVELS: Array[Dictionary] = [
 	{ "seconds": 30.0, "most": 3 },
 	{ "seconds": 30.0, "most": 3 },
 ]
-# How long "right away" is, also for the first customer.
-const RIGHT_AWAY: float = 2
+# When the first customer comes, and how long it takes at least after someone is done or a table is free.
+const FIRST_CUSTOMER: float = 2
+const NEXT_CUSTOMER: float = 4
 # How long someone eats.
 const EATING: float = 5
 # How long Heimatlos looks at the kitchen for an order.
@@ -152,7 +156,7 @@ var _dishes: Array[Dictionary] = []
 var _in_hand: Dictionary = {}
 # The last one who came, and how long it takes until the next one does.
 var _newest: Dictionary = {}
-var _until_customer: float = RIGHT_AWAY
+var _until_customer: float = FIRST_CUSTOMER
 # For the end of the shift: how many got their food, how many of them gave you a tip, and how much food nobody paid for.
 var _served: int = 0
 var _tips: int = 0
@@ -221,6 +225,7 @@ func deeds() -> Array[Dictionary]:
 		result.append(_deed("player", "takes_" + food, "the player takes, carries or brings the %s (%s)" % [food, german], _take.bind(food)))
 		result.append(_deed("cook", "makes_" + food, "the player tells the cook to make the %s, like \"Einmal %s, bitte!\"" % [food, german], _tell_cook.bind(food)))
 	result.append(_deed("customer", "asked", "the player asks the customer what they want or what they ordered, like \"Was möchten Sie?\" or \"Was war das noch mal?\"", _ask_again))
+	result.append(_deed("customer", "answered", "the player says something nice to the customer, like \"%s\"" % "\", \"".join(NICE_WORDS), _be_nice))
 	return result
 
 
@@ -250,7 +255,7 @@ func _order_for_cook(food: String) -> String:
 
 # It's always the same, so that it doesn't give away what's ready.
 func expected() -> PackedStringArray:
-	var result: PackedStringArray = ["Was möchten Sie?", "Was war das noch mal?"]
+	var result: PackedStringArray = ["Was möchten Sie?", "Was war das noch mal?"] + NICE_WORDS
 	for place: Dictionary in PLACES.values():
 		result.append_array(place["says"] + place["also"])
 	for food: String in FOODS:
@@ -325,10 +330,11 @@ func _let_eat(customer: Dictionary) -> void:
 	_is_done(customer)
 
 
-# They don't need you anymore. If it was the last one who came, nobody has to wait for the next one.
+# They don't need you anymore. If it was the last one who came, or if someone is already waiting for room, the next
+# one comes soon.
 func _is_done(customer: Dictionary) -> void:
-	if is_same(customer, _newest):
-		_until_customer = minf(_until_customer, RIGHT_AWAY)
+	if is_same(customer, _newest) or _until_customer <= 0:
+		_until_customer = NEXT_CUSTOMER
 
 
 # They send it back, and you still have it. Or they eat it, and then you pay for it, and whoever ordered it walks out.
@@ -387,10 +393,23 @@ func _ask_again() -> String:
 		return "There's nobody here to ask."
 	if customer["state"] == "eating":
 		return "The customer already has their food."
-	if _has_just_ordered != _at:
+	if customer["state"] == "new":   # you were already here when they sat down
+		_take_order(customer)
+	elif _has_just_ordered != _at:
 		customer["has_tip"] = false
 		_hear(ORDERS.pick_random() % FOODS[customer["order"]]["german"])
 		_story = "The customer sighs. They want the %s. You've lost your tip." % customer["order"]
+	return ""
+
+
+# Without anybody there, it's as if you hadn't said it.
+func _be_nice() -> String:
+	var customer: Dictionary = _customers.get(_at, {})
+	if customer.get("state") == "new":
+		_take_order(customer)
+	elif not customer.is_empty() and _has_just_ordered != _at:
+		_hear(GLAD.pick_random())
+		_story = "The customer smiles."
 	return ""
 
 
@@ -419,7 +438,6 @@ func pass_time(seconds: float) -> void:
 		shift_over.emit()
 		return
 	var news: PackedStringArray = []
-	var has_room: bool = _has_room()   # from before, so nobody sits down right when someone leaves
 	for dish: Dictionary in _dishes.duplicate():
 		news.append_array(_wait_with(dish, seconds))
 	if not _in_hand.is_empty():
@@ -430,7 +448,7 @@ func pass_time(seconds: float) -> void:
 			if _customers[place]["seconds"] <= 0:
 				news.append(_let_go(place))
 	_until_customer -= seconds
-	if _until_customer <= 0 and has_room:
+	if _until_customer <= 0 and _has_room():
 		news.append(_seat_customer())
 	if _is_ordering():
 		_still_ordering -= seconds
@@ -515,6 +533,8 @@ func _seat_customer() -> String:
 
 func _let_go(place: String) -> String:
 	_customers.erase(place)
+	if _until_customer <= 0:
+		_until_customer = NEXT_CUSTOMER
 	if _heard.get("who") == place:
 		_heard = {}
 	return "The customer leaves."
