@@ -70,6 +70,9 @@ class StandIn extends Node:
 	func add(line: String) -> void:
 		steps.append(line)
 
+	func news(line: String) -> void:
+		steps.append(line)
+
 	func read(line: String, _late_tip: String = "") -> void:
 		steps.append(line)
 
@@ -152,6 +155,8 @@ func _start() -> void:
 	_test_work()
 	_test_greeter()
 	_test_waiter()
+	_test_waiter_round()
+	_test_waiter_mistakes()
 	await _test_waiter_on_screen()
 	_test_rules()
 	_test_levels()
@@ -765,7 +770,7 @@ func _test_waiter() -> void:
 	_open_place()
 	_check("the waiter starts in the kitchen", place._at, "kitchen")
 	_check("nobody has to tap anything", [place.ways(), place.shortcuts()], [[], []])
-	_check("the waiter's list", _list(), ["Go to the table on the left", "Go to the table in the middle", "Go to the table on the right", "Go to the kitchen"])
+	_check("the waiter's list", _list(), ["Tell the cook what to make", "Go to the table on the left", "Go to the table in the middle", "Go to the table on the right", "Go to the kitchen"])
 	_check("there's a chair and a table for each of them", place.get_node("Tables").get_child_count(), 6)
 
 	var spots: Array = [place.get_node("Heimatlos").position]
@@ -773,11 +778,11 @@ func _test_waiter() -> void:
 	for where: String in ["table_left", "table_middle", "table_right", "kitchen"]:
 		read.append(_walk([where]))
 		spots.append(place.get_node("Heimatlos").position)
-	_check("the waiter can go everywhere", read, ["You're at the table on the left.", "You're at the table in the middle.", "You're at the table on the right.", "You're in the kitchen."])
+	_check("the waiter can go everywhere", read, ["You're at the table on the left. Nobody is sitting here.", "You're at the table in the middle. Nobody is sitting here.", "You're at the table on the right. Nobody is sitting here.", "You're in the kitchen."])
 	_check("and is somewhere else each time", [spots[0] == spots[4], _without_doubles(spots).size()], [true, 4])
 	_check("always inside of what a phone shows", spots.all(func(spot: Vector2) -> bool: return place.view_tall.has_point(spot + place.HEIMATLOS.position)), true)
-	_check("two places in one sentence, one after the other", [_walk(["kitchen", "table_right"]), place._at], ["You're at the table on the right.", "table_right"])
-	_check("a place you're already at doesn't stop the rest", [_walk(["table_right", "table_left"]), place._at], ["You're at the table on the left.", "table_left"])
+	_check("two places in one sentence, one after the other", [_walk(["kitchen", "table_right"]), place._at], ["You're at the table on the right. Nobody is sitting here.", "table_right"])
+	_check("a place you're already at doesn't stop the rest", [_walk(["table_right", "table_left"]), place._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_check("anything else changes nothing", [_walk([]), place._at], ["You stay where you are.", "table_left"])
 
 	for test: Array in [
@@ -798,8 +803,129 @@ func _test_waiter() -> void:
 
 # You say that you go to all of these. Returns what you read then.
 func _walk(places: Array) -> String:
-	var result: Dictionary = place.apply(places.map(func(where: String) -> Dictionary: return { "node": "player", "to": "goes_to_" + where }))
-	return place.line(result, false)
+	return _say_all(places.map(func(where: String) -> String: return "player goes_to_" + where))
+
+
+# One sentence with all of these deeds in it, like "player takes_fish". Returns what you read then.
+func _say_all(all: Array) -> String:
+	return place.line(place.apply(all.map(func(deed: String) -> Dictionary:
+		return { "node": deed.get_slice(" ", 0), "to": deed.get_slice(" ", 1) })), false)
+
+
+# One customer and one order, from sitting down to leaving.
+func _test_waiter_round() -> void:
+	_start_waiter("fish")
+	_check("a customer sits down", director.steps, ["A customer sits down at the table on the left."])
+	_check("nobody tells you what they want yet", [place.heard(), place.get_node("Customers").get_child_count()], [{}, 1])
+	_check("they order once you're there", _walk(["table_left"]), "The customer wants the fish.")
+	_check("and they do it in German", "den Fisch" in place.heard()["says"], true)
+	_check("you can't tell the cook from there", _say_all(["cook makes_fish"]), "The cook can't hear you from here.")
+	_check("after that, they're silent", place.heard(), {})
+	_check("with empty hands you can only say hello", _walk(["table_left"]), "You come with empty hands. The customer is still waiting.")
+	_check("in the kitchen the cook does", _say_all(["player goes_to_kitchen", "cook makes_fish"]), "The cook starts on the fish.")
+	_check("it takes some time", _say_all(["player takes_fish"]), "The fish isn't ready yet.")
+	_check("then the bell rings", _wait(12), "A bell rings. The fish is ready.")
+	_check("and it's in the kitchen and in the list", [place.get_node("Plates").get_child_count(), "Take the fish" in _list()], [2, true])
+	_check("without taking it, you go there with empty hands", _walk(["table_left"]), "You come with empty hands. The customer is still waiting.")
+	_check("and nothing is taken away from the kitchen", _say_all(["player takes_fish", "player goes_to_table_left"]), "You come with empty hands. The customer is still waiting.")
+	_walk(["kitchen"])
+	_check("you take it", [_say_all(["player takes_fish"]), place.get_node("InHand").get_child_count(), place.get_node("Heimatlos").frame_coords.y], ["You take the fish.", 2, 1])
+	_check("and then the name of the table is enough", _walk(["table_left"]), "The customer takes the fish and gives you a tip.")
+	_check("they thank you, and eat", [place.heard()["says"] in place.THANKS, place.get_node("InHand").get_child_count(), place.get_node("Plates").get_child_count(), _walk(["table_left"])], [true, 0, 2, "The customer is still eating."])
+	_check("then they leave", [_wait(5), place.get_node("Customers").get_child_count()], ["The customer leaves.", 0])
+	_check("and someone else comes", _wait(4).begins_with("A customer sits down at the table "), true)
+
+	# All of it in one sentence.
+	_start_waiter("soup")
+	_walk(["table_left"])
+	_say_all(["player goes_to_kitchen", "cook makes_soup", "player goes_to_table_left"])
+	_wait(6)
+	_check("one sentence does everything", [_say_all(["player goes_to_kitchen", "player takes_soup", "player goes_to_table_left"]), place._at], ["The customer takes the soup and gives you a tip.", "table_left"])
+
+
+# What costs you the tip, or money.
+func _test_waiter_mistakes() -> void:
+	_start_waiter("chicken")
+	_check("there's nobody to ask in the kitchen", _say_all(["customer asked"]), "There's nobody here to ask.")
+	_check("asking with the same sentence doesn't cost anything", [_say_all(["player goes_to_table_left", "customer asked"]), place._customers["table_left"]["has_tip"]], ["The customer wants the chicken.", true])
+	_check("asking again does", [_say_all(["customer asked"]), "das Hähnchen" in place.heard()["says"]], ["The customer sighs. They want the chicken. You've lost your tip.", true])
+	_check("so there's none", _bring("chicken"), "The customer takes the chicken. There's no tip.")
+
+	_start_waiter("salad")
+	_walk(["table_left"])
+	_check("the wrong food", [_bring("soup"), place.heard()["says"]], ["The customer didn't order the soup, and now they're annoyed. You've lost your tip.", place.NOT_MINE])
+	_check("you still have it", _say_all(["player goes_to_kitchen"]), "You put the soup back.")
+	_check("and the right one is too late for a tip", _bring("salad"), "The customer takes the salad. There's no tip.")
+
+	_start_waiter("fish")
+	_walk(["table_left"])
+	_say_all(["player goes_to_kitchen", "cook makes_fish"])
+	_wait(12)
+	_check("after 10 seconds it's cold", [_wait(9.5), _wait(0.5)], ["", "The fish is cold now."])
+	_say_all(["player takes_fish"])
+	_check("in your hands it doesn't get any older", _wait(60), "")
+	_check("but cold is cold", _walk(["table_left"]), "The customer takes the fish, but it's cold. There's no tip.")
+
+	_start_waiter("fish")
+	_say_all(["cook makes_salad", "cook makes_soup", "cook makes_soup"])
+	_check("you can order food that nobody wants", place._dishes.size(), 3)
+	_check("but after 20 seconds it's thrown out, and you pay for it", [_wait(4), _wait(10), _wait(10)],
+		["A bell rings. The salad is ready.", "The salad is wilted now. A bell rings. The soup is ready. A bell rings. The soup is ready.",
+		"The cook throws the salad out. It comes out of your paycheck. The soup is cold now. The soup is cold now."])
+	_say_all(["player takes_soup"])
+	_check("you can only hold one", _say_all(["player takes_soup", "player takes_fish"]), "You already have the soup in your hands.")
+	_check("what isn't there", [_say_all(["player goes_to_kitchen", "player takes_fish"])], ["There's no fish here."])
+
+	# What the speech model expects can't give anything away, and neither can the text on a wide screen.
+	_start_waiter("fish")
+	var before: PackedStringArray = place.expected()
+	_walk(["table_left"])
+	_check("nothing tells you who ordered what", [place.expected() == before, place.keeps_text(), _list().any(func(phrase: String) -> bool: return "fish" in phrase), "fish" in "".join(place.describe())], [true, false, false, false])
+
+	# Many rounds, whoever comes.
+	var tips: int = 0
+	var orders: Dictionary = {}
+	var tables: Dictionary = {}
+	_start_waiter("fish")
+	for i: int in 300:
+		var where: String = place._customers.keys()[0]
+		tables[where] = true
+		orders[place._customers[where]["order"]] = true
+		_walk([where])
+		_say_all(["player goes_to_kitchen"])
+		if _bring(place._customers[where]["order"], where).ends_with("gives you a tip."):
+			tips += 1
+		_wait(5)
+		_wait(4)
+	_check("300 customers in a row, and each one gives you a tip", tips, 300)
+	_check("at every table, and with every order", [tables.size(), orders.size()], [3, place.FOODS.size()])
+	_check("nobody's food is left in the kitchen", place._dishes, [])
+
+
+# A new shift, with someone at the table on the left who wants this.
+func _start_waiter(order: String) -> void:
+	_new_life(true, "waiter")
+	run.go("work")
+	_open_place()
+	director.steps = []
+	while place._customers.get("table_left", {}).get("order") != order:
+		place._customers.clear()
+		director.steps = []
+		_wait(4)
+
+
+# Makes the food and brings it there.
+func _bring(food: String, where: String = "table_left") -> String:
+	_say_all(["player goes_to_kitchen", "cook makes_" + food])
+	_wait(place.FOODS[food]["seconds"])
+	return _say_all(["player takes_" + food, "player goes_to_" + where])
+
+
+# Returns what you read in the meantime.
+func _wait(seconds: float) -> String:
+	var already: int = director.steps.size()
+	place.pass_time(seconds)
+	return " ".join(director.steps.slice(already))
 
 
 func _without_doubles(things: Array) -> Array:
@@ -818,17 +944,26 @@ func _test_waiter_on_screen() -> void:
 	var name: String = "the waiter on the screen: "
 	_check(name + "you can talk right away", [_last_read(screen), screen._can_type(), screen.timer.visible], ["You tie on the brown apron. Say in German where you want to go.", true, false])
 	_type(screen, "Tisch links!", [{ "node": "player", "to": "goes_to_table_left" }])
-	_check(name + "you go there", [_all_read(screen)[-2], screen.scene._at], ["You're at the table on the left.", "table_left"])
+	_check(name + "you go there", [_all_read(screen)[-2], screen.scene._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_type(screen, "Ich gehe zu das Küche.", [{ "node": "player", "to": "goes_to_kitchen" }], "Ich gehe zur Küche.")
 	_check(name + "also with a mistake, but you see what's right", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You're in the kitchen.", "kitchen", true])
 	_type(screen, "I go to the table on the left.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
 	_check(name + "but not in English", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You stay where you are.", "kitchen", true])
 	_check(name + "and you can go on", screen._can_type(), true)
+	_check(name + "there's only the newest text", screen.text.turns.get_child_count(), 1)
+	while screen.scene._customers.is_empty():
+		await process_frame
+	var where: String = screen.scene._customers.keys()[0]
+	_check(name + "someone sits down below what you've just read", [_all_read(screen)[-1], screen.bubble.visible], ["A customer sits down at %s." % screen.scene.PLACES[where]["name"], false])
+	_type(screen, "Ich komme!", [{ "node": "player", "to": "goes_to_" + where }])
+	_check(name + "their order is in a bubble over them", [screen.bubble.visible, screen.bubble.label.text, screen.bubble.head.x > screen.life_layout._where_you_are().end.x], [true, screen.scene.heard()["says"], true])
+	_type(screen, "Hm.", [])
+	_check(name + "until you say something else", screen.bubble.visible, false)
 	# The tail of the bubble is always on your head, also on the left of a phone.
 	screen.size = Vector2(390, 844)
 	screen.layout(false)
 	var tails: Array = screen.scene.PLACES.keys().filter(func(where: String) -> bool:
-		screen.scene._walk_to(where)
+		screen.scene._go_to(where)
 		screen.bubble.say("Ich gehe zum Tisch links.")
 		screen.life_layout.place_bubble()
 		var tail: float = screen.bubble.position.x + screen.bubble.tail_at

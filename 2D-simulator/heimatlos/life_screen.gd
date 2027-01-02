@@ -139,10 +139,12 @@ func _process(delta: float) -> void:
 	_show_help()
 	timer.visible = scene.seconds_left() > 0 and not scene.is_timer_hidden() and not popup.visible and not is_leaving
 	timer.show_running(not busy and not scene.is_clock_stopped() or spotlight.reason == "next")
-	if not timer.visible or busy:
+	if busy or not timer.visible and (not scene.time_goes_on() or popup.visible or is_leaving):
 		return
 	var clock: String = Run.clock()
 	scene.pass_time(delta)
+	if not timer.visible:
+		return
 	timer.show_seconds(scene.seconds_left())
 	if Run.clock() != clock:
 		_show_stats()
@@ -359,6 +361,8 @@ func _stop_talking(new_text: String) -> void:
 
 
 func _new_turn(sentence: String) -> VBoxContainer:
+	if not scene.keeps_text():
+		text.clear()
 	var turn: VBoxContainer = text.new_turn()
 	text.add_line(turn, "…", TurnList.GREY, TurnList.OUTPUT_SIZE)
 	text.add_line(turn, TurnList.plain(sentence), TurnList.LIGHT_GREY, TurnList.TYPED_SIZE, &"SansText").name = "Typed"
@@ -502,6 +506,18 @@ func add_line(line: String) -> void:
 	refresh()
 
 
+# Something happens around you, while you can do what you want. It's below what you've just read, and the next
+# one takes its place.
+func show_news(line: String) -> void:
+	var turn: Control = text.turns.get_child(-1)
+	if turn.has_node("News"):
+		turn.get_node("News").text = line
+	else:
+		text.add_line(turn, line, TurnList.LIGHT_GREY, TurnList.OUTPUT_SIZE).name = "News"
+	refresh()
+	_show_who_talks()
+
+
 # Something in the life or in the place has changed.
 func refresh() -> void:
 	_show_life()
@@ -571,7 +587,17 @@ func _set_busy(now_busy: bool) -> void:
 	show_whether_you_can_send()
 	_show_whether_you_can_type()
 	if not busy:
-		bubble.hide()
+		_show_who_talks()
+
+
+# While the LLM reads what you've said, it's in your bubble. After that it's someone else's turn, if they say
+# something.
+func _show_who_talks() -> void:
+	var heard: Dictionary = scene.heard()
+	bubble.visible = not heard.is_empty()
+	if bubble.visible:
+		life_layout.place_bubble()
+		bubble.say(heard["says"], true)
 
 
 # Or hit Next, if that's what the button says.

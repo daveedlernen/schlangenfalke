@@ -1,12 +1,19 @@
 extends "res://heimatlos/places/work.gd"
-# The waiter's work, in a restaurant with a few tables and a kitchen. German is the controls: you say where
-# you're going, and then Heimatlos is there. You can't tap a table.
+# The waiter's work, in a restaurant with a few tables and a kitchen. German is the controls: you say what
+# you do, and then Heimatlos does it. You can't tap anything.
 #
-# Any way of saying it is right, also a short one like "Tisch links!" With more than one place in a
-# sentence, Heimatlos goes to all of them, one after the other. A mistake doesn't stop you, but you also
-# read the correction. Only another language does, see counts_with_mistake().
+# A customer sits down, you go there, and they order. In the kitchen you tell the cook what to make. Once the
+# bell rings, you take the food and bring it to the table. Nothing tells you who ordered what. If you
+# forget, you can ask again, but then there's no tip.
 #
-# For now that's all there is. Nobody comes in, and the shift doesn't end.
+# You can say one thing after the other, and then a short way is enough, like "Ich nehme den Fisch" and
+# "Tisch links!" Or you say all of it in one sentence, like "Ich gehe zur Küche und bringe den Fisch zum
+# Tisch links." But then nothing can be missing. Without the kitchen you get there with empty hands.
+#
+# A mistake doesn't stop you, but you also read the correction. Only another language does, see
+# counts_with_mistake().
+#
+# For now there's one customer at a time, the shift doesn't end, and there's no money yet.
 
 # Where you can go. For another table, add it here:
 #   table   where it stands in the picture: the middle of its feet. The kitchen doesn't have one
@@ -43,13 +50,49 @@ const PLACES: Dictionary = {
 		"also": ["In die Küche", "Zur Küche", "Zurück zum Koch"],
 	},
 }
-# From the feet of a table: where its chair stands, and where Heimatlos's picture starts next to it.
+
+# What people order, by chance. For another one, add it here:
+#   german    with its article, the way you order it
+#   seconds   how long the cook needs for it
+#   old       what it is once it has been standing around for too long
+#   picture   the one in images/
+const FOODS: Dictionary = {
+	"fish": { "german": "den Fisch", "seconds": 12, "old": "cold", "picture": "food/fish" },
+	"soup": { "german": "die Suppe", "seconds": 6, "old": "cold", "picture": "soup" },
+	"chicken": { "german": "das Hähnchen", "seconds": 10, "old": "cold", "picture": "food/chicken" },
+	"salad": { "german": "den Salat", "seconds": 4, "old": "wilted", "picture": "salad" },
+}
+
+# What customers say when they order, when they get it, and when it's something else.
+const ORDERS: Array[String] = ["Ich möchte %s, bitte.", "Ich nehme %s, bitte.", "Für mich %s, bitte."]
+const THANKS: Array[String] = ["Danke schön!", "Vielen Dank!", "Super, danke!", "Lecker, danke!"]
+const NOT_MINE: String = "Das habe ich nicht bestellt."
+
+# In seconds: how long food can stand in the kitchen until it's old, and until the cook throws it out.
+const GETS_OLD: float = 10
+const THROWN_OUT: float = 20
+# How long someone eats, and how long it takes until someone sits down, at first and after someone left.
+const EATING: float = 5
+const FIRST_CUSTOMER: float = 2
+const NEXT_CUSTOMER: float = 4
+# How many there can be at once.
+const MOST_CUSTOMERS: int = 1
+
+# From the feet of a table: where its chair stands, where whoever sits there starts, where the plate is, and
+# where Heimatlos's picture starts next to it.
 const TO_CHAIR: Vector2 = Vector2(0, -19)
+const TO_CUSTOMER: Vector2 = Vector2(-9, -41)
+const TO_PLATE: Vector2 = Vector2(0, -15)
 const TO_HEIMATLOS: Vector2 = Vector2(-25, -37)
 # The same for Heimatlos in the kitchen, but in the whole picture.
 const IN_KITCHEN: Vector2 = Vector2(61, 24)
-# Where Heimatlos is in that picture, without the shadow.
+# Where the first plates stand in the kitchen. There's no room for more.
+const READY_AT: Array[Vector2] = [Vector2(87, 39), Vector2(97, 39), Vector2(77, 39)]
+# Where Heimatlos is in the picture, without the shadow, and where the plate in the hand is.
 const HEIMATLOS: Rect2 = Rect2(2, 0, 13, 32)
+const IN_HAND: Vector2 = Vector2(21, 19)
+# Where a customer's head and body are, from where they start.
+const CUSTOMER: Rect2 = Rect2(2, -2, 14, 24)
 
 # How much a word has to look like one in the correction to be German, from 0 to 1. "Kuche" is, and
 # "kitchen" isn't.
@@ -57,17 +100,43 @@ const LOOKS_GERMAN: float = 0.5
 
 @export var table: Texture2D
 @export var chair: Texture2D
+@export var plate: Texture2D
 # What you hear on the way, the same as in the foyer.
 @export var footstep_sounds: Array[AudioStream]
+# And when someone gets the right food, or the wrong one.
+@export var right_sounds: Array[AudioStream]
+@export var wrong_sounds: Array[AudioStream]
 
 # Where you are, one of the PLACES.
 var _at: String = "kitchen"
+# Who sits at which table, like "table_left":
+#   person    see roll() in person.gd
+#   order     one of the FOODS
+#   state     "new" until they've ordered, then "waiting", and then "eating"
+#   has_tip   whether there's still a tip for you
+#   seconds   how long they'll still eat
+var _customers: Dictionary = {}
+# The food in the kitchen: { "food", "cooking", "standing" }. "cooking" is how many seconds it still needs, and
+# "standing" is how many it has been ready for.
+var _dishes: Array[Dictionary] = []
+# The one you're holding, or {}. While you do, it doesn't get any older.
+var _in_hand: Dictionary = {}
+var _until_customer: float = FIRST_CUSTOMER
+# What you read about your last sentence, and who ordered with it.
+var _story: String = ""
+var _has_just_ordered: String = ""
+# What a customer says: { "says", "who" }, or {}.
+var _heard: Dictionary = {}
 
 
 func _init() -> void:
 	super()
 	walls = "restaurant"
-	hints = "The player gets around by saying where to go. Just the name of a place counts too, like \"Tisch links!\" or \"der erste Tisch\". With two places in one sentence, list both, in the order the player goes there."
+	hints = """The player gets around by saying where to go. Just the name of a place counts too, like "Tisch links!" or "der erste Tisch".
+- With more than one thing in a sentence, list all of them, in the order they happen.
+- Bringing food to a table is two things: first the player takes the food, and then the player goes to the table. "Ich bringe den Fisch zum Tisch links" is takes_fish and goes_to_table_left.
+- The kitchen only counts if the sentence says it. "Ich gehe zur Küche und bringe den Fisch zum Tisch links" is goes_to_kitchen, takes_fish and goes_to_table_left.
+- "Einmal den Fisch, bitte!" is an order for the cook, and "Ich nehme den Fisch" means taking it."""
 
 
 func _ready() -> void:
@@ -82,34 +151,254 @@ func opening() -> String:
 	return "You tie on the brown apron. Say in German where you want to go."
 
 
+# What you can do
+
 func deeds() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in PLACES:
 		var means: String = "the player goes to %s, also just \"%s\"" % [PLACES[place]["name"], "\", \"".join(PLACES[place]["also"])]
-		result.append(_deed("player", "goes_to_" + place, means, _walk_to.bind(place)))
+		result.append(_deed("player", "goes_to_" + place, means, _go_to.bind(place)))
+	for food: String in FOODS:
+		var german: String = FOODS[food]["german"]
+		result.append(_deed("player", "takes_" + food, "the player takes, carries or brings the %s (%s)" % [food, german], _take.bind(food)))
+		result.append(_deed("cook", "makes_" + food, "the player tells the cook to make the %s, like \"Einmal %s, bitte!\"" % [food, german], _tell_cook.bind(food)))
+	result.append(_deed("customer", "asked", "the player asks the customer what they want or what they ordered, like \"Was möchten Sie?\" or \"Was war das noch mal?\"", _ask_again))
 	return result
 
 
 func phrases() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	var ready: Array = _ready_food()
+	if _at == "kitchen":
+		result.append(_phrase("Tell the cook what to make", FOODS.keys().map(_order_for_cook)))
+	if _in_hand.is_empty():
+		for food: String in ready:
+			if _at == "kitchen":
+				result.append(_phrase("Take the " + food, ["Ich nehme %s." % FOODS[food]["german"]]))
+			else:
+				result.append(_phrase("Get the %s and bring it to a table" % food, ["Ich gehe zur Küche und bringe %s zum …" % FOODS[food]["german"]]))
+	if _customers.get(_at, {}).get("state") == "waiting":
+		result.append(_phrase("Ask again", ["Was möchten Sie?", "Was war das noch mal?"]))
 	for place: String in PLACES:
 		result.append(_phrase("Go to " + PLACES[place]["name"], PLACES[place]["says"]))
 	return result
 
 
+func _order_for_cook(food: String) -> String:
+	return "Einmal %s, bitte!" % FOODS[food]["german"]
+
+
+# It's always the same, so that it doesn't give away what's ready.
 func expected() -> PackedStringArray:
-	var result: PackedStringArray = super()
+	var result: PackedStringArray = ["Was möchten Sie?", "Was war das noch mal?"]
 	for place: Dictionary in PLACES.values():
-		result.append_array(place["also"])
+		result.append_array(place["says"] + place["also"])
+	for food: String in FOODS:
+		result.append_array([_order_for_cook(food), "Ich nehme %s." % FOODS[food]["german"], "und bringe %s" % FOODS[food]["german"]])
 	return result
 
 
-# If you're already there, you just stay, and the rest of the sentence still counts.
-func _walk_to(place: String) -> String:
+# If you're already there, you don't walk, but it still counts as getting there.
+func _go_to(place: String) -> String:
 	if place != _at:
 		_at = place
 		_play_one_of(footstep_sounds, $FootstepSound)
+	if place == "kitchen":
+		_come_to_kitchen()
+	else:
+		_come_to_table(_customers.get(place, {}))
 	return ""
+
+
+func _come_to_kitchen() -> void:
+	_story = PLACES["kitchen"]["line"]
+	if not _in_hand.is_empty():
+		_story = "You put the %s back." % _in_hand["food"]
+		_dishes.append(_in_hand)
+		_in_hand = {}
+
+
+func _come_to_table(customer: Dictionary) -> void:
+	match customer.get("state", ""):
+		"":
+			_story = PLACES[_at]["line"] + " Nobody is sitting here."
+		"new":
+			_take_order(customer)
+		"waiting":
+			if _in_hand.is_empty():
+				_story = "You come with empty hands. The customer is still waiting."
+			elif _in_hand["food"] == customer["order"]:
+				_serve(customer)
+			else:
+				_bring_wrong_food(customer)
+		"eating":
+			_story = "The customer is still eating."
+
+
+func _take_order(customer: Dictionary) -> void:
+	customer["state"] = "waiting"
+	_has_just_ordered = _at
+	_hear(ORDERS.pick_random() % FOODS[customer["order"]]["german"])
+	_story = "The customer wants the %s." % customer["order"]
+
+
+func _serve(customer: Dictionary) -> void:
+	var food: String = _in_hand["food"]
+	_story = "The customer takes the %s and gives you a tip." % food
+	if _in_hand["standing"] >= GETS_OLD:
+		_story = "The customer takes the %s, but it's %s. There's no tip." % [food, FOODS[food]["old"]]
+	elif not customer["has_tip"]:
+		_story = "The customer takes the %s. There's no tip." % food
+	_hear(THANKS.pick_random())
+	_play_one_of(right_sounds, $Sound)
+	customer["state"] = "eating"
+	customer["seconds"] = EATING
+	_in_hand = {}
+
+
+func _bring_wrong_food(customer: Dictionary) -> void:
+	customer["has_tip"] = false
+	_hear(NOT_MINE)
+	_play_one_of(wrong_sounds, $Sound)
+	_story = "The customer didn't order the %s, and now they're annoyed. You've lost your tip." % _in_hand["food"]
+
+
+# Away from the kitchen there's nothing to take, but you still do the rest of the sentence.
+func _take(food: String) -> String:
+	if _in_hand.get("food") == food:
+		return ""
+	if not _in_hand.is_empty():
+		return "You already have the %s in your hands." % _in_hand["food"]
+	if _at != "kitchen":
+		_story = "The food is in the kitchen, and you aren't."
+		return ""
+	var fitting: Array = _dishes.filter(func(dish: Dictionary) -> bool: return dish["food"] == food)
+	var ready: Array = fitting.filter(_is_ready)
+	if ready.is_empty():
+		return "There's no %s here." % food if fitting.is_empty() else "The %s isn't ready yet." % food
+	_in_hand = ready[0]
+	_dishes.erase(_in_hand)
+	_story = "You take the %s." % food
+	return ""
+
+
+# The cook makes whatever you say, also if nobody has ordered it.
+func _tell_cook(food: String) -> String:
+	if _at != "kitchen":
+		return "The cook can't hear you from here."
+	_dishes.append({ "food": food, "cooking": float(FOODS[food]["seconds"]), "standing": 0.0 })
+	_story = "The cook starts on the %s." % food
+	return ""
+
+
+# It doesn't cost you anything if they've only ordered with the same sentence.
+func _ask_again() -> String:
+	var customer: Dictionary = _customers.get(_at, {})
+	if customer.is_empty():
+		return "There's nobody here to ask."
+	if customer["state"] == "eating":
+		return "The customer already has their food."
+	if _has_just_ordered != _at:
+		customer["has_tip"] = false
+		_hear(ORDERS.pick_random() % FOODS[customer["order"]]["german"])
+		_story = "The customer sighs. They want the %s. You've lost your tip." % customer["order"]
+	return ""
+
+
+func _hear(sentence: String) -> void:
+	_heard = { "says": sentence, "who": _at }
+
+
+func _is_ready(dish: Dictionary) -> bool:
+	return dish["cooking"] <= 0
+
+
+# Every food that's ready, once.
+func _ready_food() -> Array:
+	return FOODS.keys().filter(func(food: String) -> bool:
+		return _dishes.any(func(dish: Dictionary) -> bool: return dish["food"] == food and _is_ready(dish)))
+
+
+# What happens by itself
+
+func time_goes_on() -> bool:
+	return true
+
+
+func pass_time(seconds: float) -> void:
+	var news: PackedStringArray = []
+	var has_room: bool = _customers.size() < MOST_CUSTOMERS   # from before, so nobody sits down right when someone leaves
+	for dish: Dictionary in _dishes.duplicate():
+		news.append_array(_wait_with(dish, seconds))
+	for place: String in _customers.keys():
+		if _customers[place]["state"] == "eating":
+			_customers[place]["seconds"] -= seconds
+			if _customers[place]["seconds"] <= 0:
+				news.append(_let_go(place))
+	if has_room:
+		_until_customer -= seconds
+		if _until_customer <= 0:
+			news.append(_seat_customer())
+	if not news.is_empty():
+		_draw_now()
+		director.news(" ".join(news))
+
+
+# It's cooking, or it's ready and gets old. Returns what you read about it, if there's anything.
+func _wait_with(dish: Dictionary, seconds: float) -> PackedStringArray:
+	var food: String = dish["food"]
+	if not _is_ready(dish):
+		dish["cooking"] -= seconds
+		if not _is_ready(dish):
+			return []
+		$BellSound.play()
+		return ["A bell rings. The %s is ready." % food]
+	var before: float = dish["standing"]
+	dish["standing"] += seconds
+	if dish["standing"] >= THROWN_OUT:
+		_dishes.erase(dish)
+		return ["The cook throws the %s out. It comes out of your paycheck." % food]
+	if before < GETS_OLD and dish["standing"] >= GETS_OLD:
+		return ["The %s is %s now." % [food, FOODS[food]["old"]]]
+	return []
+
+
+func _seat_customer() -> String:
+	var free: Array = PLACES.keys().filter(func(place: String) -> bool:
+		return PLACES[place].has("table") and not _customers.has(place))
+	var place: String = free.pick_random()
+	_customers[place] = { "person": Person.roll(), "order": FOODS.keys().pick_random(), "state": "new", "has_tip": true, "seconds": 0.0 }
+	_until_customer = NEXT_CUSTOMER
+	return "A customer sits down at %s." % PLACES[place]["name"]
+
+
+func _let_go(place: String) -> String:
+	_customers.erase(place)
+	if _heard.get("who") == place:
+		_heard = {}
+	return "The customer leaves."
+
+
+# What you read and see
+
+# What you've read and heard before this sentence is over now.
+func _forget_last_sentence() -> void:
+	_story = ""
+	_has_just_ordered = ""
+	_heard = {}
+
+
+func apply(changes: Array) -> Dictionary:
+	_forget_last_sentence()
+	var result: Dictionary = super(changes)
+	if not result["refused"].is_empty():
+		_story = result["refused"]
+	return result
+
+
+func apply_mistake() -> Dictionary:
+	_forget_last_sentence()
+	return super()
 
 
 # The correction of a sentence in another language is a translation, so they hardly have a word in common.
@@ -121,14 +410,23 @@ func counts_with_mistake(sentence: String, correction: String) -> bool:
 	return in_german.size() * 2 >= said.size()
 
 
-func line(result: Dictionary, _had_mistake: bool) -> String:
-	return "You stay where you are." if result.get("done", []).is_empty() else PLACES[_at]["line"]
+func line(_result: Dictionary, _had_mistake: bool) -> String:
+	return "You stay where you are." if _story.is_empty() else _story
+
+
+# Or you could read who ordered what, on a wide screen.
+func keeps_text() -> bool:
+	return false
 
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
 	lines.append("The player is at work in a restaurant. All the tables are in one row. The menu hangs on the wall behind the first one, and the last one is next to the kitchen.")
 	lines.append(PLACES[_at]["line"].replace("You're", "The player is"))
+	if not _in_hand.is_empty():
+		lines.append("The player is holding the %s." % _in_hand["food"])
+	if not _ready_food().is_empty():
+		lines.append("Ready in the kitchen: %s." % ", ".join(_ready_food()))
 	return lines
 
 
@@ -140,10 +438,40 @@ func where_you_are() -> Rect2:
 	return Rect2(_heimatlos_at() + HEIMATLOS.position, HEIMATLOS.size)
 
 
+func heard() -> Dictionary:
+	if _heard.is_empty():
+		return {}
+	var start: Vector2 = PLACES[_heard["who"]]["table"] + TO_CUSTOMER
+	return { "says": _heard["says"], "at": Rect2(start + CUSTOMER.position, CUSTOMER.size) }
+
+
 func _heimatlos_at() -> Vector2:
 	return PLACES[_at]["table"] + TO_HEIMATLOS if PLACES[_at].has("table") else IN_KITCHEN
 
 
 func draw() -> void:
-	$Heimatlos.frame = _eyes_column()
+	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _in_hand.is_empty() else 1)
 	$Heimatlos.position = _heimatlos_at()
+	_clear($InHand)
+	if not _in_hand.is_empty():
+		_put_plate($InHand, _in_hand["food"], _heimatlos_at() + IN_HAND)
+
+	_clear($Customers)
+	_clear($Plates)
+	for place: String in _customers:
+		var customer: Dictionary = _customers[place]
+		var person: Person = Person.new()
+		person.position = PLACES[place]["table"] + TO_CUSTOMER
+		$Customers.add_child(person)
+		person.show_at_table(customer["person"])
+		if customer["state"] == "eating":
+			_put_plate($Plates, customer["order"], PLACES[place]["table"] + TO_PLATE)
+	var ready: Array = _dishes.filter(_is_ready)
+	for i: int in mini(ready.size(), READY_AT.size()):
+		_put_plate($Plates, ready[i]["food"], READY_AT[i])
+
+
+# "at" is the middle of it, at the bottom.
+func _put_plate(parent: Node2D, food: String, at: Vector2) -> void:
+	_stand(parent, plate, at)
+	_stand(parent, load("res://heimatlos/images/%s.png" % FOODS[food]["picture"]), at - Vector2(0, plate.get_height()))

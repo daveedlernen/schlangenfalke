@@ -151,6 +151,11 @@ func pass_time(_seconds: float) -> void:
 	pass
 
 
+# Whether time passes here even though there's no timer to see.
+func time_goes_on() -> bool:
+	return false
+
+
 # Where you are in the picture, for the popup next to you and the speech bubble over you.
 func where_you_are() -> Rect2:
 	return Rect2()
@@ -168,6 +173,17 @@ func start_turn() -> void:
 # Whether what you say shows up in a speech bubble.
 func has_speech_bubble() -> bool:
 	return false
+
+
+# What someone else says to you, in a speech bubble over them until you say something: { "says", "at" }. "at" is
+# where they are in the picture. When nobody does, it's {}.
+func heard() -> Dictionary:
+	return {}
+
+
+# Whether what you've read before stays there, above the newest text. Only a wide screen has room for that.
+func keeps_text() -> bool:
+	return true
 
 
 # Whether you're doing something against the clock. Then there's less to read and to look at,

@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" path="res://heimatlos/images/restaurant.png" id="restaurant"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/round_table.png" id="round_table"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/chair.png" id="chair"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/plate.png" id="plate"]
 [ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_waiter.png" id="heimatlos"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_sneakers.wav" id="sneakers"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_hard_heels.wav" id="hard_heels"]
@@ -11,13 +12,25 @@
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_pixel_steps.wav" id="pixel_steps"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_squeaky_soles.wav" id="squeaky_soles"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_slippers.wav" id="slippers"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_two_notes_up.wav" id="two_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_three_notes_up.wav" id="three_notes_up"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_coin_in_the_till.wav" id="coin_in_the_till"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/right_soft_bell.wav" id="soft_bell"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_one_low_note.wav" id="one_low_note"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_two_notes_down.wav" id="two_notes_down"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_dull_thud.wav" id="dull_thud"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_short_buzzer.wav" id="short_buzzer"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/wrong_confused_hum.wav" id="confused_hum"]
 
 [node name="Waiter" type="Node2D"]
 texture_filter = 1
 script = ExtResource("script")
 table = ExtResource("round_table")
 chair = ExtResource("chair")
+plate = ExtResource("plate")
 footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
+right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("coin_in_the_till")])
+wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
 view_wide = Rect2(-10, -5, 117, 89)
 view_tall = Rect2(-10, -28, 117, 120)
 
@@ -28,10 +41,22 @@ centered = false
 
 [node name="Tables" type="Node2D" parent="."]
 
+[node name="Customers" type="Node2D" parent="."]
+
+[node name="Plates" type="Node2D" parent="."]
+
 [node name="Heimatlos" type="Sprite2D" parent="."]
 position = Vector2(61, 24)
 texture = ExtResource("heimatlos")
 centered = false
 hframes = 2
+vframes = 2
+
+[node name="InHand" type="Node2D" parent="."]
 
 [node name="FootstepSound" type="AudioStreamPlayer" parent="."]
+
+[node name="BellSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("soft_bell")
+
+[node name="Sound" type="AudioStreamPlayer" parent="."]

@@ -216,10 +216,12 @@ func _place_help() -> void:
 		popup.layout(false, Rect2(0, picture.size.y, size.x, size.y - picture.size.y), size.y - phrases.end.y - popup.MARGIN / 2)
 
 
-# Over your head, and between the buttons. If you're below the one with the rulebook, it's only over your head.
+# Over your head or over someone else's, and between the buttons. If they're below the one with the rulebook, it's
+# only over their head.
 func place_bubble() -> void:
-	var you: Rect2 = _where_you_are()
-	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
+	var heard: Dictionary = {} if screen.busy else scene.heard()
+	var who: Rect2 = _where_you_are() if heard.is_empty() else _in_picture(heard["at"])
+	var head: Vector2 = Vector2(who.get_center().x, who.position.y)
 	var margin: float = bubble.MARGIN
 	var left: float = rulebook.button.position.x + rulebook.button.size.x + margin
 	if head.x < left:
@@ -232,5 +234,9 @@ func _phrases_button() -> Rect2:
 
 
 func _where_you_are() -> Rect2:
-	var you: Rect2 = scene.where_you_are()
-	return Rect2(scene.position + you.position * scene.scale, you.size * scene.scale)
+	return _in_picture(scene.where_you_are())
+
+
+# From the place to the screen.
+func _in_picture(part: Rect2) -> Rect2:
+	return Rect2(scene.position + part.position * scene.scale, part.size * scene.scale)

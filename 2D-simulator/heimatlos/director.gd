@@ -335,6 +335,11 @@ func add(new_line: String) -> void:
 	screen.add_line(new_line)
 
 
+# Something happens around you. It doesn't need a sequence, and it doesn't stop what you're doing.
+func news(new_line: String) -> void:
+	screen.show_news(new_line)
+
+
 # Until you know about your money, it isn't on the strip. Then it blinks before it stays.
 func hide_money() -> void:
 	status.has_money = false

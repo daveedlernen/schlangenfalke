@@ -189,7 +189,8 @@ def shopping_bag():   # purple isn't the color of a gender here, so it stays the
 # It's seen from further away than the other rooms, so that three tables and the kitchen fit on a phone. The people are as big
 # as everywhere else, so the furniture is small. The light in the kitchen and the tablecloths have their own colors, and the
 # rest is in GRAYS.
-RESTAURANT={**GRAYS,'o':'a48d98','v':'b39ea5','y':'917b8c','q':'97818f','u':'8c7686','p':'806a80','g':'d3bd86','T':'e4ddec','t':'c3b8d2','h':'614f78'}
+RESTAURANT={**GRAYS,'o':'a48d98','v':'b39ea5','y':'917b8c','q':'97818f','u':'8c7686','p':'806a80','g':'d3bd86','T':'e4ddec','t':'c3b8d2','h':'614f78',
+ 'e':'9bb866','E':'5f8a42','i':'cc4a33'}
 def restaurant_():
     g=walls(-8,53)
     # the menu on the wall
@@ -275,6 +276,23 @@ def in_apron(d):   # for someone who looks to the right
     return d
 def waiter(t):
     g=G();d=in_apron(turn(side__(t,arm=None)));shadow(g,d,0,0);draw(g,d,0,0);return g
+def with_plate(t):   # the plate is its own picture, and stands on the hand
+    return waiter(t).box(16,19,18,19,'#').box(19,19,20,19,'X')
+def plate():
+    return G().put('xXXXXXXXXXXXXXXXx\n..xxxxxxxxxxxxx',0,0)
+def salad():   # in the same bowl as the soup
+    return G().put('''
+....EeeE.Ee....
+..EeEiieEeEeE..
+.AeEeiiEeeieEA.
+AXEeeEeEEeiiEXA
+AXXEeeEieeEeXXA
+AxXXXXXXXXXXXxA
+AxXXXXXXXXXXXxA
+.AxxXXXXXXXxxA.
+..AxxxxxxxxxA..
+...AAAAAAAAA...
+''',0,0)
 # --- the store -------------------------------------------------------------------------------------------
 SHELVES=(15,33,52)   # the rows with the food's feet
 def store_():
@@ -435,7 +453,7 @@ def end_():
             if k=='Y':g.box(46+x,43+y,46+x,43+y,k)
     g.put('.........##\n........##.\n#########..\n########...',56,53);return g
 HOME_BOX,LIVING_BOX,SHOP_BOX,TABLE_BOX,SEAT_BOX=(36,22,83,61),(36,16,67,61),(0,23,25,61),(37,18,56,45),(4,23,28,61)
-WAITER_BOX=(3,0,18,33)
+WAITER_BOX=(3,0,20,33)
 def everything():
     room_(kitchen_(True),GRAYS,'kitchen_day');room_(kitchen_(False),GRAYS,'kitchen_night')
     for n,o in(('fridge_open',True),('fridge_closed',False)):save(picture(fridge(o),GRAYS,*FRIDGE),n)
@@ -452,7 +470,8 @@ def everything():
     save(picture(big_basket('handle'),GRAYS,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),GRAYS,0,0,23,7),'big_basket')
     room_(cafeteria_(),GRAYS,'cafeteria');sheet([at_table(True),at_table(False)],GRAYS,TABLE_BOX,'heimatlos_cafeteria')
     save(picture(soup(),GRAYS,0,0,14,9),'soup');people_front()
-    room_(restaurant_(),RESTAURANT,'restaurant');sheet([waiter],RESTAURANT,WAITER_BOX,'heimatlos_waiter')
+    room_(restaurant_(),RESTAURANT,'restaurant');sheet([waiter,with_plate],RESTAURANT,WAITER_BOX,'heimatlos_waiter')
+    save(picture(plate(),RESTAURANT,0,0,16,1),'plate');save(picture(salad(),RESTAURANT,0,0,14,9),'salad')
     save(picture(chair(),RESTAURANT,0,0,13,9),'chair');save(picture(round_table(),RESTAURANT,0,0,25,20),'round_table')
     room_(interview_(),GRAYS,'interview');sheet([seated_(True),seated_(False)],GRAYS,SEAT_BOX,'heimatlos_interview')
     for n,f in(('cell',cell_),('office',office_)):
