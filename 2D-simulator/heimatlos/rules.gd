@@ -5,8 +5,8 @@ class_name Rules
 #   3  and extra money for a compliment for whoever wears a hat, coming in or leaving, like "Super Hut!"
 #   4  and for whoever wears one certain thing, like "Schöner Rucksack!"
 # Any hello and any goodbye is right, whatever someone wears. A compliment has to be one of the
-# ways() to say it, alone or with a hello or a goodbye. If you know some German, it can also be one of
-# your own that names the thing, see names_thing_of().
+# ways() to say it or one of your own that names the thing, see names_thing_of(), alone or with a hello
+# or a goodbye.
 #
 # Which thing that is, is by chance, and it stays the same for a whole life, see roll(). So
 # this file has no rules for a life itself. Run.life["rules"] has them.
@@ -45,7 +45,7 @@ const ITEM_WAYS: Dictionary = {
 # What you can call these things in a compliment of your own. A longer word for one ends like this too,
 # like "Baskenmütze" or "Handtasche".
 const NAMES: Dictionary = {
-	"hat": ["Hut", "Mütze", "Kappe"], "backpack": ["Rucksack"], "handbag": ["Tasche"], "skateboard": ["Skateboard"],
+	"hat": ["Hut", "Mütze", "Kappe", "Cap", "Barett", "Melone"], "backpack": ["Rucksack"], "handbag": ["Tasche"], "skateboard": ["Board"],
 }
 
 # What you read in a tutorial if you know some German.

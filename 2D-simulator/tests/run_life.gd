@@ -800,7 +800,7 @@ func _test_levels() -> void:
 	var from_llm: Array = [{ "node": "customer", "to": "compliment" }]
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = ["bowler"]
-	var understood: Array = ["Super, Hut!", "toller hut", "Ich liebe deinen Hut.", "Hallo, super Hut!", "Hallo!", "Super Melone!", "Tschüss, super Hut!", "Super Hut?", "Hallo?"].map(func(sentence: String) -> Array:
+	var understood: Array = ["Super, Hut!", "toller hut", "Ich liebe deinen Hut.", "Hallo, super Hut!", "Hallo!", "Super Brille!", "Tschüss, super Hut!", "Super Hut?", "Hallo?"].map(func(sentence: String) -> Array:
 		return place.understand(sentence, from_llm).map(func(change: Dictionary) -> String: return change["to"]))
 	_check("the game decides what's the right thing", understood, [["compliment"], ["compliment"], ["compliment"], ["compliment"], ["hello"], [], [], ["compliment"], ["hello"]])
 	_check("however it's punctuated", ["Super, Hut.", "Super. Hut!", "super hut", "super hut?"].map(place.forgives), [true, true, true, true])
@@ -825,6 +825,7 @@ func _test_levels() -> void:
 	run.life["person"] = _customer("arrives")
 	run.life["person"]["wears"] = ["backpack"]
 	_check("the right words, however punctuated", ["Schöner Rucksack!", "ich liebe, deinen rucksack.", "Schoener Rucksack", "Schöne Rucksack!", "Super, Hut!"].map(place.forgives), [true, true, true, false, false])
+	_test_your_own_words()
 	_check("they're in the list too", _ways()[-1], ["Schöner Rucksack!", "Toller Rucksack!", "Ich liebe deinen Rucksack!"])
 	_check("nothing for a choker anymore", "compliment" in _right_for("arrives", ["choker"]), false)
 	var others: Dictionary = {}
@@ -841,6 +842,33 @@ func _test_levels() -> void:
 		var item: String = rules.roll()["item"]
 		is_fair[load("res://heimatlos/person.gd").THINGS[item]["article"]] = not item in rules.HATS
 	_check("the thing is never a hat and can be of any gender", [is_fair.size(), false in is_fair.values()], [3, false])
+
+
+# What isn't in the list counts too, whether you know some German or not, and also in a tutorial. The LLM
+# tells whether it's something nice.
+func _test_your_own_words() -> void:
+	var nice: Array = [{ "node": "customer", "to": "compliment" }]
+	var lesson: Dictionary = place._lesson
+	var thing: Array = run.life["person"]["wears"]
+	var counts: Callable = func(sentence: String, means: Array) -> bool:
+		return place.understand(sentence, means).any(func(change: Dictionary) -> bool: return place._fits(change["to"]))
+	_check("the LLM knows what they wear", place.describe()[-1], "The customer wears or carries: Rucksack.")
+	for with_german: bool in [false, true]:
+		run.life["knows_german"] = with_german
+		for in_tutorial: bool in [false, true]:
+			place._lesson = { "text": "" } if in_tutorial else {}
+			var name: String = "%s German%s: " % ["some" if with_german else "no", ", in a tutorial" if in_tutorial else ""]
+			run.life["person"]["wears"] = ["backpack"]
+			_check(name + "your own compliments", ["Ich mag deinen Rucksack.", "Dein Rucksack ist schön!", "Hallo, ich mag deinen Rucksack!"].map(counts.bind(nice)), [true, true, true])
+			_check(name + "but not for something else, or with a goodbye", ["Ich mag deinen Hut.", "Tschüss, ich mag deinen Rucksack!"].map(counts.bind(nice)), [false, false])
+			_check(name + "and only if it's nice", counts.call("Ich hasse deinen Rucksack.", []), false)
+			run.life["person"]["wears"] = ["baseball_cap"]
+			_check(name + "other words for a hat", ["Coole Cap!", "Ich mag deine Mütze."].map(counts.bind(nice)), [true, true])
+			run.life["person"]["wears"] = []
+			_check(name + "your own hello", counts.call("Hallöchen!", [{ "node": "customer", "to": "hello" }]), true)
+	run.life["knows_german"] = false
+	run.life["person"]["wears"] = thing
+	place._lesson = lesson
 
 
 # Whether people who leave come up with and without one of these.

@@ -125,7 +125,7 @@ func _blank_day() -> Dictionary:
 
 
 # Whether you know some German. Without any, you read off everything you say for the first time. With
-# some, the game's texts only tell you what to do, and more of your own German counts.
+# some, the game's texts only tell you what to do. Your own German counts either way.
 func knows_german() -> bool:
 	return life["knows_german"]
 
