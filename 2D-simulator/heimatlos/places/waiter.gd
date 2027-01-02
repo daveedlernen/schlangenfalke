@@ -17,7 +17,7 @@ extends "res://heimatlos/places/work.gd"
 # to the kitchen.
 #
 # Food that gets old, and food for the wrong customer, costs you the tip or even money. When the time is up, the
-# shift is over right away, see end_of_shift() in work.gd. For now there's only one level.
+# shift is over right away, see end_of_shift() in work.gd. Every shift is the next one of the LEVELS.
 
 # Where you can go. For another table, add it here:
 #   table   where it stands in the picture: the middle of its feet. The kitchen doesn't have one
@@ -76,16 +76,22 @@ const LOOKS_GOOD: String = "Oh, das sieht gut aus!"
 # In seconds: how long food can stand in the kitchen until it's old, and until the cook throws it out.
 const GETS_OLD: float = 10
 const THROWN_OUT: float = 20
-# When the first customer comes, and how long it takes until the next one does. Without a free table, nobody comes
-# this time.
-const FIRST_CUSTOMER: float = 2
-const NEXT_CUSTOMER: float = 10
+# The levels of your first shifts, from level 1 on. Every shift after these is like the last one.
+#   seconds   how long the next customer waits for the last one who came. If that one is done before, the next one
+#             comes right away. INF is for always waiting until then
+#   most      how many there can be at once. Whoever has their food doesn't count
+const LEVELS: Array[Dictionary] = [
+	{ "seconds": INF, "most": 1 },
+	{ "seconds": 60.0, "most": 2 },
+	{ "seconds": 30.0, "most": 3 },
+	{ "seconds": 30.0, "most": 3 },
+]
+# How long "right away" is, also for the first customer.
+const RIGHT_AWAY: float = 2
 # How long someone eats.
 const EATING: float = 5
 # How long Heimatlos looks at the kitchen for an order.
 const ORDERING: float = 3
-# How many customers there can be at once.
-const MOST_CUSTOMERS: int = 3
 # How likely it is that someone eats what they didn't order.
 const EATS_ANYTHING: float = 0.5
 
@@ -98,9 +104,10 @@ const TO_CHAIR: Vector2 = Vector2(0, -25)
 const TO_CUSTOMER: Vector2 = Vector2(0, -22)
 const TO_PLATE: Vector2 = Vector2(0, -17)
 const TO_HEIMATLOS: Vector2 = Vector2(-20, -6)
-# Where Heimatlos's feet are in the kitchen, and where the first plates stand. There's no room for more.
+# Where Heimatlos's feet are in the kitchen, and where the first plates stand. There's no room for more. The first
+# one is between Heimatlos and whoever sits at the table on the right, so you can always see it from the kitchen.
 const IN_KITCHEN: Vector2 = Vector2(70, 62)
-const READY_AT: Array[Vector2] = [Vector2(100, 47), Vector2(88, 47), Vector2(113, 47)]
+const READY_AT: Array[Vector2] = [Vector2(87, 47), Vector2(113, 47), Vector2(100, 47)]
 # The rows in Heimatlos's picture.
 enum Pose { AT_TABLE, WITH_PLATE, TO_YOU, TO_KITCHEN }
 # In each of them: where the feet are, where the plate in the hand is, and everything but the shadow.
@@ -143,7 +150,9 @@ var _customers: Dictionary = {}
 var _dishes: Array[Dictionary] = []
 # The one you're holding, or {}. It gets old in your hands too.
 var _in_hand: Dictionary = {}
-var _until_customer: float = FIRST_CUSTOMER
+# The last one who came, and how long it takes until the next one does.
+var _newest: Dictionary = {}
+var _until_customer: float = RIGHT_AWAY
 # For the end of the shift: how many got their food, how many of them gave you a tip, and how much food nobody paid for.
 var _served: int = 0
 var _tips: int = 0
@@ -313,6 +322,13 @@ func _let_eat(customer: Dictionary) -> void:
 	customer["food"] = _in_hand["food"]
 	customer["seconds"] = EATING
 	_in_hand = {}
+	_is_done(customer)
+
+
+# They don't need you anymore. If it was the last one who came, nobody has to wait for the next one.
+func _is_done(customer: Dictionary) -> void:
+	if is_same(customer, _newest):
+		_until_customer = minf(_until_customer, RIGHT_AWAY)
 
 
 # They send it back, and you still have it. Or they eat it, and then you pay for it, and whoever ordered it walks out.
@@ -330,6 +346,7 @@ func _bring_wrong_food(customer: Dictionary) -> void:
 	_story = "The customer didn't order the %s, but eats it. It comes out of your paycheck." % food
 	for place: String in _customers.keys():
 		if _customers[place]["state"] == "waiting" and _customers[place]["order"] == food:
+			_is_done(_customers[place])
 			_customers.erase(place)
 			_story += " Whoever ordered it, at %s, gets mad and walks out." % PLACES[place]["name"]
 			return
@@ -402,7 +419,7 @@ func pass_time(seconds: float) -> void:
 		shift_over.emit()
 		return
 	var news: PackedStringArray = []
-	var has_room: bool = _customers.size() < MOST_CUSTOMERS   # from before, so nobody sits down right when someone leaves
+	var has_room: bool = _has_room()   # from before, so nobody sits down right when someone leaves
 	for dish: Dictionary in _dishes.duplicate():
 		news.append_array(_wait_with(dish, seconds))
 	if not _in_hand.is_empty():
@@ -413,10 +430,8 @@ func pass_time(seconds: float) -> void:
 			if _customers[place]["seconds"] <= 0:
 				news.append(_let_go(place))
 	_until_customer -= seconds
-	if _until_customer <= 0:
-		_until_customer += NEXT_CUSTOMER
-		if has_room:
-			news.append(_seat_customer())
+	if _until_customer <= 0 and has_room:
+		news.append(_seat_customer())
 	if _is_ordering():
 		_still_ordering -= seconds
 		if _still_ordering <= 0:
@@ -476,11 +491,25 @@ func _wait_with(dish: Dictionary, seconds: float) -> PackedStringArray:
 	return []
 
 
-func _seat_customer() -> String:
-	var free: Array = PLACES.keys().filter(func(place: String) -> bool:
+func _level() -> Dictionary:
+	return LEVELS[clampi(Run.life["shifts"], 1, LEVELS.size()) - 1]
+
+
+func _has_room() -> bool:
+	var need_you: Array = _customers.values().filter(func(customer: Dictionary) -> bool: return customer["state"] != "eating")
+	return need_you.size() < _level()["most"] and not _free_tables().is_empty()
+
+
+func _free_tables() -> Array:
+	return PLACES.keys().filter(func(place: String) -> bool:
 		return PLACES[place].has("table") and not _customers.has(place))
-	var place: String = free.pick_random()
+
+
+func _seat_customer() -> String:
+	var place: String = _free_tables().pick_random()
 	_customers[place] = { "person": Person.roll(), "order": FOODS.keys().pick_random(), "state": "new", "has_tip": true, "food": "", "seconds": 0.0 }
+	_newest = _customers[place]
+	_until_customer = _level()["seconds"]
 	return "A customer sits down at %s." % PLACES[place]["name"]
 
 
@@ -614,6 +643,7 @@ func draw() -> void:
 	if not _in_hand.is_empty():
 		_put_plate($InHand, _in_hand["food"], _heimatlos_at() + (PLATE - FEET) * _people_scale())
 
+	_clear($Counter)
 	_clear($Customers)
 	_clear($Plates)
 	for place: String in _customers:
@@ -626,7 +656,7 @@ func draw() -> void:
 			_put_plate($Plates, customer["food"], PLACES[place]["table"] + TO_PLATE)
 	var ready: Array = _dishes.filter(_is_ready)
 	for i: int in mini(ready.size(), READY_AT.size()):
-		_put_plate($Plates, ready[i]["food"], READY_AT[i])
+		_put_plate($Counter, ready[i]["food"], READY_AT[i])
 
 
 # "at" is the middle of it, at the bottom.

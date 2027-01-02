@@ -5,7 +5,7 @@ extends RefCounted
 # The list is a card on the main menu of every page except /main/.
 
 # What's being worked on right now. It's the big card at the top, with a picture.
-const FEATURED: String = "Waiter, easy"
+const FEATURED: String = "Waiter, level 1"
 
 # What each one starts with:
 #   job      one of the JOBS in life_scene.gd, if it isn't the greeter
@@ -22,7 +22,10 @@ const SCENES: Dictionary = {
 	"Greeter, level 2": { "goes": ["work"], "life": { "used": 4 } },
 	"Greeter, level 3": { "goes": ["work", "cafeteria", "work"], "today": { "soup": true } },
 	"Greeter, level 4": { "goes": ["work", "cafeteria", "work"], "life": { "used": 4 }, "today": { "soup": true } },
-	"Waiter, easy": { "job": "waiter", "goes": ["work"], "picture": "small_waiter" },
+	"Waiter, level 1": { "job": "waiter", "goes": ["work"], "picture": "small_waiter" },
+	"Waiter, level 2": { "job": "waiter", "goes": ["work", "cafeteria", "work"], "today": { "soup": true } },
+	"Waiter, level 3": { "job": "waiter", "goes": ["work"], "life": { "day": 2, "shifts": 3 } },
+	"Waiter, level 4": { "job": "waiter", "goes": ["work", "cafeteria", "work"], "life": { "day": 2, "shifts": 4 }, "today": { "soup": true } },
 	"Waiter, normal": { "job": "waiter", "goes": ["work"], "life": { "knows_german": true } },
 	"Cafeteria": { "goes": ["work", "cafeteria"] },
 	"Store": { "goes": ["work", "cafeteria", "work", "store"], "life": { "money": 15 } },

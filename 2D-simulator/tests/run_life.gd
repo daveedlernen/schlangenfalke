@@ -159,6 +159,7 @@ func _start() -> void:
 	_test_waiter_mistakes()
 	_test_waiter_poses()
 	_test_waiter_shift()
+	_test_waiter_levels()
 	_test_waiter_wrong_table()
 	await _test_waiter_on_screen()
 	await _test_waiter_shift_on_screen()
@@ -823,13 +824,14 @@ func _test_waiter_round() -> void:
 	_check("in the kitchen the cook does", _say_all(["player goes_to_kitchen", "cook makes_fish"]), "The cook starts on the fish.")
 	_check("it takes some time", _say_all(["player takes_fish"]), "The fish isn't ready yet.")
 	_check("then the bell rings", _wait(12), "A bell rings. The fish is ready.")
-	_check("and it's in the kitchen and in the list", [place.get_node("Plates").get_child_count(), "Take the fish" in _list()], [2, true])
+	_check("and it's in the kitchen and in the list", [place.get_node("Counter").get_child_count(), "Take the fish" in _list()], [2, true])
+	_check("behind whoever sits in front of it", place.get_node("Counter").get_index() < place.get_node("Customers").get_index(), true)
 	_check("without taking it, you go there with empty hands", _walk(["table_left"]), "You come with empty hands. The customer is still waiting.")
 	_check("and nothing is taken away from the kitchen", _say_all(["player takes_fish", "player goes_to_table_left"]), "You come with empty hands. The customer is still waiting.")
 	_walk(["kitchen"])
 	_check("you take it", [_say_all(["player takes_fish"]), place.get_node("InHand").get_child_count(), place.get_node("Heimatlos").frame_coords.y], ["You take the fish.", 2, 1])
 	_check("and then the name of the table is enough", _walk(["table_left"]), "The customer takes the fish and gives you a tip.")
-	_check("they thank you, and eat", [place.heard()["says"] in place.THANKS, place.get_node("InHand").get_child_count(), place.get_node("Plates").get_child_count(), _walk(["table_left"])], [true, 0, 2, "The customer is still eating."])
+	_check("they thank you, and eat", [place.heard()["says"] in place.THANKS, place.get_node("InHand").get_child_count(), place.get_node("Counter").get_child_count(), place.get_node("Plates").get_child_count(), _walk(["table_left"])], [true, 0, 0, 2, "The customer is still eating."])
 	_check("then they leave", [_wait(5), place.get_node("Customers").get_child_count()], ["The customer leaves.", 0])
 
 	# All of it in one sentence.
@@ -938,6 +940,7 @@ func _only_customer(order: String) -> void:
 	while place._customers.get("table_left", {}).get("order") != order:
 		place._customers.clear()
 		director.steps = [place._seat_customer()]
+	place._newest = {}   # so nobody comes after them
 	place._until_customer = INF
 	place._draw_now()
 
@@ -958,22 +961,8 @@ func _test_waiter_shift() -> void:
 	_open_place()
 	_check("a waiter's shift starts with a popup", director.steps, ["popup: Your shift as a waiter", "Say in German where you want to go."])
 	_check("it takes 2 minutes, against the clock, without any rules to look up", [place.seconds_left(), place.is_timed(), place.rulebook()], [120.0, true, []])
-	var came: Array = []
-	var most: int = 0
-	for second: int in range(1, 51):
-		if "sits down" in _wait(1):
-			came.append(second)
-		most = maxi(most, place._customers.size())
-	_check("the first one comes after 2 seconds, then one every 10, until every table is taken", [came, most], [[2, 12, 22], 3])
-	_check("at three different tables", place._customers.size(), 3)
-	place._customers.erase("table_middle")
-	came = []
-	for second: int in range(51, 71):
-		if "sits down" in _wait(1):
-			came.append(second)
-	_check("once one is free, the next one comes at the next 10", came, [52])
-	_check("the time goes by", place.seconds_left(), 50.0)
-	place._customers["table_left"]["state"] = "waiting"
+	_wait(70)
+	_check("the time goes by", [place.seconds_left(), place._customers.size()], [50.0, 1])
 	place._dishes.append({ "food": "fish", "cooking": 1000.0, "standing": 0.0 })
 	place._in_hand = { "food": "soup", "cooking": 0.0, "standing": 0.0 }
 	place._served = 3
@@ -999,6 +988,93 @@ func _test_waiter_shift() -> void:
 	_skip_to("store")
 	_do("apple", "in_basket")
 	_check("then you can't buy anything", run.life["basket"], {})
+
+
+# When the next customer comes, on each level.
+func _test_waiter_levels() -> void:
+	_start_waiter_level(1)
+	_check("level 1: the first one comes after 2 seconds, and then nobody else", _came(100), [2])
+	_check("only once they have their food, 2 seconds later", [_feed_newest(), _came(10)], [5, [2]])
+	_check("whoever is still eating then leaves", place._customers.size(), 1)
+	_lose_newest()
+	_check("walking out counts too", _came(5), [2])
+
+	_start_waiter_level(2)
+	_check("level 2: if you're too slow, another one comes after 60 seconds", _came(70), [2, 62])
+	_check("but never a third one", [_came(45), place._customers.size()], [[], 2])
+	_start_waiter_level(2)
+	_came(40)
+	_check("if you're faster, they come right away", [_feed_newest(), _came(30)], [5, [2]])
+	_check("and the 60 seconds start again", _came(40), [32])
+	_start_waiter_level(2)
+	_came(65)
+	var first: Dictionary = place._customers.values().filter(func(customer: Dictionary) -> bool: return not is_same(customer, place._newest))[0]
+	_feed(first)
+	_check("nobody comes for someone who took too long, because the next one is already there", _came(50), [])
+
+	for level: int in [3, 4]:
+		_start_waiter_level(level)
+		_check("level %d: one comes every 30 seconds, until there are three" % level, [_came(110), place._customers.size()], [[2, 32, 62], 3])
+		_feed(place._customers.values()[0])
+		_check("then the next one comes as soon as a table is free", [_came(4), _came(3)], [[], [2]])
+
+	# Someone who's eating still has the table, but doesn't need you.
+	_start_waiter_level(2)
+	_came(62)
+	for customer: Dictionary in place._customers.values():
+		_feed(customer)
+	_check("two are eating, and someone sits down at the third table", [_came(3), place._customers.size()], [[2], 3])
+
+	_new_life(true, "waiter")
+	var levels: Array = []
+	for shift: int in 6:
+		run.life["shifts"] = shift
+		run.life["place"] = "home"
+		run.go("work")
+		_open_place()
+		levels.append(place.LEVELS.find(place._level()) + 1)
+	_check("every shift is the next level, and then it stays the same", levels, [1, 2, 3, 3, 3, 3])
+	_check("there are four of them", place.LEVELS.size(), 4)
+
+
+func _start_waiter_level(level: int) -> void:
+	_new_life(true, "waiter")
+	run.life["shifts"] = level - 1
+	run.go("work")
+	_open_place()
+
+
+# In which of the next seconds someone sits down.
+func _came(seconds: int) -> Array:
+	var result: Array = []
+	for second: int in range(1, seconds + 1):
+		if "sits down" in _wait(1):
+			result.append(second)
+	return result
+
+
+# Gives them what they ordered. Returns how long they'll eat.
+func _feed(customer: Dictionary) -> int:
+	customer["state"] = "waiting"
+	place._in_hand = { "food": customer["order"], "cooking": 0.0, "standing": 0.0 }
+	place._at = place._customers.find_key(customer)
+	place._come_to_table(customer)
+	return int(customer["seconds"])
+
+
+func _feed_newest() -> int:
+	return _feed(place._newest)
+
+
+# Someone else eats their food, so they walk out.
+func _lose_newest() -> void:
+	var newest: Dictionary = place._newest
+	newest["state"] = "waiting"
+	var other: Dictionary = { "person": newest["person"], "order": "", "state": "waiting", "has_tip": true, "food": "", "seconds": 0.0 }
+	place._customers[place._free_tables()[0]] = other
+	while other["state"] != "eating":
+		place._in_hand = { "food": newest["order"], "cooking": 0.0, "standing": 0.0 }
+		place._come_to_table(other)
 
 
 # The food for the wrong customer. Half of them eat it.
@@ -1110,7 +1186,6 @@ func _test_waiter_on_screen() -> void:
 	screen.scene._until_customer = 0
 	while screen.scene._customers.is_empty():
 		await process_frame
-	screen.scene._until_customer = INF
 	var where: String = screen.scene._customers.keys()[0]
 	_check(name + "someone sits down below what you've just read", [_all_read(screen)[-1], screen.bubble.visible], ["A customer sits down at %s." % screen.scene.PLACES[where]["name"], false])
 	_type(screen, "Ich komme!", [{ "node": "player", "to": "goes_to_" + where }])
@@ -2010,7 +2085,8 @@ func _test_debug() -> void:
 	_check("the debug list takes you everywhere", places, {
 		"Prison": "show_new_life", "Release form": "show_release", "Home, morning": "home 06:00",
 		"Greeter, level 1": "work 10:00", "Greeter, level 2": "work 10:00", "Greeter, level 3": "work 15:00",
-		"Greeter, level 4": "work 15:00", "Waiter, easy": "work 10:00", "Waiter, normal": "work 10:00",
+		"Greeter, level 4": "work 15:00", "Waiter, level 1": "work 10:00", "Waiter, level 2": "work 15:00",
+		"Waiter, level 3": "work 10:00", "Waiter, level 4": "work 15:00", "Waiter, normal": "work 10:00",
 		"Cafeteria": "cafeteria 14:00", "Store": "store 17:00",
 		"Home, evening": "home 18:00", "End of the day": "bed 18:00", "End of the life": "show_life_over",
 	})
@@ -2019,7 +2095,11 @@ func _test_debug() -> void:
 		debug.start("Greeter, level %d" % level)
 		return load("res://heimatlos/rules.gd").level())
 	_check("also to each level of the greeter", levels, [1, 2, 3, 4])
-	var jobs: Array = ["Greeter, level 1", "Waiter, easy", "Waiter, normal"].map(func(scene_name: String) -> Array:
+	levels = range(1, 5).map(func(level: int) -> int:
+		debug.start("Waiter, level %d" % level)
+		return run.life["shifts"])
+	_check("and of the waiter", levels, [1, 2, 3, 4])
+	var jobs: Array = ["Greeter, level 1", "Waiter, level 1", "Waiter, normal"].map(func(scene_name: String) -> Array:
 		debug.start(scene_name)
 		return [run.life["job"], run.knows_german()])
 	_check("and to both jobs, without any German and with some", jobs, [["greeter", false], ["waiter", false], ["waiter", true]])

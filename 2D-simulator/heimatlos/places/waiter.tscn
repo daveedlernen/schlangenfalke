@@ -39,6 +39,8 @@ position = Vector2(-112, -68)
 texture = ExtResource("restaurant")
 centered = false
 
+[node name="Counter" type="Node2D" parent="."]
+
 [node name="Tables" type="Node2D" parent="."]
 
 [node name="Customers" type="Node2D" parent="."]
