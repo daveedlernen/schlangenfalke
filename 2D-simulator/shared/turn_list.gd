@@ -43,11 +43,10 @@ func new_turn() -> VBoxContainer:
 
 
 # Takes away all turns, or all but this one.
-func clear(but: VBoxContainer = null) -> void:
+func clear() -> void:
 	for old: Control in turns.get_children():
-		if old != but:
-			turns.remove_child(old)
-			old.queue_free()
+		turns.remove_child(old)
+		old.queue_free()
 
 
 # "line" can have BBCode in it. For anything that was typed or written, use plain().

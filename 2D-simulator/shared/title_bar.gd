@@ -1,6 +1,6 @@
 class_name TitleBar
 extends Panel
-# The bar on top of a page, with its title. The Menu button is on top of it, see main.gd.
+# The bar on top of a page, with its title. The Menu button is on top of it, see settings_menu.gd.
 
 @onready var title: Label = $Title
 

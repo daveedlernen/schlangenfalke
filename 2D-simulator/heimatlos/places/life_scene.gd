@@ -1,8 +1,7 @@
 class_name LifeScene
 extends BaseScene
-# What home, work, the cafeteria, the store and the interview share. In scenes 1 to 3
-# whatever you say becomes true. Here you're in the scene yourself, and a sentence is
-# something you do.
+# What home, work, the cafeteria and the store share. In scenes 1 to 3 whatever you say becomes
+# true. Here you're in the scene yourself, and a sentence is something you do.
 #
 # So instead of rules about things, a place has deeds. Each one is something you can do
 # there:
@@ -13,12 +12,8 @@ extends BaseScene
 # type goes to the LLM.
 # Run knows everything that's true about the life, so a place keeps nothing itself.
 
-# Something happened without a sentence from you, and what_is_next() is what you read.
-signal went_on
-# There's something new to read first, in the popup from introduction(), and until then it doesn't
-# go on.
-signal stopped
-# The shift is over. end_shift() in life_screen.gd shows what comes of it, and that's when you're paid.
+# The shift is over, for whatever reason. end_of_shift() in work.gd shows what comes of it, and that's
+# when you're paid.
 signal shift_over
 
 # The part of a room that's always on a wide screen, the same for every place. A phone is
@@ -28,13 +23,11 @@ const WIDE: Rect2 = Rect2(-2, 1, 100, 62)
 
 const SCENES: Dictionary = {
 	"home": "res://heimatlos/places/home.tscn",
-	"work": "res://heimatlos/places/work.tscn",
 	"cafeteria": "res://heimatlos/places/cafeteria.tscn",
 	"store": "res://heimatlos/places/store.tscn",
-	"interview": "res://heimatlos/places/interview.tscn",
 }
-# What work looks like for the greeter.
-const GREETER: String = "res://heimatlos/places/greeter.tscn"
+# What work looks like for each job.
+const JOBS: Dictionary = { "greeter": "res://heimatlos/places/greeter.tscn" }
 const GOING: Dictionary = {
 	"home": {
 		"means": "goes home",
@@ -56,11 +49,6 @@ const GOING: Dictionary = {
 		"name": "Go shopping",
 		"says": ["Ich gehe einkaufen.", "Ich gehe in den Supermarkt.", "Ich muss einkaufen."],
 	},
-	"interview": {
-		"means": "goes to the job interview",
-		"name": "Go to the interview",
-		"says": ["Ich gehe zum Vorstellungsgespräch.", "Ich muss zum Vorstellungsgespräch."],
-	},
 	"bed": {
 		"means": "goes to bed or to sleep",
 		"name": "Go to bed",
@@ -70,17 +58,17 @@ const GOING: Dictionary = {
 # What the LLM picks for food that isn't there, so it doesn't pick something else instead.
 const OTHER_FOOD: String = "other_food"
 
-# Which one of the walls in palette.gd this place has. The guard's work doesn't have any yet.
+# Which one of the walls in palette.gd this place has.
 var walls: String = ""
 # Where the picture ends on the left and on the right. The screen fills this in.
 var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
-# How dark everything around the highlights() is, from 0 to 1.
+# How dark everything is around what stays bright, from 0 to 1.
 var dark: float = 0
 
+# Runs the scripted parts of a place, see director.gd. The screen fills this in too.
+var director: Node
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
-# Going somewhere and starting overtime don't take any time.
-var _is_free: bool = false
 # Whether you ate something with this sentence.
 var has_eaten: bool = false
 # Which place this is, see "place" in run.gd.
@@ -89,9 +77,7 @@ var _here: String = Run.life.get("place", "")
 
 # The place you're in now.
 static func file_now() -> String:
-	if Run.life["place"] == "work" and Run.life["job"] == "greeter":
-		return GREETER
-	return SCENES[Run.life["place"]]
+	return JOBS[Run.life["job"]] if Run.life["place"] == "work" else SCENES[Run.life["place"]]
 
 
 func _init() -> void:
@@ -115,7 +101,7 @@ func deeds() -> Array[Dictionary]:
 
 # What you can do right now, in the order you see it:
 #   name     what it is in English, like "Go to work"
-#   detail   what else is good to know, like "Starts at 10:00, 4 energy", or ""
+#   detail   what else is good to know, like "Starts at 10:00", or ""
 #   says     one to three ways to say it in German. "…" is for a word you have to know
 func phrases() -> Array[Dictionary]:
 	return []
@@ -130,21 +116,15 @@ func expected() -> PackedStringArray:
 	return result
 
 
-# What you read when you get there, and when you continue a saved life there.
+# You've just got here, or you continue a saved life here. If the place starts with a sequence, it runs it
+# now, see director.gd.
+func arrive() -> void:
+	pass
+
+
+# What you read then, if it doesn't.
 func opening() -> String:
 	return ""
-
-
-# What you read in a popup before you start with something here, like a shift: { "title",
-# "text" }. It can also have "rules" to show, see rules.gd, and what's on the "button" instead of
-# Start. Without anything to start, it's {}.
-func introduction() -> Dictionary:
-	return {}
-
-
-# You've hit Start in that popup.
-func begin() -> void:
-	pass
 
 
 # Whether there's anyone or anything to say something to. You can type while there isn't,
@@ -201,21 +181,17 @@ func read_rulebook() -> void:
 
 # Help for the first time you do something, next to the button with the rulebook or where that
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
-# everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
+# everything goes dark but that, what it's "about", the list with the phrases and what you answer with.
 # With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
 # "answer" for what you answer with, "phrases" for the list with the phrases, "phrasebook" for the same
-# with the highlights() bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
-# where it stays bright, "shortcut" for the first one in shortcuts(), or "health" for Next, with the bar
+# with what it's about bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
+# where it stays bright, "shortcut" for one of the shortcuts(), or "health" for Next, with the bar
 # with your health. The text for those last three is next to them. With "is_at_next", the text is at
 # Next. With "stays", it's still there while the list with the phrases is open. With "is_text_bright",
-# the text and the bar with your health stay bright too. Without any help, it's {}.
+# the text and the bar with your health stay bright too. Without any help, it's {}. While a sequence is
+# running, the director has the tip.
 func tip() -> Dictionary:
 	return {}
-
-
-# What a tip with something to say is about. It stays bright.
-func highlights() -> Array[CanvasItem]:
-	return []
 
 
 func set_dark(now_dark: float) -> void:
@@ -234,35 +210,15 @@ func new_phrase() -> String:
 	return ""
 
 
-# You've opened the list with the phrases.
-func read_phrases() -> void:
-	pass
-
-
-# What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
-# know better.
 # Whether what you said counts, even if the grammar check found something.
 func forgives(_sentence: String, _correction: String = "") -> bool:
 	return false
 
 
+# What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
+# know better.
 func understand(_sentence: String, changes: Array) -> Array:
 	return changes
-
-
-# Whether there's only something to read, like how your words went, and you hit Next to go on.
-func is_feedback() -> bool:
-	return not leads_to().is_empty()
-
-
-# Where Next takes you, once there's nothing left to do here. Otherwise it's "".
-func leads_to() -> String:
-	return ""
-
-
-# You've hit Next. Returns whether that was all, so no time passes and nothing else happens.
-func go_on() -> bool:
-	return false
 
 
 # Whether the time stands still for now, in a place that has a timer.
@@ -280,25 +236,9 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return ""
 
 
-# After shift_over: you're paid for the shift, and it takes health, see end_shift() in run.gd. Returns
-# what you read about it: { "rows", "earned" }, see sum_list.gd.
-func pay_out() -> Dictionary:
-	return {}
-
-
-# What you read once the shift has taken your health.
-func health_note() -> String:
-	return ""
-
-
 # What you read after that, like the next customer coming in.
 func what_is_next() -> String:
 	return ""
-
-
-# Whether you know about your money yet. Until then it isn't on the strip.
-func shows_money() -> bool:
-	return true
 
 
 # Where the arrows can take you, in a place with more than one room: -1 is the room on the left, and
@@ -307,7 +247,7 @@ func ways() -> Array[int]:
 	return []
 
 
-# You've tapped one of them. Returns what you read in the other room. It never takes any time.
+# You've tapped one of them. Returns what you read in the other room.
 func move(_way: int) -> String:
 	return ""
 
@@ -317,28 +257,10 @@ func walks(_way: int) -> bool:
 	return false
 
 
-# What you can tap in the picture to go somewhere, instead of saying it, like
-# [{ "at": Rect2(5, 11, 10, 12), "place": "work" }].
+# What you can tap in the picture: where it is, like Rect2(5, 11, 10, 12), which "thing" that is, and the
+# function that runs when you've "tapped" it.
 func shortcuts() -> Array[Dictionary]:
 	return []
-
-
-# What you still read for a moment when you've tapped one of them, before you go, or "".
-func vest_phrase() -> String:
-	return ""
-
-
-func set_speaking(_speaking: bool) -> void:
-	pass
-
-
-func parting_thought() -> String:
-	return ""
-
-
-# You've tapped one of them. Returns "" when you've gone there, and otherwise why not.
-func take_shortcut(place: String) -> String:
-	return _go(place)
 
 
 # The labels in the picture, like [{ "text": "Apfel $2", "at": Vector2(18, 29) }]. One can
@@ -378,22 +300,24 @@ func choice_lines() -> PackedStringArray:
 
 
 # Goes through the deeds in order. It stops at the first one that isn't possible, and
-# when you've gone somewhere else.
+# when you've gone somewhere else. "done" has the changes that did happen.
 func apply(changes: Array) -> Dictionary:
 	_news = []
-	_is_free = false
 	has_eaten = false
 	var refused: String = ""
+	var done: Array = []
 	var place: String = Run.life["place"]
 	for change: Dictionary in changes:
 		var deed: Dictionary = _find_deed(change)
 		if deed.is_empty():
 			continue
 		refused = deed["do"].call()
+		if refused.is_empty():
+			done.append(change)
 		if not refused.is_empty() or Run.life["place"] != place:
 			break
 	_draw_now()
-	return { "happened": _news.duplicate(), "revealed": [], "refused": refused }
+	return { "happened": _news.duplicate(), "revealed": [], "refused": refused, "done": done }
 
 
 # How the game reads what you said or typed, and what you see of it.
@@ -412,16 +336,8 @@ func sound_left() -> float:
 	return 0
 
 
-# Whether a sentence uses up time here.
-func takes_time() -> bool:
-	return not Run.has_schedule
-
-
-# The turn is over. Every sentence takes time, unless it only took you somewhere.
+# The turn is over.
 func finish_turn() -> void:
-	if not _is_free and takes_time():
-		Run.use_sentence()
-	_is_free = false
 	_draw_now()
 
 
@@ -440,15 +356,9 @@ func _phrase(phrase_name: String, says: Array, detail: String = "") -> Dictionar
 	return { "name": phrase_name, "detail": detail, "says": says }
 
 
-func _costs(what: String) -> String:
-	return "%d energy" % Run.cost(what) if Run.cost(what) > 0 else ""
-
-
 func _going_to(places: Array[String]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in places:
-		if place == "interview" and not Run.has_cashier:
-			continue
 		result.append(_deed("player", "goes_" + place, "the player " + GOING[place]["means"], _go.bind(place)))
 	return result
 
@@ -456,30 +366,17 @@ func _going_to(places: Array[String]) -> Array[Dictionary]:
 func _phrases_for_going_to(places: Array[String]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in places:
-		if _is_time_for(place):
+		if Run.why_not_go(place).is_empty():
 			result.append(_phrase(GOING[place]["name"], GOING[place]["says"], _about_going_to(place)))
 	return result
-
-
-# You can go to bed at any time, and to the cafeteria before it opens. The list only has
-# them once it's evening or time for lunch.
-func _is_time_for(place: String) -> bool:
-	var block: int = Run.life["block"]
-	if (place == "cafeteria" and block < Run.MIDDAY) or (place == "bed" and block < Run.EVENING):
-		return false
-	return Run.why_not_go(place).is_empty()
 
 
 func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
-		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
-	elif place == "interview":
-		about.append("Starts at 14:00")
+		about.append("Starts at 10:00")
 	elif place == "home" and Run.basket_total() > 0:
 		about.append("$%d for your basket" % Run.basket_total())
-	if Run.COSTS.has(place) and Run.cost(place) > 0:
-		about.append(_costs(place))
 	return ", ".join(about)
 
 
@@ -487,7 +384,6 @@ func _go(place: String) -> String:
 	var why_not: String = Run.why_not_go(place)
 	if why_not.is_empty():
 		Run.go(place)
-		_is_free = true
 	return why_not
 
 
@@ -507,19 +403,8 @@ func describe() -> PackedStringArray:
 	var gender: String = "non-binary" if life["gender"] == "nonbinary" else life["gender"]
 	return PackedStringArray([
 		"It's %s in the %s on day %d of the player's new life." % [Run.clock(), Run.BLOCKS[life["block"]], life["day"]],
-		"The player is %s, has $%d and works as a %s." % [gender + (" and " + _how_hungry() if Run.has_hunger else ""), life["money"], life["job"]],
+		"The player is %s, has $%d and works as a %s." % [gender, life["money"], life["job"]],
 	])
-
-
-# After eating, for the LLM.
-func _how_you_feel() -> String:
-	return "is %s now" % _how_hungry() if Run.has_hunger else "feels better now"
-
-
-func _how_hungry() -> String:
-	if Run.life["hunger"] > Run.HUNGRY:
-		return "very hungry"
-	return "a little hungry" if Run.life["hunger"] > 2 else "full"
 
 
 # The food in this place, for the LLM: "canned soup (die Suppe)".
@@ -531,11 +416,6 @@ func _in_both(item: String) -> String:
 # on the right.
 func _eyes_column() -> int:
 	return 1 if Run.life["eyes"] == 100 else 0
-
-
-# The guard doesn't have the red vest.
-func _has_vest() -> bool:
-	return Run.life["job"] != "guard"
 
 
 # Puts a picture of the food into the parent, standing on this point.

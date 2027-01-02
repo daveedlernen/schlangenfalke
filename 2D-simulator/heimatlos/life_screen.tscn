@@ -18,6 +18,9 @@
 [ext_resource type="Script" path="res://heimatlos/arrow_button.gd" id="16"]
 [ext_resource type="AudioStream" path="res://heimatlos/sounds/page_turn.wav" id="page_turn"]
 [ext_resource type="Script" path="res://heimatlos/darkness.gd" id="darkness"]
+[ext_resource type="Script" path="res://heimatlos/director.gd" id="director"]
+[ext_resource type="Script" path="res://heimatlos/life_layout.gd" id="life_layout"]
+[ext_resource type="Script" path="res://heimatlos/tags.gd" id="tags"]
 [ext_resource type="Shader" path="res://heimatlos/darkness.gdshader" id="darkness_shader"]
 
 [sub_resource type="ShaderMaterial" id="darkness"]
@@ -44,6 +47,7 @@ clip_contents = true
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
+script = ExtResource("tags")
 
 [node name="Darkness" type="ColorRect" parent="."]
 visible = false
@@ -174,3 +178,9 @@ script = ExtResource("15")
 
 [node name="PageTurn" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("page_turn")
+
+[node name="Director" type="Node" parent="."]
+script = ExtResource("director")
+
+[node name="LifeLayout" type="Node" parent="."]
+script = ExtResource("life_layout")

@@ -8,7 +8,7 @@ extends Control
 # You've said or typed it.
 signal passed
 
-const LIFE_SCREEN: GDScript = preload("res://heimatlos/life_screen.gd")
+const LIFE_LAYOUT: GDScript = preload("res://heimatlos/life_layout.gd")
 
 # What you say, by whether you know some German, and the language that the game listens for.
 const SENTENCES: Dictionary = { false: "Start Game", true: "Spiel starten" }
@@ -218,7 +218,7 @@ func layout(is_wide: bool) -> void:
 
 	var top: float
 	if has_big_button:
-		var height: float = clampf(roundf(size.y * BOTTOM_PART), LIFE_SCREEN.BOTTOM_HEIGHT, LIFE_SCREEN.TALLEST_BOTTOM)
+		var height: float = clampf(roundf(size.y * BOTTOM_PART), LIFE_LAYOUT.BOTTOM_HEIGHT, LIFE_LAYOUT.TALLEST_BOTTOM)
 		top = size.y - height
 		_layout_bottom(Rect2(0, top, size.x, height))
 	else:
@@ -236,7 +236,7 @@ func _layout_bottom(part: Rect2) -> void:
 	keyboard_button.size = Vector2(54, 48)
 	keyboard_button.position = Vector2(12, part.end.y - 60)
 	equalizer.position = part.position + Vector2(23.5, 20)
-	talk_button.size = Vector2.ONE * LIFE_SCREEN.BIG_BUTTON_SIZE
+	talk_button.size = Vector2.ONE * LIFE_LAYOUT.BIG_BUTTON_SIZE
 	talk_button.position = part.get_center() - Vector2(0, 5) - talk_button.size / 2
 
 

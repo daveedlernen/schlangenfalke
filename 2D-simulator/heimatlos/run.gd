@@ -1,96 +1,49 @@
 extends Node
-# The life you're in: the day, the clock, your money, your hunger, your energy, your
-# health and what you own. The numbers of the game are at the top of this file, except
-# for the food, which is in food.gd. Only this file changes a life. A place asks whether something is allowed, and then
-# tells this file that you did it.
+# The life you're in: the day, the clock, your money, your health and what you own. The numbers of
+# the game are at the top of this file, except for the food, which is in food.gd. Only this file
+# changes a life. A place asks whether something is allowed, and then tells this file that you did it.
 
 const BLOCKS: Array[String] = ["morning", "midday", "afternoon", "evening"]
+const MORNING: int = 0
 const MIDDAY: int = 1
 const AFTERNOON: int = 2
 const EVENING: int = 3
 
-# Every waking block lasts four hours, starting at 6:00. A sentence uses up 24
-# minutes, right or wrong.
-const SENTENCES: int = 10
-const MINUTES: int = 24
-const FIRST_HOUR: int = 6
-# With a schedule the time only depends on the place, and at home on whether you've been out yet.
-const MORNING_TIME: String = "06:00"
-const TIMES: Dictionary = {
-	"work": "10:00", "cafeteria": "14:00", "store": "15:00", "home": "18:00", "bed": "18:00",
-}
-# Where you go from each place, see next_place(). From home it's work in the morning and bed in the
-# evening.
-const NEXT: Dictionary = { "work": "cafeteria", "cafeteria": "store", "store": "home" }
-# As a greeter you go back to work after the cafeteria, and only then to the store.
-const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
-# The end of the midday block is lunch, or two more customers.
-const LUNCH_SENTENCES: int = 2
-# The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
+# Every day has the same stops, one after the other, and "block" is which of the BLOCKS that is. The
+# time only depends on where you are. After work and after lunch the day takes you to the next stop by
+# itself, and from home and from the store you say or tap that you go there.
+const DAY: Array[Dictionary] = [
+	{ "place": "home", "time": "06:00", "block": MORNING },
+	{ "place": "work", "time": "10:00", "block": MIDDAY },
+	{ "place": "cafeteria", "time": "14:00", "block": MIDDAY },
+	{ "place": "work", "time": "15:00", "block": MIDDAY },
+	{ "place": "store", "time": "17:00", "block": AFTERNOON },
+	{ "place": "home", "time": "18:00", "block": EVENING },
+	{ "place": "bed", "time": "18:00", "block": EVENING },
+]
+# A shift goes by in this many steps. In the first ones there can be another level after half of them.
+const SHIFT_STEPS: int = 8
+# The greeter's shift, in real seconds. Customers keep coming until it's over.
 const SHIFT_SECONDS: float = 120
 # The same for a shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
 const SHORT_SHIFT_SECONDS: float = 60
 
 const STIPEND: int = 2
-# What a customer who got the right words pays you.
-const WAGES: Dictionary = { "greeter": 1, "guard": 1, "cashier": 2 }
+# What a customer who got the right words pays you, for each job.
+const WAGES: Dictionary = { "greeter": 1 }
 # And what a compliment that fits brings the greeter on top of that.
 const EXTRA_WAGE: int = 1
 
-const START_HUNGER: int = 4
-const BLOCK_HUNGER: int = 2
-const NIGHT_HUNGER: int = 2
-const MAX_HUNGER: int = 10
-# Going to bed with more than this is a hungry night.
-const HUNGRY: int = 5
-
 const START_HEALTH: int = 4
 const MAX_HEALTH: int = 5
-const BASE_ENERGY: int = 4
-const MAX_ENERGY: int = 10
-const COSTS: Dictionary = {
-	"work": 4, "interview": 2, "store": 1, "cook": 1, "cat": 1, "book": 1, "ad": 1, "apply": 1,
-}
-
-const SOUP: int = 4
-# Every week, food costs $1 more and the soup fills you up 1 less.
-const WEEK: int = 7
-
-const ADS: int = 3
-const QUESTIONS: int = 8
-const RIGHT_ANSWERS: int = 6
 
 const SAVED_NAME: String = "heimatlos_life"
 const SAVED_FILE: String = "user://life.json"   # only used outside a browser
-
-const TOO_TIRED: String = "You're too tired for that today."
 
 # Empty when there's no life. new_life() shows what's in it.
 var life: Dictionary = {}
 # Off in the tests, so they don't touch your own life.
 var saves: bool = true
-# The job as a cashier is a placeholder, together with what leads to it: the job ads, the
-# application and the interview. All of it still works, but while this is off nobody gets there.
-var has_cashier: bool = false
-# Working through lunch. It still works too, but while this is off you can't pick it, because
-# it isn't an interesting choice yet.
-var has_overtime: bool = false
-# Every day is the same: home, work, cafeteria, work, store, home, bed. Once you've gone to work, the
-# day takes you to the next place by itself, and sentences take no time. While this is off you go
-# where you want, every sentence takes time, places have opening hours, and you can wait.
-var has_schedule: bool = true
-# Every week, food gets more expensive and the soup fills you up less, see WEEK.
-var has_weekly_prices: bool = false
-# The cat and the book cost energy and are good for your health. While this is off you can
-# still spend time with them, but it doesn't do anything.
-var has_comfort: bool = false
-# Work and most other things cost energy, and without enough of it you're too tired.
-var has_energy: bool = false
-# You get hungry during the day, and going to bed hungry takes 1 health. While this is off, every
-# shift as a greeter takes 1, and anything you eat gives 1 back.
-var has_hunger: bool = false
-# The job as a security guard. While this is off, everyone is a greeter.
-var has_guard: bool = false
 # Every new life has all the tutorials again. While this is off, each of them is only there once ever.
 var repeats_tips: bool = true
 # Whether the list with the phrases at home also has the book and the way to work. Both still work
@@ -112,51 +65,69 @@ func exists() -> bool:
 
 # "eyes" is 50 or 100. Without it, it's one that goes with the gender.
 func new_life(gender: String, job: String, stipend: bool, eyes: int = 0, with_german: bool = false) -> void:
-	life = {
-		"knows_german": with_german,   # what you picked in level_page.gd
-		"gender": gender,
-		"eyes": eyes if eyes > 0 else Person.eyes_of_heimatlos(gender),
-		"job": job,
-		"stipend": stipend,
+	life = _blank_life()
+	life["knows_german"] = with_german
+	life["gender"] = gender
+	life["eyes"] = eyes if eyes > 0 else Person.eyes_of_heimatlos(gender)
+	life["job"] = job
+	life["stipend"] = stipend
+	life["rules"] = Rules.roll()
+	# A life from the debug list always has all of them.
+	life["tips"] = [] if is_made_up or repeats_tips else Array(Settings.tips)
+	_wake_up()
+	save()
+
+
+# Everything that's in a life. A saved one needs all of it too, see _can_go_on().
+func _blank_life() -> Dictionary:
+	return {
+		"knows_german": false,   # what you picked in level_page.gd
+		"gender": "",
+		"eyes": 0,
+		"job": "",
+		"stipend": false,
 		"day": 0,
 		"block": 0,        # which of the BLOCKS it is
-		"used": 0,         # how many of its sentences are gone
-		"place": "home",   # or work, cafeteria, store, interview, bed
+		"used": 0,         # how many of the SHIFT_STEPS are over
+		"place": "home",   # one of the places in DAY
 		"money": 0,
-		"hunger": START_HUNGER,
-		"energy": 0,
 		"health": START_HEALTH,
 		"fridge": { "apple": 1 },
 		"fridge_open": true,
 		"pan": {},         # what's cooked and ready to eat
 		"stock": [],       # what the store has today
 		"basket": {},
-		"ads": 0,          # how many job ads you've read
-		"applied": false,
-		"asked": 0,        # how far the interview is
-		"right": 0,
-		"overtime": false,
 		"unpaid": 0,       # what you've earned in the shift that's going on, see end_shift()
 		"greeted": 0,      # how many customers that was
 		"compliments": 0,  # and how many of them paid extra
 		"shifts": 0,       # how many you've started
-		"rules": Rules.roll(),
-		# Which tips you don't need anymore. A life from the debug list always has all of them.
-		"tips": [] if is_made_up or repeats_tips else Array(Settings.tips),
+		"rules": {},       # see roll() in rules.gd
+		"tips": [],        # which ones you don't need anymore
 		"listed": [],      # the names of the phrases you've seen in the list
 		"looked_up": [],   # and of the ones you've clicked there
 		"person": {},      # who's in front of you at work
-		"today": {},
+		"today": _blank_day(),
 	}
-	_wake_up()
-	save()
+
+
+# What the page at the end of the day needs, and what you can only do once a day.
+func _blank_day() -> Dictionary:
+	return {
+		"money": 0,        # what you woke up with
+		"stipend": 0,
+		"earned": 0,
+		"bought": {},
+		"worked": false,
+		"soup": false,
+		"cat": false,
+		"book": false,
+	}
 
 
 # Whether you know some German. Without any, you read off everything you say for the first time. With
-# some, the game's texts only tell you what to do, and more of your own German counts. A life from
-# before you could pick that goes on without.
+# some, the game's texts only tell you what to do, and more of your own German counts.
 func knows_german() -> bool:
-	return life.get("knows_german", false)
+	return life["knows_german"]
 
 
 # What your health is called.
@@ -178,211 +149,69 @@ func back_to_your_life() -> void:
 
 func _wake_up() -> void:
 	var stipend: int = STIPEND if life["stipend"] else 0
-	# What the page at the end of the day needs, and what you can only do once a day.
-	life["today"] = {
-		"money": life["money"],
-		"stipend": stipend,
-		"earned": 0,
-		"bought": {},
-		"worked": false,
-		"soup": false,
-		"cat": false,
-		"book": false,
-	}
+	life["today"] = _blank_day()
+	life["today"]["money"] = life["money"]
+	life["today"]["stipend"] = stipend
 	life["day"] += 1
-	life["block"] = 0
+	life["block"] = MORNING
 	life["used"] = 0
 	life["place"] = "home"
 	life["fridge_open"] = true
-	life["overtime"] = false
 	life["stock"] = Food.pick_stock()
 	life["money"] += stipend
-	life["energy"] = mini(MAX_ENERGY, BASE_ENERGY + life["health"])
 
 
-# Time
+# The day
 
 func clock() -> String:
-	if has_schedule:
-		if _is_morning_at_home():
-			return MORNING_TIME
-		var times: Dictionary = TIMES.merged(SECOND_SHIFT_TIMES, true) if has_second_shift() else TIMES
-		return times.get(life["place"], "")
-	var minutes: int = (FIRST_HOUR + life["block"] * 4) * 60 + life["used"] * MINUTES
-	return "%02d:%02d" % [minutes / 60, minutes % 60]
+	return DAY[_stop()]["time"]
 
 
-func sentences_left() -> int:
-	return SENTENCES - life["used"]
+# Which of the stops in DAY you're at. You're at home and at work twice.
+func _stop() -> int:
+	var here: Array = range(DAY.size()).filter(func(i: int) -> bool: return DAY[i]["place"] == life["place"])
+	var is_second_time: bool = life["block"] == EVENING if life["place"] == "home" else life["today"].get("second_shift", false)
+	return here[-1] if is_second_time else here[0]
 
 
-func use_sentence() -> void:
-	life["used"] += 1
-	if sentences_left() <= 0:
-		next_block()
+# Where you can go from here. For now that's always one place, and none once you're in bed.
+func next_places() -> Array[String]:
+	var result: Array[String] = []
+	if _stop() + 1 < DAY.size():
+		result.append(DAY[_stop() + 1]["place"])
+	return result
 
-
-func _is_morning_at_home() -> bool:
-	return life["place"] == "home" and life["block"] == 0
-
-
-# The only place you can go to with a schedule.
-func next_place() -> String:
-	if life["place"] == "home":
-		return "work" if _is_morning_at_home() else "bed"
-	if life["place"] == "cafeteria" and _is_second_shift_next():
-		return "work"
-	if life["place"] == "work" and has_second_shift():
-		return "store"
-	return NEXT.get(life["place"], "home")
-
-
-# Whether you've started your second shift today.
-func has_second_shift() -> bool:
-	return life["today"].get("second_shift", false)
-
-
-func _is_second_shift_next() -> bool:
-	return (has_schedule and life["job"] == "greeter" and life["block"] == MIDDAY
-			and life["today"]["worked"] and not has_second_shift())
-
-
-# When the evening is over you're in bed, wherever you were.
-func next_block() -> void:
-	life["used"] = 0
-	_get_hungry(BLOCK_HUNGER)
-	if life["block"] == EVENING:
-		life["place"] = "bed"
-		return
-	life["block"] += 1
-	if life["block"] == EVENING and life["place"] != "home":
-		_come_home()
-
-
-func weeks() -> int:
-	if not has_weekly_prices:
-		return 0
-	return (life["day"] - 1) / WEEK
-
-
-func _get_hungry(amount: int) -> void:
-	if not has_hunger:
-		return
-	life["hunger"] = mini(MAX_HUNGER, life["hunger"] + amount)
-
-
-# Going places. This never uses up a sentence.
 
 func why_not_go(place: String) -> String:
-	if has_schedule:   # being too tired doesn't stop you, or you'd be stuck
-		return "" if place == next_place() else "You can't go there now."
-	var block: int = life["block"]
-	match place:
-		"work":
-			if life["today"]["worked"]:
-				return "You've already worked today."
-			if block > MIDDAY or (block == MIDDAY and sentences_left() <= LUNCH_SENTENCES):
-				return "It's too late. Your shift is from 10:00 to 14:00."
-		"cafeteria":
-			if block > MIDDAY:
-				return "The cafeteria only serves lunch, until 14:00."
-			if life["today"]["soup"]:
-				return "You've already had your soup today."
-		"store":
-			if block == 0:
-				return "The store isn't open yet. It opens at 10:00."
-			if block == EVENING:
-				return "The store is closed. It's open until 18:00."
-		"interview":
-			if not has_cashier or not life["applied"]:
-				return "Nobody has invited you to an interview."
-			if block > AFTERNOON or (block == AFTERNOON and sentences_left() < QUESTIONS):
-				return "It's too late. The interview was at 14:00."
-		"bed":
-			if life["place"] != "home":
-				return "Your bed is at home."
-	return why_not_spend(place) if COSTS.has(place) else ""
+	return "" if place in next_places() else "You can't go there now."
 
 
+# You go to one of the next_places().
 func go(place: String) -> void:
-	var from: String = life["place"]
+	var stop: int = DAY.find_custom(func(other: Dictionary) -> bool: return other["place"] == place, _stop() + 1)
 	match place:
 		"home":
-			_come_home()
-			if has_schedule:
-				_skip_to_evening()
-				return
-			# Shopping and the interview take up the whole afternoon.
-			if life["block"] == AFTERNOON and from in ["store", "interview"]:
-				next_block()
-			elif life["block"] == MIDDAY and from in ["work", "cafeteria"]:
-				next_block()
-			return
-		"bed":
-			while life["place"] != "bed":
-				next_block()
-			return
-		"work", "cafeteria":
-			if life["block"] == 0:
-				next_block()
-		"store":
-			if has_schedule and life["block"] == MIDDAY:
-				next_block()
-		"interview":
-			while life["block"] < AFTERNOON:
-				next_block()
-	if COSTS.has(place):
-		_spend(place)
-	if place == "work":
-		if _is_second_shift_next():
-			life["today"]["second_shift"] = true
-			if sentences_left() <= LUNCH_SENTENCES:   # the first shift is over
-				life["used"] = 0
-		life["today"]["worked"] = true
-		life["shifts"] += 1
-	if place == "interview":
-		life["asked"] = 0
-		life["right"] = 0
+			_pay()
+			life["fridge_open"] = true
+		"work":
+			if life["today"]["worked"]:
+				life["today"]["second_shift"] = true
+			life["today"]["worked"] = true
+			life["shifts"] += 1
+			life["used"] = 0
 	life["place"] = place
+	life["block"] = DAY[stop]["block"]
 
 
-func _come_home() -> void:
-	_pay()
-	life["place"] = "home"
-	life["fridge_open"] = true
-
-
-func _skip_to_evening() -> void:
-	while life["block"] < EVENING:
-		next_block()
-
-
-# Energy
-
-func cost(of: String) -> int:
-	if not has_energy:
-		return 0
-	if of == "work" and _is_second_shift_next():
-		return 0
-	return 0 if of in ["cat", "book"] and not has_comfort else COSTS[of]
-
-
-func why_not_spend(on: String) -> String:
-	return "" if life["energy"] >= cost(on) else TOO_TIRED
-
-
-func _spend(on: String) -> void:
-	life["energy"] = maxi(0, life["energy"] - cost(on))
+# The next of the SHIFT_STEPS.
+func use_step() -> void:
+	life["used"] += 1
 
 
 # Food
 
 func price(item: String) -> int:
-	return Food.ALL[item]["price"] + weeks()
-
-
-func soup_fills() -> int:
-	return maxi(0, SOUP - weeks())
+	return Food.ALL[item]["price"]
 
 
 func has(item: String) -> bool:
@@ -391,25 +220,22 @@ func has(item: String) -> bool:
 
 func eat(item: String) -> void:
 	_take(life["pan"] if Food.is_raw(item) else life["fridge"], item)
-	_get_full(Food.ALL[item]["fills"])
+	_restore_health()
 
 
 func cook(item: String) -> void:
-	_spend("cook")
 	_take(life["fridge"], item)
 	life["pan"][item] = life["pan"].get(item, 0) + 1
 
 
 func eat_soup() -> void:
 	life["today"]["soup"] = true
-	_get_full(soup_fills())
+	_restore_health()
 
 
-func _get_full(amount: int) -> void:
-	if has_hunger:
-		life["hunger"] = maxi(0, life["hunger"] - amount)
-	else:
-		life["health"] = mini(MAX_HEALTH, life["health"] + 1)
+# Anything you eat gives 1 back.
+func _restore_health() -> void:
+	life["health"] = mini(MAX_HEALTH, life["health"] + 1)
 
 
 # The store
@@ -453,32 +279,33 @@ func earn(extra: int = 0) -> void:
 	life["money"] += wage
 	life["today"]["earned"] += wage
 	if life["job"] == "greeter":
-		life["unpaid"] = unpaid() + wage
-		life["greeted"] = life.get("greeted", 0) + 1
+		life["unpaid"] += wage
+		life["greeted"] += 1
 		if extra > 0:
-			life["compliments"] = life.get("compliments", 0) + 1
+			life["compliments"] += 1
 
 
 # You already have this money, but you only see it once the shift is over.
 func unpaid() -> int:
-	return life.get("unpaid", 0)
+	return life["unpaid"]
 
 
 # The greeter's shift is over. Returns how many customers got the right words, how many of them paid
-# extra for a compliment, and what you've earned with that. It takes health, and that can be the end of your life, see is_over().
+# extra for a compliment, and what you've earned with that. It takes 1 health, and that can be the end
+# of your life, see is_over().
 func end_shift() -> Dictionary:
 	var result: Dictionary = {
-		"greeted": life.get("greeted", 0), "compliments": life.get("compliments", 0), "earned": unpaid(),
+		"greeted": life["greeted"], "compliments": life["compliments"], "earned": life["unpaid"],
 	}
 	life["unpaid"] = 0
 	life["greeted"] = 0
 	life["compliments"] = 0
-	if not has_hunger:
-		life["health"] -= 1
+	life["health"] -= 1
 	return result
 
 
-# "level_1" to "level_4", see begin() in places/greeter.gd.
+# "kitchen", see first_morning() in places/home.gd, or "level_1" to "level_4", see start_shift() in
+# places/greeter.gd.
 func needs_tip(tip: String) -> bool:
 	return not tip in life["tips"]
 
@@ -514,7 +341,6 @@ func clear_tips() -> void:
 # The evening
 
 func be_with_cat() -> void:
-	_spend("cat")
 	life["today"]["cat"] = true
 
 
@@ -524,52 +350,10 @@ func feed_cat(item: String) -> void:
 
 
 func read_book() -> void:
-	_spend("book")
 	life["today"]["book"] = true
 
 
-# A better job
-
-func read_ad() -> void:
-	_spend("ad")
-	life["ads"] += 1
-
-
-func apply_for_job() -> void:
-	_spend("apply")
-	life["applied"] = true
-
-
-# Returns true when that was the last question.
-func answer(was_right: bool) -> bool:
-	life["asked"] += 1
-	if was_right:
-		life["right"] += 1
-	if life["asked"] < QUESTIONS:
-		return false
-	life["applied"] = false
-	if was_hired():
-		life["job"] = "cashier"
-	return true
-
-
-func was_hired() -> bool:
-	return life["right"] >= RIGHT_ANSWERS
-
-
 # The night
-
-func is_hungry_night() -> bool:
-	return has_hunger and life["hunger"] > HUNGRY
-
-
-# The cat and the book only help if you don't go to bed hungry.
-func health_after_night() -> int:
-	if is_hungry_night():
-		return life["health"] - 1
-	var gained: int = int(life["today"]["cat"]) + int(life["today"]["book"]) if has_comfort else 0
-	return mini(MAX_HEALTH, life["health"] + gained)
-
 
 func is_over() -> bool:
 	return exists() and life["health"] <= 0
@@ -585,15 +369,9 @@ func end_life() -> int:
 	return days
 
 
-# Returns how many days you lived if you don't wake up again, and otherwise 0.
-func sleep() -> int:
-	life["health"] = health_after_night()
-	if is_over():
-		return end_life()
-	_get_hungry(NIGHT_HUNGER)
+func sleep() -> void:
 	_wake_up()
 	save()
-	return 0
 
 
 # Saving. It's only saved when you get to a place, together with the tips. So when you come back in
@@ -626,59 +404,28 @@ func _load() -> void:
 func _read(text: String) -> void:
 	if text.is_empty():
 		return
-	var saved: Variant = JSON.parse_string(text)
-	if saved is Dictionary and saved.has("today"):
-		life = _whole_numbers(saved)
-		_update_old_life()
+	var saved: Variant = _whole_numbers(JSON.parse_string(text))
+	if saved is Dictionary and _can_go_on(saved):
+		life = saved
 
 
-# A life that was saved when there were only apples, tuna and sausages, before Heimatlos had
-# their own eyes, or before the greeter had levels. Whoever was the cashier, or on the way
-# there, is a greeter while that's off.
-func _update_old_life() -> void:
-	if not has_cashier:
-		life["applied"] = false
-		if life["job"] == "cashier":
-			life["job"] = "greeter"
-			life["person"] = {}
-		if life["place"] == "interview":
-			life["place"] = "home"
-	if life["job"] == "guard" and not has_guard:
-		_become_greeter()
-	if not life.has("stock"):
-		life["stock"] = Food.pick_stock()
-	if not life.has("eyes"):
-		life["eyes"] = Person.eyes_of_heimatlos(life["gender"])
-	if not life.has("rules"):
-		life["shifts"] = 1 if life["today"]["worked"] else 0
-		life["rules"] = Rules.roll()
-		life["tips"] = Array(Settings.tips)
-	# Another version of the greeter had no thing of its own, or one that isn't there anymore.
-	if not life["rules"].get("item", "") in Rules.ITEMS:
-		life["rules"] = Rules.roll()
-	if life["pan"] is int:
-		life["pan"] = { "sausage": life["pan"] } if life["pan"] > 0 else {}
-	# Some food isn't in the game anymore.
-	for food: Dictionary in [life["fridge"], life["pan"], life["basket"], life["today"]["bought"]]:
-		for item: String in food.keys():
-			if not Food.ALL.has(item):
-				food.erase(item)
-	life["stock"] = life["stock"].filter(func(item: String) -> bool: return Food.ALL.has(item))
-	if life["person"].has("scene"):
-		life["person"]["scene"] = life["person"]["scene"].replace("€", "$")
-	# With a schedule you're only at home in the morning and in the evening.
-	if has_schedule and life["place"] == "home" and life["block"] > 0:
-		_skip_to_evening()
+# Whether the game can go on with a saved life. One from an older version can miss something, or have
+# a job, a place or food that's gone. Then it's as if there was none.
+func _can_go_on(saved: Dictionary) -> bool:
+	if not _has_all(saved, _blank_life()) or not _has_all(saved["today"], _blank_day()):
+		return false
+	var food: Array = saved["stock"].duplicate()
+	for some: Dictionary in [saved["fridge"], saved["pan"], saved["basket"], saved["today"]["bought"]]:
+		food.append_array(some.keys())
+	return (WAGES.has(saved["job"])
+			and DAY.any(func(stop: Dictionary) -> bool: return stop["place"] == saved["place"])
+			and food.all(func(item: String) -> bool: return Food.ALL.has(item))
+			and saved["rules"].get("item") in Rules.ITEMS)
 
 
-# A guard goes on as a greeter who has never worked, also in the middle of a shift.
-func _become_greeter() -> void:
-	life["job"] = "greeter"
-	life["person"] = {}
-	life["shifts"] = 0
-	if life["place"] == "work" and life["block"] == MIDDAY and sentences_left() > LUNCH_SENTENCES:
-		life["shifts"] = 1
-		life["used"] = 0
+# Whether everything that's in "needed" is there too, and of the same kind.
+func _has_all(saved: Dictionary, needed: Dictionary) -> bool:
+	return needed.keys().all(func(key: String) -> bool: return typeof(saved.get(key)) == typeof(needed[key]))
 
 
 # JSON turns every number into a float, and there are only whole ones in a life.

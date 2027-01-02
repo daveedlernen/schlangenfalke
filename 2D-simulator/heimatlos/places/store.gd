@@ -36,7 +36,7 @@ func deeds() -> Array[Dictionary]:
 		result.append(_deed(item, "in_basket", "the player takes, wants or buys the %s" % _in_both(item), _take.bind(item)))
 		result.append(_deed(item, "back_on_shelf", "the player puts the %s back or doesn't want it" % Food.english(item), _put_back.bind(item)))
 	result.append(_deed(OTHER_FOOD, "in_basket", "the player takes, wants or buys anything that isn't in this list", _miss))
-	result.append_array(_going_to(["cafeteria", "interview", "home"]))
+	result.append_array(_going_to(["cafeteria", "home"]))
 	return result
 
 
@@ -49,7 +49,7 @@ func phrases() -> Array[Dictionary]:
 	if not Run.life["basket"].is_empty():
 		result.append(_phrase("Put something back", ["Ich lege den … zurück.", "Ich lege die … zurück.", "Ich lege das … zurück."]))
 	result.append(_phrase("Check out", [PAYING], _about_going_to("home")))
-	result.append_array(_phrases_for_going_to(["cafeteria", "interview", "home"]))
+	result.append_array(_phrases_for_going_to(["cafeteria", "home"]))
 	return result
 
 
@@ -141,7 +141,7 @@ func draw() -> void:
 			_stand($OnShelves, picture, _place_of(i))
 	$InHand.visible = wide
 	$OnFloor.visible = not wide
-	$InHand/Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
+	$InHand/Heimatlos.frame_coords = Vector2i(_eyes_column(), 0)
 	_fill($InHand/Food, IN_HAND)
 	_fill($OnFloor/Food, ON_FLOOR)
 

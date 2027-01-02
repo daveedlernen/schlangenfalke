@@ -1,6 +1,5 @@
 extends Control
-# The strip that shows the day, the time, your money and how you're doing. Energy and hunger are
-# only there while they're on in run.gd.
+# The strip that shows the day, the time, your money and your health.
 #
 # A part of your health that you lose blinks yellow before it's gone, and a new one blinks green
 # before it stays. Everything changes in hard steps, like the pixel art. You hear each of them
@@ -11,13 +10,12 @@ extends Control
 signal finished
 
 const EMPTY: Color = Color("3a2a1e")
-const ENERGY: Color = Color("cf8f1c")
-const FED: Color = Color("8a9a4a")
-const HUNGRY: Color = Color("c0392b")
 const HEALTH: Color = Color("4f9a62")
 const PALE: Color = Color("e6cd94")
-const GAP: float = 14
 const MARGIN: float = 16
+# The bar with your health: how far down it is, and how tall.
+const BAR_AT: float = 58
+const BAR_HEIGHT: float = 8
 
 const LOST: Color = Color("e3c12f")
 # In seconds: how long you see it as it was, each step of the blinking, each step of the money,
@@ -35,7 +33,6 @@ const MONEY_STEPS: int = 7
 @onready var time: Label = $Time
 @onready var money: Label = $Money
 @onready var health: Label = $Health
-@onready var meters: Array[Label] = [$Energy, $Hunger, health]
 @onready var bars: Control = $Bars
 @onready var bite: AudioStreamPlayer = $Bite
 @onready var health_up: AudioStreamPlayer = $HealthUp
@@ -88,14 +85,13 @@ func _show_money() -> void:
 	money.text = "$%d" % (Run.life["money"] - Run.unpaid() - missing)
 
 
-# The shift is over, and you see the money come in. If the shift cost you health, you've already lost
-# it, but you still see it until show_health_loss().
-func show_earnings(earned: int, lost_health: bool) -> void:
+# The shift is over, and you see the money come in. You've already lost the health that the shift took,
+# but you still see it until show_health_loss().
+func show_earnings(earned: int) -> void:
 	_start()
 	missing = earned
-	if lost_health:
-		blinking = Run.life["health"]
-		blink_color = HEALTH
+	blinking = Run.life["health"]
+	blink_color = HEALTH
 	_tween.tween_interval(BEFORE)
 	var steps: int = mini(earned, MONEY_STEPS)
 	for i: int in steps:
@@ -163,28 +159,8 @@ func _show_blink(color: Color) -> void:
 func _place() -> void:
 	time.position = Vector2(MARGIN, 9)
 	money.position = Vector2(size.x - MARGIN - money.size.x, 1)
-	for i: int in 3:
-		meters[i].visible = i in _shown()
-		if meters[i].visible:
-			meters[i].position = Vector2(_meter(i).position.x, 35)
+	health.position = Vector2(MARGIN, 35)
 	bars.queue_redraw()
-
-
-func _shown() -> Array[int]:
-	var result: Array[int] = []
-	if Run.has_energy:
-		result.append(0)
-	if Run.has_hunger:
-		result.append(1)
-	result.append(2)
-	return result
-
-
-# Where the bar of one meter goes.
-func _meter(i: int) -> Rect2:
-	var count: int = _shown().size()
-	var width: float = (size.x - MARGIN * 2 - GAP * (count - 1)) / count
-	return Rect2(MARGIN + _shown().find(i) * (width + GAP), 58, width, 8)
 
 
 func _draw() -> void:
@@ -196,20 +172,10 @@ func _draw_bars() -> void:
 	if not Run.exists():
 		return
 	var life: Dictionary = Run.life
-	if Run.has_energy:
-		_draw_meter(0, life["energy"], Run.MAX_ENERGY, func(_i: int) -> Color: return ENERGY)
-	if Run.has_hunger:
-		# The evening still makes you hungrier, so red at bedtime means a hungry night.
-		var fed: int = Run.HUNGRY - Run.BLOCK_HUNGER
-		_draw_meter(1, life["hunger"], Run.MAX_HUNGER, func(i: int) -> Color: return FED if i < fed else HUNGRY)
 	var highest: int = maxi(life["health"], blinking + 1)
-	_draw_meter(2, highest, Run.MAX_HEALTH, func(i: int) -> Color: return blink_color if i == blinking else HEALTH)
-
-
-func _draw_meter(which: int, value: int, highest: int, color_of: Callable) -> void:
-	var bar: Rect2 = _meter(which)
-	var step: float = (bar.size.x + 2) / highest
-	for i: int in highest:
-		var from: float = roundf(bar.position.x + i * step)
-		var to: float = roundf(bar.position.x + (i + 1) * step) - 2
-		bars.draw_rect(Rect2(from, bar.position.y, to - from, bar.size.y), color_of.call(i) if i < value else EMPTY)
+	var step: float = (size.x - MARGIN * 2 + 2) / Run.MAX_HEALTH
+	for i: int in Run.MAX_HEALTH:
+		var from: float = roundf(MARGIN + i * step)
+		var to: float = roundf(MARGIN + (i + 1) * step) - 2
+		var color: Color = EMPTY if i >= highest else blink_color if i == blinking else HEALTH
+		bars.draw_rect(Rect2(from, BAR_AT, to - from, BAR_HEIGHT), color)

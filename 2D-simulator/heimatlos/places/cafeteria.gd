@@ -20,7 +20,7 @@ const SEATS: Array[Vector2] = [
 const BOWL_AT: Vector2 = Vector2(2, 19)
 # The SEATS right next to you.
 const NEXT_TO_YOU: Array[int] = [3, 4]
-# What you read on the first day once your neighbour has asked you something, if you know some German.
+# What you read once your neighbour has asked you something, if any answer is right.
 const TIP: String = "There's no right answer here. You can say anything you want in German, in your own words!"
 # What a phone shows: you and the ones next to you.
 const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
@@ -32,10 +32,8 @@ const YOUR_SIDE: Rect2 = Rect2(15, -5, 65, 69)
 
 # When the sound after your sentence is over, on the clock of Time.get_ticks_msec().
 var _sound_ends: float = 0
-# The neighbour's question comes with your soup.
-var _neighbour_asks: bool = false
-# You've answered it.
-var _has_answered: bool = false
+# The neighbour has asked you something, and looks at you from then on.
+var _has_asked: bool = false
 
 
 func _init() -> void:
@@ -56,65 +54,51 @@ func _ready() -> void:
 	_draw_now()
 
 
-func deeds() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if _is_open():
-		result = [
-			_deed("soup", "ordered", "the player asks for the soup or something to eat", _order),
-			_deed("neighbour", "talked_to", "the player says something to the person next to them, or answers them", _talk),
-		]
-	result.append_array(_going_to(_places()))
-	return result
+func arrive() -> void:
+	director.run(lunch)
 
 
-func phrases() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if _is_open():
-		if Run.life["today"]["soup"]:
-			result.append(_phrase("Answer your neighbor", QUESTIONS[_question()]))
-		else:
-			result.append(_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."]))
-	result.append_array(_phrases_for_going_to(_places()))
-	return result
+# In between you can say anything else, too.
+func lunch() -> void:
+	director.show("Everyone sits at one long table in the public cafeteria. There's soup today, and it's free.")
+	await director.until_said({ "node": "soup", "to": "ordered" })
+	_has_asked = true
+	director.add("„%s“ asks the person next to you." % _question())
+	await director.until_said({ "node": "neighbour", "to": "talked_to" },
+		{ "text": TIP, "says": "", "stays": true } if _any_answer_is_right() else {})
+	await director.next()
+	director.go_to(Run.next_places()[0])
 
 
-func tip() -> Dictionary:
-	return { "text": TIP, "says": "", "stays": true } if _is_about_your_own_words() else {}
-
-
-# Whether your neighbour waits for an answer on your first day, and you know some German. Then anything
-# you say to them is right.
-func _is_about_your_own_words() -> bool:
-	return Run.knows_german() and Run.life["day"] == 1 and _is_open() and _has_asked() and not _has_answered
+# On your first day, if you know some German, whatever you say then is an answer.
+func _any_answer_is_right() -> bool:
+	return Run.knows_german() and Run.life["day"] == 1
 
 
 func understand(sentence: String, changes: Array) -> Array:
-	if not _is_about_your_own_words():
-		return super(sentence, changes)
-	return [{ "node": "neighbour", "to": "talked_to" }]
+	if _has_asked and _any_answer_is_right():
+		return [{ "node": "neighbour", "to": "talked_to" }]
+	return super(sentence, changes)
 
 
-# With a schedule, the day goes on by itself once you've answered your neighbour.
-func leads_to() -> String:
-	return Run.next_place() if Run.has_schedule and _has_answered else ""
+func deeds() -> Array[Dictionary]:
+	return [
+		_deed("soup", "ordered", "the player asks for the soup or something to eat", _order),
+		_deed("neighbour", "talked_to", "the player says something to the person next to them, or answers them", _talk),
+	]
 
 
-func _places() -> Array[String]:
-	if Run.has_schedule:
-		return []
-	return ["store", "interview", "home"]
+func phrases() -> Array[Dictionary]:
+	if Run.life["today"]["soup"]:
+		return [_phrase("Answer your neighbor", QUESTIONS[_question()])]
+	return [_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."])]
 
 
-func _is_open() -> bool:
-	return Run.has_schedule or Run.life["block"] == Run.MIDDAY
-
-
-# Going somewhere else is the only thing here that isn't talking to someone. It has a sound of its own.
 func apply(changes: Array) -> Dictionary:
 	var talks: bool = changes.any(func(change: Dictionary) -> bool:
 		return change.get("node") in ["soup", "neighbour"] and not _find_deed(change).is_empty())
 	var result: Dictionary = super(changes)
-	if talks and Run.life["place"] == "cafeteria":
+	if talks:
 		_play_one_of(right_sounds, $Sound)
 		_sound_ends = Time.get_ticks_msec() + $Sound.stream.get_length() * 1000
 	return result
@@ -134,13 +118,11 @@ func _order() -> String:
 		return "There's one bowl of soup for everyone, and the player has had it."
 	Run.eat_soup()
 	has_eaten = true
-	_neighbour_asks = true
-	_tell("The player gets a bowl of soup and %s." % _how_you_feel())
+	_tell("The player gets a bowl of soup and feels better now.")
 	return ""
 
 
 func _talk() -> String:
-	_has_answered = _has_asked()
 	_tell("The player says that to the person next to them, who answers.")
 	return ""
 
@@ -148,33 +130,13 @@ func _talk() -> String:
 func line(result: Dictionary, had_mistake: bool) -> String:
 	if had_mistake:
 		return "The person next to you didn't get that." if Run.life["today"]["soup"] else "You don't get any soup yet."
-	if _is_open() and Run.life["today"]["soup"] and result["happened"].size() == 1 and "bowl" in result["happened"][0]:
-		var thin: Array[String] = ["", " It's thinner than last week.", " It's mostly water.", " It's water with a carrot in it."]
-		return "You get a bowl of soup.%s" % (thin[mini(Run.weeks(), 3)])
+	if Run.life["today"]["soup"] and result["happened"].size() == 1 and "bowl" in result["happened"][0]:
+		return "You get a bowl of soup."
 	return ""
-
-
-func opening() -> String:
-	if not _is_open():
-		return what_is_next()
-	if Run.life["today"]["soup"]:
-		return "You're in the public cafeteria, and your bowl is empty."
-	return "Everyone sits at one long table in the public cafeteria. There's soup today, and it's free."
-
-
-func what_is_next() -> String:
-	var asks: bool = _neighbour_asks
-	_neighbour_asks = false
-	if not _is_open():
-		return "The cafeteria is closed now. Where do you go?"
-	return "„%s“ asks the person next to you." % _question() if asks else ""
 
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
-	if not _is_open():
-		lines.append("The player is in front of the public cafeteria, which is closed now.")
-		return lines
 	lines.append("The player is in the public cafeteria, at a long table with other people from the town.")
 	if Run.life["today"]["soup"]:
 		lines.append("The player has eaten the soup.")
@@ -188,13 +150,8 @@ func _question() -> String:
 	return QUESTIONS.keys()[(Run.life["day"] - 1) % QUESTIONS.size()]
 
 
-# From the question on, the neighbour looks at you.
-func _has_asked() -> bool:
-	return Run.life["today"]["soup"] and not _neighbour_asks
-
-
 func draw() -> void:
-	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _has_vest() else 1)
+	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0)
 	$Soup.visible = Run.life["today"]["soup"]
 	_clear($Others)
 	var table: Array = Run.life["today"].get("table", [])
@@ -202,7 +159,7 @@ func draw() -> void:
 		var person: Person = Person.new()
 		person.position = SEATS[i]
 		$Others.add_child(person)
-		var turns: bool = _has_asked() and i == Run.life["today"].get("neighbour")
+		var turns: bool = _has_asked and i == Run.life["today"].get("neighbour")
 		person.show_at_table(table[i], signf($Heimatlos.position.x - SEATS[i].x) if turns else 0.0)
 		var soup: Sprite2D = Sprite2D.new()
 		soup.texture = bowl

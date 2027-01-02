@@ -88,9 +88,8 @@ static func is_before_break() -> bool:
 	return has_new_rules() and SHIFTS[Run.life["shifts"] - 1].size() > 1 and Run.life["used"] < steps_in_half()
 
 
-# A shift is as long as this many sentences somewhere else, see run.gd. This is half of it.
 static func steps_in_half() -> int:
-	return (Run.SENTENCES - Run.LUNCH_SENTENCES) / 2
+	return Run.SHIFT_STEPS / 2
 
 
 static func has_things() -> bool:
