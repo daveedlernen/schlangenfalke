@@ -57,25 +57,16 @@ func _ready() -> void:
 
 
 func deeds() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if _is_open():
-		result = [
-			_deed("soup", "ordered", "the player asks for the soup or something to eat", _order),
-			_deed("neighbour", "talked_to", "the player says something to the person next to them, or answers them", _talk),
-		]
-	result.append_array(_going_to(_places()))
-	return result
+	return [
+		_deed("soup", "ordered", "the player asks for the soup or something to eat", _order),
+		_deed("neighbour", "talked_to", "the player says something to the person next to them, or answers them", _talk),
+	]
 
 
 func phrases() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if _is_open():
-		if Run.life["today"]["soup"]:
-			result.append(_phrase("Answer your neighbor", QUESTIONS[_question()]))
-		else:
-			result.append(_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."]))
-	result.append_array(_phrases_for_going_to(_places()))
-	return result
+	if Run.life["today"]["soup"]:
+		return [_phrase("Answer your neighbor", QUESTIONS[_question()])]
+	return [_phrase("Ask for the soup", ["Eine Suppe, bitte.", "Ich möchte eine Suppe.", "Ich hätte gern eine Suppe."])]
 
 
 func tip() -> Dictionary:
@@ -85,7 +76,7 @@ func tip() -> Dictionary:
 # Whether your neighbour waits for an answer on your first day, and you know some German. Then anything
 # you say to them is right.
 func _is_about_your_own_words() -> bool:
-	return Run.knows_german() and Run.life["day"] == 1 and _is_open() and _has_asked() and not _has_answered
+	return Run.knows_german() and Run.life["day"] == 1 and _has_asked() and not _has_answered
 
 
 func understand(sentence: String, changes: Array) -> Array:
@@ -94,27 +85,16 @@ func understand(sentence: String, changes: Array) -> Array:
 	return [{ "node": "neighbour", "to": "talked_to" }]
 
 
-# With a schedule, the day goes on by itself once you've answered your neighbour.
+# The day goes on by itself once you've answered your neighbour.
 func leads_to() -> String:
-	return Run.next_place() if Run.has_schedule and _has_answered else ""
+	return Run.next_places()[0] if _has_answered else ""
 
 
-func _places() -> Array[String]:
-	if Run.has_schedule:
-		return []
-	return ["store", "home"]
-
-
-func _is_open() -> bool:
-	return Run.has_schedule or Run.life["block"] == Run.MIDDAY
-
-
-# Going somewhere else is the only thing here that isn't talking to someone. It has a sound of its own.
 func apply(changes: Array) -> Dictionary:
 	var talks: bool = changes.any(func(change: Dictionary) -> bool:
 		return change.get("node") in ["soup", "neighbour"] and not _find_deed(change).is_empty())
 	var result: Dictionary = super(changes)
-	if talks and Run.life["place"] == "cafeteria":
+	if talks:
 		_play_one_of(right_sounds, $Sound)
 		_sound_ends = Time.get_ticks_msec() + $Sound.stream.get_length() * 1000
 	return result
@@ -148,14 +128,12 @@ func _talk() -> String:
 func line(result: Dictionary, had_mistake: bool) -> String:
 	if had_mistake:
 		return "The person next to you didn't get that." if Run.life["today"]["soup"] else "You don't get any soup yet."
-	if _is_open() and Run.life["today"]["soup"] and result["happened"].size() == 1 and "bowl" in result["happened"][0]:
+	if Run.life["today"]["soup"] and result["happened"].size() == 1 and "bowl" in result["happened"][0]:
 		return "You get a bowl of soup."
 	return ""
 
 
 func opening() -> String:
-	if not _is_open():
-		return what_is_next()
 	if Run.life["today"]["soup"]:
 		return "You're in the public cafeteria, and your bowl is empty."
 	return "Everyone sits at one long table in the public cafeteria. There's soup today, and it's free."
@@ -164,16 +142,11 @@ func opening() -> String:
 func what_is_next() -> String:
 	var asks: bool = _neighbour_asks
 	_neighbour_asks = false
-	if not _is_open():
-		return "The cafeteria is closed now. Where do you go?"
 	return "„%s“ asks the person next to you." % _question() if asks else ""
 
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
-	if not _is_open():
-		lines.append("The player is in front of the public cafeteria, which is closed now.")
-		return lines
 	lines.append("The player is in the public cafeteria, at a long table with other people from the town.")
 	if Run.life["today"]["soup"]:
 		lines.append("The player has eaten the soup.")

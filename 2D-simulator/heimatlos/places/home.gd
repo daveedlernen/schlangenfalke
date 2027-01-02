@@ -72,7 +72,6 @@ var _ready_text: String = ""
 #   "vest"      you have to tap the vest
 #   "speaking"  you've tapped it and say your phrase, and hit Next
 var _lesson: String = ""
-var _time_moved_on: bool = false
 # How many seconds you've been on the first screen of the tutorial.
 var _waited: float = 0
 
@@ -88,7 +87,7 @@ func _ready() -> void:
 		_at = "armchair"
 	else:
 		_at = _place_in_kitchen()
-	if Run.life["day"] == 1 and Run.life["block"] == 0 and Run.needs_tip(TIP):
+	if Run.life["day"] == 1 and Run.life["block"] == Run.MORNING and Run.needs_tip(TIP):
 		# Without the apple, you came back after you ate it.
 		_lesson = "hungry" if Run.has("apple") else "leave"
 	super()
@@ -115,8 +114,6 @@ func deeds() -> Array[Dictionary]:
 		_deed("cat", "has_company", "the player pets the cat, plays with it, lets it in or talks to it", _be_with_cat),
 		_deed("book", "read", "the player reads the book", _read_book),
 	])
-	if not Run.has_schedule:
-		result.append(_deed("player", "waits", "the player lets time pass, like \"Ich warte\" or \"Ich mache eine Pause\"", _wait))
 	result.append_array(_going_to(["work", "cafeteria", "store", "bed"]))
 	return result
 
@@ -150,8 +147,6 @@ func phrases() -> Array[Dictionary]:
 	if Run.lists_all_phrases:
 		result.append_array(_phrases_for_going_to(["work"]))
 	result.append_array(_phrases_for_going_to(["cafeteria", "store", "bed"]))
-	if Run.life["block"] < Run.EVENING and not Run.has_schedule:
-		result.append(_phrase("Wait", ["Ich warte.", "Ich mache eine Pause."], "Until %s" % ["10:00", "14:00", "18:00"][Run.life["block"]]))
 	return result
 
 
@@ -356,17 +351,7 @@ func _read_book() -> String:
 	return why_not
 
 
-func _wait() -> String:
-	if Run.life["block"] == Run.EVENING:
-		return "It's already evening. There's nothing left to wait for, only the bed."
-	Run.next_block()
-	_time_moves_on()
-	_is_free = true
-	_tell("The player waits. It's %s now." % Run.clock())
-	return ""
-
-
-# In the tutorial, only eating the apple counts. Until then the time stands still.
+# In the tutorial, only eating the apple counts.
 func apply(changes: Array) -> Dictionary:
 	_doing = ""
 	if _lesson != "eat":
@@ -382,7 +367,6 @@ func apply(changes: Array) -> Dictionary:
 
 func apply_mistake() -> Dictionary:
 	if _lesson == "eat":
-		_is_free = true
 		_ready_text = "The apple is still in the fridge."
 	return super()
 
@@ -431,17 +415,7 @@ func shows_money() -> bool:
 func finish_turn() -> void:
 	if _lesson == "eaten":
 		_lesson = "full"
-	var block: int = Run.life["block"]
 	super()
-	if Run.life["block"] != block:
-		_time_moves_on()
-		_draw_now()
-
-
-func _time_moves_on() -> void:
-	_time_moved_on = true
-	if _cat_is_here():
-		_at = "armchair"
 
 
 func line(_result: Dictionary, _had_mistake: bool) -> String:
@@ -451,17 +425,11 @@ func line(_result: Dictionary, _had_mistake: bool) -> String:
 
 
 func opening() -> String:
-	_time_moved_on = false
-	match Run.life["block"]:
-		0:
-			if Run.life["used"] > 0:
-				return "It's %s. %s" % [Run.clock(), _whats_in_fridge()]
-			if Run.life["day"] == 1 and Run.has("apple"):
-				return "The house is empty, and you don't feel your best. There's one apple in the fridge."
-			return "It's a new day. %s" % _whats_in_fridge()
-		Run.EVENING:
-			return "You're home, and it's getting dark. %s" % _where_is_cat()
-	return "You're home. It's %s." % Run.clock()
+	if Run.life["block"] == Run.EVENING:
+		return "You're home, and it's getting dark. %s" % _where_is_cat()
+	if Run.life["day"] == 1 and Run.has("apple"):
+		return "The house is empty, and you don't feel your best. There's one apple in the fridge."
+	return "It's a new day. %s" % _whats_in_fridge()
 
 
 func what_is_next() -> String:
@@ -476,15 +444,7 @@ func what_is_next() -> String:
 			return "You realize this is your first day out in a very long time."
 		"greeter":
 			return "You're a greeter at a supermarket."
-	if not _time_moved_on:
-		return ""
-	_time_moved_on = false
-	match Run.life["block"]:
-		Run.MIDDAY:
-			return "It's 10:00. Your shift is starting."
-		Run.EVENING:
-			return "It's 18:00 and getting dark. %s" % _where_is_cat()
-	return "It's %s." % Run.clock()
+	return ""
 
 
 func _where_is_cat() -> String:

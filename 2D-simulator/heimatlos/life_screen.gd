@@ -70,7 +70,6 @@ const SMALLEST_TAG: int = 10
 var scene: LifeScene
 var wide: bool = true
 var busy: bool = false
-var is_bedtime: bool = false
 # Your shift is over, and your money is still going up, or you've eaten, and your health is. Next only
 # works after that, so you don't miss it when you were just about to hit Send.
 var is_counting: bool = false
@@ -250,7 +249,7 @@ func _can_type() -> bool:
 
 # Voice mode, unless you've brought the box back.
 func _has_big_button() -> bool:
-	return Settings.voice_mode and not is_typing and not is_bedtime
+	return Settings.voice_mode and not is_typing
 
 
 func _start_typing() -> void:
@@ -280,9 +279,6 @@ func _on_typed(_text: String) -> void:
 # comes next is on its own screen.
 func _send() -> void:
 	if is_leaving:
-		return
-	if is_bedtime:
-		day_over.emit()
 		return
 	if _is_reading():
 		if not is_counting:
@@ -434,7 +430,7 @@ func _write(output: RichTextLabel, sentence: String, had_mistake: bool, result: 
 
 # You can't move around while anything else is going on.
 func _can_move() -> bool:
-	return not (busy or is_leaving or is_bedtime or popup.visible or talk_button.is_talking or _is_reading()) and needs in ["", "arrow", "shortcut"]
+	return not (busy or is_leaving or popup.visible or talk_button.is_talking or _is_reading()) and needs in ["", "arrow", "shortcut"]
 
 
 # You've tapped an arrow, and see another room of the same place.
@@ -526,24 +522,9 @@ func _leave_place() -> void:
 	layout(wide)
 
 
-# Time passes, and that can end the evening or close the place you're in. Then you're somewhere
-# else, and you still read what happened with your sentence, but not the sentence.
 func _finish_turn(turn: VBoxContainer) -> void:
-	var place: String = Run.life["place"]
 	scene.finish_turn()
-	var next: String = scene.what_is_next()
-	if Run.life["place"] == "bed":
-		next = "It's 22:00, and you can't keep your eyes open."
-		is_bedtime = true
-	elif Run.life["place"] != place:
-		Run.save()
-		page_turn.play()
-		_open_place()
-		text.clear(turn)
-		if turn.has_node("Typed"):
-			turn.get_node("Typed").hide()
-		next = scene.opening()
-	_add_next(turn, next)
+	_add_next(turn, scene.what_is_next())
 	_show_life()
 	layout(wide)
 
@@ -692,7 +673,7 @@ func _show_stats() -> void:
 
 func _show_life() -> void:
 	_show_stats()
-	phrase_menu.visible = not is_bedtime and scene.has_phrases()
+	phrase_menu.visible = scene.has_phrases()
 	phrase_menu.show_phrases(scene.phrases(), scene.new_phrase())
 	talk_button.expected = scene.expected()
 	rulebook.show_rules(scene.rulebook())
@@ -782,9 +763,9 @@ func layout(is_wide: bool) -> void:
 	side.visible = wide
 	behind_menu.visible = wide
 	var is_feedback: bool = _is_reading()
-	send_button.text = "Go to bed" if is_bedtime else "Next" if is_feedback else "Send" if wide or is_timed else "↑"
+	send_button.text = "Next" if is_feedback else "Send" if wide or is_timed else "↑"
 	send_button.theme_type_variation = &"NextButton" if is_feedback else &"SendButton"
-	send_button.add_theme_font_size_override("font_size", 18 if wide or is_bedtime else 16 if is_timed or is_feedback else 24)
+	send_button.add_theme_font_size_override("font_size", 18 if wide else 16 if is_timed or is_feedback else 24)
 	box.add_theme_font_size_override("font_size", 21 if wide else 16)
 	is_typing = is_typing and Settings.voice_mode
 	Mic.keep_open(Settings.voice_mode)
@@ -795,8 +776,7 @@ func layout(is_wide: bool) -> void:
 	talk_button.set_big(has_big_button)
 	talk_button.is_way_back = is_typing
 	talk_button.theme_type_variation = &"BigTalkButton" if has_big_button else &"SendButton"
-	talk_button.visible = not is_bedtime
-	box.visible = not has_big_button and not is_bedtime
+	box.visible = not has_big_button
 	for part: Control in [bottom, equalizer, keyboard_button]:
 		part.visible = has_big_button
 	send_button.visible = not has_big_button or is_feedback
@@ -866,9 +846,6 @@ func layout(is_wide: bool) -> void:
 	var text_end: float = bottom.position.y if has_big_button else picture.size.y - 4 if wide else box.position.y
 	behind_text.size = Vector2(size.x - behind_text.position.x, text_end - behind_text.position.y)
 	paste_button.layout()
-	if is_bedtime:
-		send_button.position.x = box.position.x
-		send_button.size.x = size.x - box.position.x * 2
 	BaseScene.fit(scene, scene.view_wide if wide else scene.view_tall, picture.size, get_window().content_scale_factor)
 	scene.edges = Vector2(-scene.position.x, picture.size.x - scene.position.x) / scene.scale.x
 	scene.set_wide(wide)
@@ -878,7 +855,7 @@ func layout(is_wide: bool) -> void:
 	var phrases: Rect2 = Rect2(phrase_menu.button.position, phrase_menu.button.size)
 	rulebook.layout(wide, phrases, size.y)
 	for arrow: Button in arrows:
-		arrow.visible = arrow.way in scene.ways() and not is_bedtime
+		arrow.visible = arrow.way in scene.ways()
 		arrow.size = Vector2.ONE * arrow.SIZE
 		var margin: float = phrase_menu.button.position.x
 		arrow.position = Vector2(margin if arrow.way < 0 else picture.size.x - margin - arrow.SIZE, picture.size.y - margin - arrow.SIZE)

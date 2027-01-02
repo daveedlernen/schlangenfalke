@@ -4,28 +4,26 @@ extends Node
 # changes a life. A place asks whether something is allowed, and then tells this file that you did it.
 
 const BLOCKS: Array[String] = ["morning", "midday", "afternoon", "evening"]
+const MORNING: int = 0
 const MIDDAY: int = 1
 const AFTERNOON: int = 2
 const EVENING: int = 3
 
-# Every waking block lasts four hours, starting at 6:00. A sentence uses up 24
-# minutes, right or wrong.
-const SENTENCES: int = 10
-const MINUTES: int = 24
-const FIRST_HOUR: int = 6
-# With a schedule the time only depends on the place, and at home on whether you've been out yet.
-const MORNING_TIME: String = "06:00"
-const TIMES: Dictionary = {
-	"work": "10:00", "cafeteria": "14:00", "store": "15:00", "home": "18:00", "bed": "18:00",
-}
-# Where you go from each place, see next_place(). From home it's work in the morning and bed in the
-# evening.
-const NEXT: Dictionary = { "work": "cafeteria", "cafeteria": "store", "store": "home" }
-# As a greeter you go back to work after the cafeteria, and only then to the store.
-const SECOND_SHIFT_TIMES: Dictionary = { "work": "15:00", "store": "17:00" }
-# The end of the midday block is lunch.
-const LUNCH_SENTENCES: int = 2
-# The greeter's shift until lunch, in real seconds. Customers keep coming until it's over.
+# Every day has the same stops, one after the other, and "block" is which of the BLOCKS that is. The
+# time only depends on where you are. After work and after lunch the day takes you to the next stop by
+# itself, and from home and from the store you say or tap that you go there.
+const DAY: Array[Dictionary] = [
+	{ "place": "home", "time": "06:00", "block": MORNING },
+	{ "place": "work", "time": "10:00", "block": MIDDAY },
+	{ "place": "cafeteria", "time": "14:00", "block": MIDDAY },
+	{ "place": "work", "time": "15:00", "block": MIDDAY },
+	{ "place": "store", "time": "17:00", "block": AFTERNOON },
+	{ "place": "home", "time": "18:00", "block": EVENING },
+	{ "place": "bed", "time": "18:00", "block": EVENING },
+]
+# A shift goes by in this many steps. In the first ones there can be another level after half of them.
+const SHIFT_STEPS: int = 8
+# The greeter's shift, in real seconds. Customers keep coming until it's over.
 const SHIFT_SECONDS: float = 120
 # The same for a shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
 const SHORT_SHIFT_SECONDS: float = 60
@@ -46,10 +44,6 @@ const SAVED_FILE: String = "user://life.json"   # only used outside a browser
 var life: Dictionary = {}
 # Off in the tests, so they don't touch your own life.
 var saves: bool = true
-# Every day is the same: home, work, cafeteria, work, store, home, bed. Once you've gone to work, the
-# day takes you to the next place by itself, and sentences take no time. While this is off you go
-# where you want, every sentence takes time, places have opening hours, and you can wait.
-var has_schedule: bool = true
 # Every new life has all the tutorials again. While this is off, each of them is only there once ever.
 var repeats_tips: bool = true
 # Whether the list with the phrases at home also has the book and the way to work. Both still work
@@ -79,7 +73,7 @@ func new_life(gender: String, job: String, stipend: bool, eyes: int = 0, with_ge
 		"stipend": stipend,
 		"day": 0,
 		"block": 0,        # which of the BLOCKS it is
-		"used": 0,         # how many of its sentences are gone
+		"used": 0,         # how many of the SHIFT_STEPS are over
 		"place": "home",   # or work, cafeteria, store, bed
 		"money": 0,
 		"health": START_HEALTH,
@@ -142,7 +136,7 @@ func _wake_up() -> void:
 		"book": false,
 	}
 	life["day"] += 1
-	life["block"] = 0
+	life["block"] = MORNING
 	life["used"] = 0
 	life["place"] = "home"
 	life["fridge_open"] = true
@@ -150,135 +144,51 @@ func _wake_up() -> void:
 	life["money"] += stipend
 
 
-# Time
+# The day
 
 func clock() -> String:
-	if has_schedule:
-		if _is_morning_at_home():
-			return MORNING_TIME
-		var times: Dictionary = TIMES.merged(SECOND_SHIFT_TIMES, true) if has_second_shift() else TIMES
-		return times.get(life["place"], "")
-	var minutes: int = (FIRST_HOUR + life["block"] * 4) * 60 + life["used"] * MINUTES
-	return "%02d:%02d" % [minutes / 60, minutes % 60]
+	return DAY[_stop()]["time"]
 
 
-func sentences_left() -> int:
-	return SENTENCES - life["used"]
+# Which of the stops in DAY you're at. You're at home and at work twice.
+func _stop() -> int:
+	var here: Array = range(DAY.size()).filter(func(i: int) -> bool: return DAY[i]["place"] == life["place"])
+	var is_second_time: bool = life["block"] == EVENING if life["place"] == "home" else life["today"].get("second_shift", false)
+	return here[-1] if is_second_time else here[0]
 
 
-func use_sentence() -> void:
-	life["used"] += 1
-	if sentences_left() <= 0:
-		next_block()
+# Where you can go from here. For now that's always one place, and none once you're in bed.
+func next_places() -> Array[String]:
+	var result: Array[String] = []
+	if _stop() + 1 < DAY.size():
+		result.append(DAY[_stop() + 1]["place"])
+	return result
 
-
-func _is_morning_at_home() -> bool:
-	return life["place"] == "home" and life["block"] == 0
-
-
-# The only place you can go to with a schedule.
-func next_place() -> String:
-	if life["place"] == "home":
-		return "work" if _is_morning_at_home() else "bed"
-	if life["place"] == "cafeteria" and _is_second_shift_next():
-		return "work"
-	if life["place"] == "work" and has_second_shift():
-		return "store"
-	return NEXT.get(life["place"], "home")
-
-
-# Whether you've started your second shift today.
-func has_second_shift() -> bool:
-	return life["today"].get("second_shift", false)
-
-
-func _is_second_shift_next() -> bool:
-	return (has_schedule and life["job"] == "greeter" and life["block"] == MIDDAY
-			and life["today"]["worked"] and not has_second_shift())
-
-
-# When the evening is over you're in bed, wherever you were.
-func next_block() -> void:
-	life["used"] = 0
-	if life["block"] == EVENING:
-		life["place"] = "bed"
-		return
-	life["block"] += 1
-	if life["block"] == EVENING and life["place"] != "home":
-		_come_home()
-
-
-# Going places. This never uses up a sentence.
 
 func why_not_go(place: String) -> String:
-	if has_schedule:
-		return "" if place == next_place() else "You can't go there now."
-	var block: int = life["block"]
-	match place:
-		"work":
-			if life["today"]["worked"]:
-				return "You've already worked today."
-			if block > MIDDAY or (block == MIDDAY and sentences_left() <= LUNCH_SENTENCES):
-				return "It's too late. Your shift is from 10:00 to 14:00."
-		"cafeteria":
-			if block > MIDDAY:
-				return "The cafeteria only serves lunch, until 14:00."
-			if life["today"]["soup"]:
-				return "You've already had your soup today."
-		"store":
-			if block == 0:
-				return "The store isn't open yet. It opens at 10:00."
-			if block == EVENING:
-				return "The store is closed. It's open until 18:00."
-		"bed":
-			if life["place"] != "home":
-				return "Your bed is at home."
-	return ""
+	return "" if place in next_places() else "You can't go there now."
 
 
+# You go to one of the next_places().
 func go(place: String) -> void:
-	var from: String = life["place"]
+	var stop: int = DAY.find_custom(func(other: Dictionary) -> bool: return other["place"] == place, _stop() + 1)
 	match place:
 		"home":
-			_come_home()
-			if has_schedule:
-				_skip_to_evening()
-				return
-			# Shopping takes up the whole afternoon.
-			if life["block"] == AFTERNOON and from == "store":
-				next_block()
-			elif life["block"] == MIDDAY and from in ["work", "cafeteria"]:
-				next_block()
-			return
-		"bed":
-			while life["place"] != "bed":
-				next_block()
-			return
-		"work", "cafeteria":
-			if life["block"] == 0:
-				next_block()
-		"store":
-			if has_schedule and life["block"] == MIDDAY:
-				next_block()
-	if place == "work":
-		if _is_second_shift_next():
-			life["today"]["second_shift"] = true
-			if sentences_left() <= LUNCH_SENTENCES:   # the first shift is over
-				life["used"] = 0
-		life["today"]["worked"] = true
-		life["shifts"] += 1
+			_pay()
+			life["fridge_open"] = true
+		"work":
+			if life["today"]["worked"]:
+				life["today"]["second_shift"] = true
+			life["today"]["worked"] = true
+			life["shifts"] += 1
+			life["used"] = 0
 	life["place"] = place
+	life["block"] = DAY[stop]["block"]
 
 
-func _come_home() -> void:
-	_pay()
-	life["place"] = "home"
-	life["fridge_open"] = true
-
-
-func _skip_to_evening() -> void:
-	while life["block"] < EVENING:
-		next_block()
+# The next of the SHIFT_STEPS.
+func use_step() -> void:
+	life["used"] += 1
 
 
 # Food
@@ -513,9 +423,6 @@ func _update_old_life() -> void:
 	life["stock"] = life["stock"].filter(func(item: String) -> bool: return Food.ALL.has(item))
 	if life["person"].has("scene"):
 		life["person"]["scene"] = life["person"]["scene"].replace("€", "$")
-	# With a schedule you're only at home in the morning and in the evening.
-	if has_schedule and life["place"] == "home" and life["block"] > 0:
-		_skip_to_evening()
 
 
 # A guard goes on as a greeter who has never worked, also in the middle of a shift.
@@ -523,7 +430,7 @@ func _become_greeter() -> void:
 	life["job"] = "greeter"
 	life["person"] = {}
 	life["shifts"] = 0
-	if life["place"] == "work" and life["block"] == MIDDAY and sentences_left() > LUNCH_SENTENCES:
+	if life["place"] == "work" and life["block"] == MIDDAY and life["used"] < SHIFT_STEPS:
 		life["shifts"] = 1
 		life["used"] = 0
 

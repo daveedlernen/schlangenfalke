@@ -71,8 +71,6 @@ var dark: float = 0
 
 # What you did with this sentence, for the text.
 var _news: Array[String] = []
-# Going somewhere doesn't take any time.
-var _is_free: bool = false
 # Whether you ate something with this sentence.
 var has_eaten: bool = false
 # Which place this is, see "place" in run.gd.
@@ -250,7 +248,7 @@ func leads_to() -> String:
 	return ""
 
 
-# You've hit Next. Returns whether that was all, so no time passes and nothing else happens.
+# You've hit Next. Returns whether that was all, so nothing else happens.
 func go_on() -> bool:
 	return false
 
@@ -297,7 +295,7 @@ func ways() -> Array[int]:
 	return []
 
 
-# You've tapped one of them. Returns what you read in the other room. It never takes any time.
+# You've tapped one of them. Returns what you read in the other room.
 func move(_way: int) -> String:
 	return ""
 
@@ -371,7 +369,6 @@ func choice_lines() -> PackedStringArray:
 # when you've gone somewhere else.
 func apply(changes: Array) -> Dictionary:
 	_news = []
-	_is_free = false
 	has_eaten = false
 	var refused: String = ""
 	var place: String = Run.life["place"]
@@ -402,16 +399,8 @@ func sound_left() -> float:
 	return 0
 
 
-# Whether a sentence uses up time here.
-func takes_time() -> bool:
-	return not Run.has_schedule
-
-
-# The turn is over. Every sentence takes time, unless it only took you somewhere.
+# The turn is over.
 func finish_turn() -> void:
-	if not _is_free and takes_time():
-		Run.use_sentence()
-	_is_free = false
 	_draw_now()
 
 
@@ -440,24 +429,15 @@ func _going_to(places: Array[String]) -> Array[Dictionary]:
 func _phrases_for_going_to(places: Array[String]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for place: String in places:
-		if _is_time_for(place):
+		if Run.why_not_go(place).is_empty():
 			result.append(_phrase(GOING[place]["name"], GOING[place]["says"], _about_going_to(place)))
 	return result
-
-
-# You can go to bed at any time, and to the cafeteria before it opens. The list only has
-# them once it's evening or time for lunch.
-func _is_time_for(place: String) -> bool:
-	var block: int = Run.life["block"]
-	if (place == "cafeteria" and block < Run.MIDDAY) or (place == "bed" and block < Run.EVENING):
-		return false
-	return Run.why_not_go(place).is_empty()
 
 
 func _about_going_to(place: String) -> String:
 	var about: PackedStringArray = []
 	if place == "work":
-		about.append("Starts at 10:00" if Run.life["block"] < Run.MIDDAY else "Until 14:00")
+		about.append("Starts at 10:00")
 	elif place == "home" and Run.basket_total() > 0:
 		about.append("$%d for your basket" % Run.basket_total())
 	return ", ".join(about)
@@ -467,7 +447,6 @@ func _go(place: String) -> String:
 	var why_not: String = Run.why_not_go(place)
 	if why_not.is_empty():
 		Run.go(place)
-		_is_free = true
 	return why_not
 
 

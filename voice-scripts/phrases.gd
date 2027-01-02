@@ -2,10 +2,7 @@ extends SceneTree
 # Prints everything the phrase menu can have in it, as JSON, for record.py:
 #   godot --headless --path 2D-simulator -s ../voice-scripts/phrases.gd
 #
-# It opens every place at every time of the day, with every food there is, and reads the list
-# there, without the schedule.
-
-const PLACES: Array[String] = ["home", "work", "cafeteria", "store"]
+# It goes through a whole day, with every food there is, and reads the list at every stop.
 
 var run: Node
 # The name of each list, with the German in it and the file for each: { "Go to bed": { "Ich
@@ -22,7 +19,6 @@ func _start() -> void:
 	await process_frame
 	run = root.get_node("Run")
 	run.saves = false
-	run.has_schedule = false   # it would hide some of the places
 	var food: GDScript = load("res://heimatlos/food.gd")
 	var foods: Array = food.ALL.keys()
 	run.new_life("nonbinary", "greeter", true)
@@ -31,16 +27,13 @@ func _start() -> void:
 	run.life["fridge"] = _one_of_each(foods)
 	run.life["pan"] = _one_of_each(foods.filter(food.is_raw))
 	run.life["basket"] = { foods[0]: 1 }
-	for block: int in run.EVENING + 1:
-		run.life["block"] = block
-		for place: String in PLACES:
-			run.life["place"] = place
-			for is_later: bool in [false, true]:   # the fridge is open, and you've had your soup
-				run.life["fridge_open"] = is_later
-				run.life["today"]["soup"] = is_later
-				_read()
+	while run.life["place"] != "bed":
+		for is_later: bool in [false, true]:   # the fridge is open, and you've had your soup
+			run.life["fridge_open"] = is_later
+			run.life["today"]["soup"] = is_later
+			_read()
+		run.go(run.next_places()[0])
 	run.life["place"] = "cafeteria"
-	run.life["block"] = run.MIDDAY
 	for day: int in range(1, load("res://heimatlos/places/cafeteria.gd").QUESTIONS.size() + 1):
 		run.life["day"] = day
 		_read()

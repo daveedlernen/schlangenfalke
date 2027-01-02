@@ -64,16 +64,12 @@ func _get_ready() -> void:
 
 
 func _is_serving() -> bool:
-	return Run.life["block"] == Run.MIDDAY and Run.sentences_left() > Run.LUNCH_SENTENCES
+	return Run.life["used"] < Run.SHIFT_STEPS
 
 
-func _is_lunch() -> bool:
-	return Run.life["block"] == Run.MIDDAY and not _is_serving() and not Run.has_second_shift()
-
-
-# With a schedule, the day goes on by itself after a shift, unless it was the end of your life.
+# The day goes on by itself after a shift, unless it was the end of your life.
 func leads_to() -> String:
-	return Run.next_place() if Run.has_schedule and not _is_serving() and not Run.is_over() else ""
+	return "" if _is_serving() or Run.is_over() else Run.next_places()[0]
 
 
 # Which of the PEOPLE can come right now.
@@ -120,10 +116,6 @@ func deeds() -> Array[Dictionary]:
 	if _is_serving():
 		for said: String in _words():
 			result.append(_deed("customer", said, "the player tells the customer " + MEANS[said], _say.bind(said)))
-		return result
-	if Run.has_schedule:
-		return result
-	result.append_array(_going_to(["cafeteria", "store", "home"]))
 	return result
 
 
@@ -132,10 +124,6 @@ func phrases() -> Array[Dictionary]:
 	if _is_serving():
 		for phrase_name: String in PHRASES:
 			result.append(_phrase(phrase_name, PHRASES[phrase_name]))
-		return result
-	if Run.has_schedule:
-		return result
-	result.append_array(_phrases_for_going_to(["cafeteria", "store", "home"]))
 	return result
 
 
@@ -179,9 +167,6 @@ func _confusion() -> String:
 
 # "Guten Tag, willkommen!" says two things, but it's still one customer. What fits counts.
 func apply(changes: Array) -> Dictionary:
-	_reaction = ""
-	if not _is_serving():
-		return super(changes)
 	_reaction = _confusion()
 	_was_right = false
 	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
@@ -190,28 +175,18 @@ func apply(changes: Array) -> Dictionary:
 
 # Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
-	_reaction = _confusion() if _is_serving() else "You stay where you are."
+	_reaction = _confusion()
 	return super()
 
 
-func line(result: Dictionary, _had_mistake: bool) -> String:
-	return result["refused"] if _reaction.is_empty() else _reaction
-
-
-# A shift is a number of customers, also with a schedule. The greeter has a timer instead.
-func takes_time() -> bool:
-	return super() or _is_serving()
+func line(_result: Dictionary, _had_mistake: bool) -> String:
+	return _reaction
 
 
 func finish_turn() -> void:
-	var was_serving: bool = _is_serving()
+	if _is_serving() and not _stays():
+		_next_person()
 	super()
-	if Run.life["place"] == "work" and _is_serving():
-		if not _stays():
-			_next_person()
-	elif was_serving:
-		Run.life["person"] = {}
-	_draw_now()
 
 
 func opening() -> String:
@@ -221,21 +196,14 @@ func opening() -> String:
 func what_is_next() -> String:
 	if _is_serving():
 		return Run.life["person"]["scene"]
-	if Run.has_schedule:
-		return "Time to go to the cafeteria." if Run.next_place() == "cafeteria" else "Time to go shopping."
-	if Run.life["day"] == 1 and _is_lunch():
-		return "Time to go to the cafeteria."
-	return "Where do you go?"
+	return "Time to go to the cafeteria." if Run.next_places()[0] == "cafeteria" else "Time to go shopping."
 
 
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
-	if _is_serving():
-		# The first line has the time, and then "Guten Morgen!" at 10:00 is a mistake for the
-		# LLM. The customers look at the clock themselves, see _fits().
-		lines.remove_at(0)
+	# The first line has the time, and then "Guten Morgen!" at 10:00 is a mistake for the LLM. The
+	# customers look at the clock themselves, see _fits().
+	lines.remove_at(0)
 	lines.append("The player is at work, at the door of the supermarket.")
-	if not _is_serving():
-		lines.append("The player's shift is over.")
 	lines.append(what_is_next())
 	return lines

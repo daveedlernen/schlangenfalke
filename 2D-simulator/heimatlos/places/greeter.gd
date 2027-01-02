@@ -5,8 +5,7 @@ extends "res://heimatlos/places/work.gd"
 # someone comes in, but not when they leave.
 #
 # A shift takes two real minutes, or one with levels 1 and 2, and customers keep coming until it's
-# over. So a sentence doesn't use up any time here. Instead, the clock goes 24 minutes further every
-# 15 seconds, or every 7.5.
+# over.
 #
 # Every screen is a still picture. After the one with a customer in front of you comes one
 # with the same customer going, and what they thought of your words. Then you go on to the
@@ -77,7 +76,7 @@ var _lesson: int = 0
 var _has_looked: bool = false
 # Whoever comes next wears this, a hat or the one thing. "" is neither.
 var _special: String = ""
-# How many seconds ago the clock went further.
+# How many seconds the current one of the SHIFT_STEPS has been going on.
 var _since_step: float = 0
 
 
@@ -378,16 +377,16 @@ func can_talk() -> bool:
 func seconds_left() -> float:
 	if not _is_serving():
 		return 0
-	var steps: int = Run.sentences_left() - Run.LUNCH_SENTENCES
+	var steps: int = Run.SHIFT_STEPS - Run.life["used"]
 	if Rules.is_before_break():
 		steps -= Rules.steps_in_half()
 	return steps * _step() - _since_step
 
 
-# How many real seconds the 24 minutes of a sentence take.
+# How many seconds each of the SHIFT_STEPS takes.
 func _step() -> float:
 	var shift: float = Run.SHORT_SHIFT_SECONDS if Rules.level() <= Rules.LAST_SHORT_LEVEL else Run.SHIFT_SECONDS
-	return shift / (Run.SENTENCES - Run.LUNCH_SENTENCES)
+	return shift / Run.SHIFT_STEPS
 
 
 func pass_time(seconds: float) -> void:
@@ -397,7 +396,7 @@ func pass_time(seconds: float) -> void:
 	_since_step += seconds
 	while _is_serving() and _since_step >= _step():
 		_since_step -= _step()
-		Run.use_sentence()
+		Run.use_step()
 		if is_before_break and not Rules.is_before_break():
 			_stop()
 			stopped.emit()
@@ -435,8 +434,6 @@ func finish_turn() -> void:
 	_is_missed = false
 	if _is_going and _lesson > 0:
 		_finish_lesson()
-	if _is_serving():
-		_is_free = true
 	super()
 
 
