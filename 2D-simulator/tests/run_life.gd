@@ -789,6 +789,8 @@ func _test_waiter() -> void:
 	_check("a place you're already at doesn't stop the rest", [_walk(["table_right", "table_left"]), place._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_check("anything else changes nothing", [_walk([]), place._at], ["You stay where you are.", "table_left"])
 
+	_check("without any German, a mistake doesn't count", place.counts_with_mistake("Ich gehe zur Tisch rechts.", "Ich gehe zum Tisch rechts."), false)
+	run.life["knows_german"] = true
 	for test: Array in [
 			["Ich gehe zu Tisch links", "Ich gehe zum Tisch links.", true],
 			["ich gehe in der Kuche", "Ich gehe in die Küche.", true],
@@ -981,7 +983,9 @@ func _test_waiter_on_screen() -> void:
 	_type(screen, "Tisch links!", [{ "node": "player", "to": "goes_to_table_left" }])
 	_check(name + "you go there", [_all_read(screen)[-2], screen.scene._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_type(screen, "Ich gehe zu das Küche.", [{ "node": "player", "to": "goes_to_kitchen" }], "Ich gehe zur Küche.")
-	_check(name + "also with a mistake, but you see what's right", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You're in the kitchen.", "kitchen", true])
+	_check(name + "not with a mistake, but you see what's right", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You stay where you are.", "table_left", true])
+	_type(screen, "In die Küche!", [{ "node": "player", "to": "goes_to_kitchen" }], "Ich gehe in die Küche.")
+	_check(name + "what's in our list is right, whatever the LLM says", [_all_read(screen)[-2], screen.scene._at, _has_correction(screen)], ["You're in the kitchen.", "kitchen", false])
 	_type(screen, "I go to the table on the left.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
 	_check(name + "but not in English", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You stay where you are.", "kitchen", true])
 	_check(name + "and you can go on", screen._can_type(), true)
@@ -1015,7 +1019,7 @@ func _test_waiter_on_screen() -> void:
 		_check(name + who + "and when it doesn't", [screen.scene._at, _has_correction(screen)], ["table_right", true] if knows_german else ["table_left", false])
 	_check(name + "you read what's missing", _all_read(screen).slice(0, 3), ["You stay where you are.", "[b]Tisch[/b] [b]links[/b]", screen.scene.WHY_TOO_SHORT])
 	_type(screen, "Ich gehe zu das Tisch links.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
-	_check(name + "a real mistake still takes you there, and you read what's right", [screen.scene._at, _has_correction(screen)], ["table_left", true])
+	_check(name + "with some German, a real mistake still takes you there, and you read what's right", [screen.scene._at, _has_correction(screen)], ["table_left", true])
 	# The tail of the bubble is always on your head, also on the left of a phone.
 	screen.size = Vector2(390, 844)
 	screen.layout(false)

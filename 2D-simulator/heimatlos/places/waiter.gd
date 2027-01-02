@@ -10,9 +10,9 @@ extends "res://heimatlos/places/work.gd"
 # "Tisch links!" Or you say all of it in one sentence, like "Ich gehe zur Küche und bringe den Fisch zum
 # Tisch links." But then nothing can be missing. Without the kitchen you get there with empty hands.
 #
-# A mistake doesn't stop you, but you also read the correction. Only another language does, see
-# counts_with_mistake(). Without the thing you're going to, like only "Links", it depends on whether you know some
-# German, see judge().
+# Without any German, a mistake stops you, and you read what's right. But you don't have to say what you're going to,
+# so only "Links" is enough. With some German it's the other way round. A mistake doesn't stop you, but only "Links"
+# does. Another language always stops you. See judge() and counts_with_mistake().
 #
 # Nobody hears where you're going. Only what you say to the cook is in a speech bubble, and for that Heimatlos turns
 # to the kitchen.
@@ -448,8 +448,12 @@ func apply_mistake() -> Dictionary:
 
 
 # Only "Links" is enough if you don't know any German, and nobody corrects you. If you know some, it isn't, and you
-# read what's missing. What the LLM thinks of it doesn't matter.
+# read what's missing. What the LLM thinks of it doesn't matter. It can also take something short for a mistake, like
+# "Tisch links", so everything that's in our own lists is always right.
 func judge(sentence: String, check: Dictionary) -> Dictionary:
+	if Rules.says(sentence, expected()):
+		check["correction"] = ""
+		check["why"] = ""
 	var tables: Array = check["set_node"].map(func(change: Dictionary) -> String:
 		return change["to"].trim_prefix("goes_to_")).filter(func(place: String) -> bool: return PLACES.has(place))
 	if _is_too_short(sentence) and not tables.is_empty():
@@ -462,9 +466,10 @@ func _is_too_short(sentence: String) -> bool:
 	return Array(Rules._letters(sentence).split(" ")).all(func(word: String) -> bool: return word in ONLY_WHERE)
 
 
-# The correction of a sentence in another language is a translation, so they hardly have a word in common.
+# Only if you know some German, and if it is German. The correction of a sentence in another language is a translation,
+# so they hardly have a word in common.
 func counts_with_mistake(sentence: String, correction: String) -> bool:
-	if _is_too_short(sentence):
+	if not Run.knows_german() or _is_too_short(sentence):
 		return false
 	var german: Array = Array(Rules._letters(correction).split(" "))
 	var said: Array = Array(Rules._letters(sentence).split(" "))
