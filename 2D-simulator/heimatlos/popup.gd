@@ -46,11 +46,10 @@ func _input(event: InputEvent) -> void:
 		pause = PAUSE
 
 
-# See introduction() in places/life_scene.gd. "is_sudden" is for the pause.
+# What's in it: { "title", "text" }. It can also have "rules" to show, see rules.gd, and what's on the
+# "button" instead of Start. "is_sudden" is for the pause.
 func open(introduction: Dictionary, is_sudden: bool = false) -> void:
-	visible = not introduction.is_empty()
-	if not visible:
-		return
+	show()
 	title.text = introduction["title"]
 	text.text = introduction["text"]
 	start_button.text = introduction.get("button", "Start")

@@ -23,8 +23,9 @@ extends Node
 signal _step_done
 
 # What a step can wait for: Next, the strip with your money and health, only some time, something you
-# say, a phrase you look up in the list, the arrow, or something you tap in the picture.
-enum For { NOTHING, NEXT, STRIP, TIME, WORDS, LOOKUP, ARROW, THING }
+# say, the list with the phrases, a phrase you look up there, the arrow, something you tap in the picture,
+# or the button in the popup.
+enum For { NOTHING, NEXT, STRIP, TIME, WORDS, LIST, LOOKUP, ARROW, THING, START }
 
 # In seconds: how long after the health is gone you read on. The strip already waits Status.AFTER
 # before that.
@@ -49,21 +50,29 @@ var shows_next: bool = false
 var tip: Dictionary = {}
 # What you have to tap in the picture.
 var thing: Node2D = null
-# What until_said() waits for, whether you've just said it, and what you read then or otherwise.
+# You can already type, but not send it yet.
+var lets_type: bool = false
+# What until_said() waits for, or {} for anything, whether you've just said it, and what you read then or
+# otherwise.
 var _wanted: Dictionary = {}
 var _is_said: bool = false
 var _right: String = ""
 var _wrong: String = ""
 # Which phrase you have to look up.
 var _phrase: String = ""
+# What the tip is, for one that can change once you've looked something up.
+var _find_tip: Callable = Callable()
 var _clock: Tween = null
 
 
 func _ready() -> void:
 	status.finished.connect(happened.bind(For.STRIP))
+	phrase_menu.opened.connect(happened.bind(For.LIST))
 	phrase_menu.looked_up.connect(func(phrase_name: String) -> void:
 		if phrase_name == _phrase:
-			happened(For.LOOKUP))
+			happened(For.LOOKUP)
+		elif waits_for == For.WORDS and _find_tip.is_valid():
+			tip = _find_tip.call())
 
 
 # If there's another one running, it's dropped.
@@ -85,6 +94,7 @@ func drop() -> void:
 	is_running = false
 	waits_for = For.NOTHING
 	shows_next = false
+	lets_type = false
 	tip = {}
 	_is_said = false
 
@@ -94,13 +104,14 @@ func happened(what: For) -> void:
 	if what != waits_for:
 		return
 	waits_for = For.NOTHING
+	lets_type = false
 	_stop_clock()
 	_step_done.emit()
 
 
 # Whether something works now. While a sequence is running, only what it waits for does.
 func allows(what: For) -> bool:
-	return not is_running or waits_for == what
+	return not is_running or waits_for == what or what == For.WORDS and lets_type
 
 
 # You see Next, but have to wait until you can hit it.
@@ -132,7 +143,7 @@ func sift(changes: Array) -> Array:
 
 # And this is what you've really done with it.
 func hear(done: Array) -> void:
-	_is_said = waits_for == For.WORDS and done.any(_is_wanted)
+	_is_said = waits_for == For.WORDS and (_wanted.is_empty() or done.any(_is_wanted))
 
 
 func _is_wanted(change: Dictionary) -> bool:
@@ -254,7 +265,38 @@ func until_said(wanted: Dictionary, new_tip: Dictionary = {}, right: String = ""
 	_right = right
 	_wrong = wrong
 	_is_said = false
+	_find_tip = Callable()
 	await _ask_for(For.WORDS, new_tip)
+
+
+# Waits until you've said something, right or wrong. "find_tip" returns the tip, and it's asked again
+# once you've looked up a phrase.
+func until_you_talk(find_tip: Callable) -> void:
+	_wanted = {}
+	_right = ""
+	_wrong = ""
+	_is_said = false
+	_find_tip = find_tip
+	await _ask_for(For.WORDS, find_tip.call())
+
+
+# Waits until you've opened the list with the phrases.
+func until_list_is_open(new_tip: Dictionary) -> void:
+	await _ask_for(For.LIST, new_tip)
+
+
+# Shows a popup, see popup.gd, and waits until you hit the button in it.
+func show_popup(about: Dictionary) -> void:
+	shows_next = false
+	lets_type = true
+	screen.open_popup(about)
+	await _wait_for(For.START)
+
+
+# Nothing happens for a moment, but you can already type.
+func wait(seconds: float) -> void:
+	lets_type = true
+	await _wait(seconds)
 
 
 # You've just eaten something, and the strip shows that by itself. This waits until it's over.

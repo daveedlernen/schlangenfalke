@@ -103,9 +103,10 @@ func _ready() -> void:
 	box.text_changed.connect(_on_typed)
 	box.editing_toggled.connect(_on_box_opened)
 	text.height_changed.connect(func() -> void: layout.call_deferred(wide))
-	popup.started.connect(_start)
+	popup.started.connect(func() -> void:
+		director.happened(director.For.START)
+		_focus_box())
 	rulebook.opened.connect(func() -> void: scene.read_rulebook())
-	phrase_menu.opened.connect(func() -> void: scene.read_phrases())
 	spotlight.pressed.connect(_on_pressed_in_dark)
 	Web.hold_keyboard(true)
 	_open_place()
@@ -208,7 +209,7 @@ func _set_needs(now: String, help: Dictionary = {}) -> void:
 		return
 	needs = now
 	var is_text_bright: bool = help.get("is_text_bright", false)
-	var about: Array = help.get("about", scene.highlights())
+	var about: Array = help.get("about", [])
 	behind_text.visible = is_text_bright
 	phrase_menu.mark(needs == "phrases")
 	scene.set_dark(spotlight.color.a if needs in ["answer", "phrasebook"] else 0.0)
@@ -278,9 +279,6 @@ func _send() -> void:
 	if not director.allows(director.For.WORDS):
 		director.happened(director.For.NEXT)
 		return
-	if _is_reading():
-		_next()
-		return
 	if talk_button.is_talking:
 		if talk_button.has_started:
 			sends_what_you_say = true
@@ -337,10 +335,7 @@ func _send() -> void:
 			status.show_meal(false, 0)
 	else:
 		await _write(output, sentence, had_mistake, result)
-		if _is_reading():
-			refresh()
-		else:
-			_finish_turn(turn)
+		_finish_turn(turn)
 		if has_eaten:
 			status.show_meal(Run.life["health"] > health, scene.sound_left())
 	_set_busy(false)
@@ -391,18 +386,7 @@ func _new_turn(sentence: String) -> VBoxContainer:
 
 # There's only something to read, and you hit Next to go on.
 func _is_reading() -> bool:
-	return director.shows_next or scene.is_feedback()
-
-
-# You've read the feedback, or whatever else there was.
-func _next() -> void:
-	if scene.go_on():
-		if _is_reading():
-			_add_next(text.new_turn(), scene.what_is_next())
-		_show_life()
-		layout(wide)
-	else:
-		_finish_turn(text.new_turn())
+	return director.shows_next
 
 
 # The text for what happened. A place has some of it ready.
@@ -483,7 +467,6 @@ func leave_place() -> void:
 	layout(wide)
 	await darkness.lift(scene.walls)
 	is_leaving = false
-	_introduce()
 	_arrive(turn)
 	show_whether_you_can_send()
 	refresh()
@@ -500,7 +483,8 @@ func _arrive(turn: VBoxContainer) -> void:
 
 func _finish_turn(turn: VBoxContainer) -> void:
 	scene.finish_turn()
-	_add_next(turn, scene.what_is_next())
+	if not director.is_running:   # then that knows what's next
+		_add_next(turn, scene.what_is_next())
 	refresh()
 
 
@@ -511,31 +495,22 @@ func _add_next(turn: VBoxContainer, next: String) -> void:
 		text.add_line(turn, next, TurnList.PALE, TurnList.OUTPUT_SIZE)
 
 
-# You've read the popup and hit Start.
-func _start() -> void:
-	scene.begin()
-	_focus_box()
-
-
-# There's a new rule in the middle of your shift, and you were probably typing.
-func _stop() -> void:
-	text.new_turn()
-	box.release_focus()
-	_close_menus()
-	popup.open(scene.introduction(), true)
-	_show_life()
-	layout(wide)
+# See popup.gd. In the middle of something, you were probably typing.
+func open_popup(about: Dictionary) -> void:
+	var is_sudden: bool = empty_turn == null
+	if is_sudden:
+		text.new_turn()
+		box.release_focus()
+		_close_menus()
+	popup.open(about, is_sudden)
+	_close_keyboard()   # there's nothing to type yet
+	refresh()
 
 
 func _close_menus() -> void:
 	phrase_menu.close()
 	stats_menu.close()
 	rulebook.close()
-
-
-# Something happened by itself, like someone coming in.
-func _go_on() -> void:
-	show_line(scene.what_is_next())
 
 
 # Something new to read, on a turn of its own.
@@ -594,22 +569,11 @@ func _open_place() -> void:
 		scene.queue_free()
 	scene = load(LifeScene.file_now()).instantiate()
 	scene.director = director
-	scene.went_on.connect(_go_on)
-	scene.stopped.connect(_stop)
 	talk_button.talk_language = scene.input_language()
 	picture.add_child(scene)
 	_close_menus()
-	if not is_leaving:
-		_introduce()
 	before.clear()
 	has_talked = false
-
-
-# What you read before you start there, if there's anything.
-func _introduce() -> void:
-	popup.open(scene.introduction())
-	if popup.visible:
-		_close_keyboard()   # there's nothing to type yet
 
 
 func _show_stats() -> void:

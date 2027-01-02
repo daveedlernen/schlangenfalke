@@ -8,9 +8,10 @@ extends SceneTree
 
 const FAKE_LLM: String = """extends "res://shared/llm.gd"
 var means: Array = []
+var correction: String = ""
 
 func check_sentence(_sentence: String, _before: PackedStringArray, _scene: BaseScene) -> Dictionary:
-	return { "error": "", "correction": "", "why": "", "set_node": means }
+	return { "error": "", "correction": correction, "why": "", "set_node": means }
 
 func write_text(_sentence: String, _had_mistake: bool, _result: Dictionary, _scene: BaseScene) -> Dictionary:
 	return { "error": "", "text": "Written." }
@@ -38,11 +39,30 @@ class StandIn extends Node:
 	var steps: Array = []
 	var goes_to: String = ""
 	var place: Node = null   # where the sequence is
+	var is_running: bool = false
 
 	func run(sequence: Callable) -> void:
 		steps = []
 		goes_to = ""
+		is_running = true
 		sequence.call()
+		is_running = false
+
+	func show_popup(about: Dictionary) -> void:
+		steps.append("popup: " + about["title"])
+
+	func wait(_seconds: float) -> void:
+		steps.append("a moment")
+
+	func until_list_is_open(tip: Dictionary) -> void:
+		steps.append("open the list: " + tip["text"])
+
+	# Right at the first try.
+	func until_you_talk(find_tip: Callable) -> void:
+		var tip: Dictionary = find_tip.call()
+		steps.append("say anything" if tip.is_empty() else ("say it: %s %s" % [tip["text"], tip["says"]]).strip_edges())
+		place.start_turn()
+		place.apply([{ "node": "customer", "to": place.right_words()[-1] }])
 
 	func show(line: String) -> void:
 		steps.append(line)
@@ -134,10 +154,11 @@ func _start() -> void:
 	_test_rules()
 	_test_levels()
 	_test_tips()
+	await _test_tutorials_on_screen()
 	_test_kitchen()
 	_test_foyer()
 	_test_lunch()
-	_test_highlights()
+	await _test_highlights()
 	_test_clothes()
 	_test_debug()
 	_test_sounds()
@@ -195,9 +216,8 @@ func _open_place() -> void:
 		place.director = director
 		director.place = place
 		root.add_child(place)
-		if not place.can_talk():
-			place.begin()   # the greeter is alone until Start and a moment after
-			place._first_person()
+		if _is_at("work"):
+			place.arrive()   # the stand-in goes on until someone is there
 
 
 # Goes on to the next time the day takes you there, past everything in between.
@@ -257,21 +277,12 @@ func _serve() -> void:
 	# These players don't try again with the first customer after a new rule, or the ones who
 	# never get it right would stand there forever.
 	run.life["person"].erase("is_first")
-	run.life["person"].erase("tutorial")
 	if randf() < skill:
 		var expected: Array = place.right_words()
 		_do("customer", "good_day" if "good_day" in expected else expected[0])
 	else:
 		_make_mistake()
-	_pass_time(pace)
-
-
-# You read a new rule right away, and then the next one comes.
-func _pass_time(seconds: float) -> void:
-	place.pass_time(seconds)
-	if not place.can_talk():
-		place.begin()
-		place._first_person()
+	place.pass_time(pace)
 
 
 # One day of a player who eats as soon as it does something for their health. Returns the days they
@@ -341,9 +352,9 @@ func _test_health() -> void:
 		run.life["person"] = _customer("arrives")
 		_do("customer", "hello")
 	_check("the pay doesn't show yet", [run.life["money"], run.unpaid()], [5, 3])
-	_pass_time(30)
-	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), director.steps], [5, 3, []])
-	_pass_time(30)
+	place.pass_time(30)
+	_check("a new rule isn't the end of the shift", [run.life["health"], run.unpaid(), director.steps[0]], [5, 3, "popup: A new rule"])
+	place.pass_time(30)
 	_check("the shift takes 1, and the pay is there", [run.life["health"], run.life["money"], run.unpaid()], [4, 5, 0])
 	_check("the end of a shift", director.steps, [
 		"Your shift is over.",
@@ -369,7 +380,7 @@ func _test_health() -> void:
 	run.life["health"] = 1
 	_do("player", "goes_work")
 	for i: int in 2:
-		_pass_time(30)
+		place.pass_time(30)
 	_check("the end of a shift that's also the end of your life, without any customer", [director.steps, director.goes_to], [[
 		"Your shift is over.",
 		{ "rows": [{ "name": "Customers greeted", "count": 0, "earned": 0 }], "earned": 0 },
@@ -432,8 +443,8 @@ func _test_end_of_shift() -> void:
 		var days_over: Array = []
 		screen.day_over.connect(func() -> void: days_over.append(true))
 		screen.popup.hide()
-		screen._start()
-		await screen.scene.went_on   # the first customer
+		screen.popup.started.emit()
+		await _wait_for_customer()
 		var money: String = screen.status.money.text
 		var name: String = "the end of a shift (%s): " % case
 		screen.scene.pass_time(30)
@@ -674,8 +685,7 @@ func _test_greeter() -> void:
 	_check("the greeter is alone until the first customer", [run.life["person"], place.can_talk(), place.opening()], [{}, false, ""])
 	_check("and reads what to do", place.introduction()["title"], "Your shift as a greeter")
 	_check("the screen holds still during the shift", place.is_timed(), true)
-	place.begin()
-	place._first_person()
+	place.arrive()
 	_check("the LLM doesn't know what time it is", "\n".join(place.describe()).contains(run.clock()), false)
 	_check("a shift takes 2 minutes", place.seconds_left(), 120.0)
 	for i: int in 20:
@@ -708,19 +718,19 @@ func _test_greeter() -> void:
 	var customer: Node2D = place.get_node("Customer")
 	run.life["person"] = _customer("arrives")
 	place.start_turn()
-	_check("you look at someone who comes in", [place.is_feedback(), place.looks_right()], [false, false])
+	_check("you look at someone who comes in", [place._is_going, place.looks_right()], [false, false])
 	_check("and a phone shows the door", place.view_tall, place.DOOR_SIDE)
 	sound.stop()
 	place.apply([{ "node": "customer", "to": "good_day" }])
-	_check("then you see them go in, and look after them", [place.is_feedback(), place.looks_right(), customer.visible, customer.position.x > place.edges.y, door.texture == place.door_shut], [true, true, true, true, true])
+	_check("then you see them go in, and look after them", [place._is_going, place.looks_right(), customer.visible, customer.position.x > place.edges.y, door.texture == place.door_shut], [true, true, true, true, true])
 	_check("and a phone shows the shelves", place.view_tall, place.SHELF_SIDE)
 	place.finish_turn()
-	_check("before the next one comes", place.is_feedback(), false)
+	_check("before the next one comes", place._is_going, false)
 	run.life["person"] = _customer("leaves")
 	place.start_turn()
 	sound.stop()
 	place.apply_mistake()
-	_check("someone who leaves stands in the open door, without the sound", [place.is_feedback(), place.looks_right(), customer.position.x == place.ARRIVES_AT, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
+	_check("someone who leaves stands in the open door, without the sound", [place._is_going, place.looks_right(), customer.position.x == place.ARRIVES_AT, door.texture == place.door_open, sound.playing], [true, false, true, true, false])
 	_check("they have a body, arms and a hat", customer.get_child_count(), 3)
 	var hat: Sprite2D = customer.get_child(2)
 	_check("in their own colors", [hat.frame, hat.material.get_shader_parameter("bone").to_html(false), hat.material.get_shader_parameter("thing").to_html(false)], [1, "edd9a6", "90272d"])
@@ -756,18 +766,14 @@ func _test_rules() -> void:
 func _test_levels() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
 	var things: Dictionary = { "things": ["bowler"], "item": "backpack" }
-	var said: Array = []
 	_start_shift(1)
 	run.life["rules"] = things.duplicate(true)
-	place.stopped.connect(func() -> void: said.append("stopped"))
 	_check("the first shift starts with level 1", [rules.level(), place.seconds_left(), place.introduction()["title"]], [1, 30.0, "Your shift as a greeter"])
 	_check("where everyone comes in", _kinds(40), ["arrives"])
 	_check("and any hello is right", _money_for(["good_day"], ["bowler"]), 1)
 	place.pass_time(30)
-	_check("then it stops for level 2", [rules.level(), place.seconds_left(), said], [2, 30.0, ["stopped"]])
+	_check("then it stops for level 2", [rules.level(), place.seconds_left(), director.steps.slice(0, 2)], [2, 30.0, ["popup: A new rule", "a moment"]])
 	_check("with a new rule", [place.introduction()["title"], place.introduction()["button"]], ["A new rule", "Continue"])
-	place.begin()
-	place._first_person()
 	_check("and first someone who leaves", run.life["person"]["kind"], "leaves")
 	_check("after that there are both", _kinds(40), ["arrives", "leaves"])
 	_check("in any order, also two who leave", _pairs(100), [["arrives", "arrives"], ["arrives", "leaves"], ["leaves", "arrives"], ["leaves", "leaves"]])
@@ -910,82 +916,79 @@ func _ways() -> Array:
 	return place.phrases().map(func(phrase: Dictionary) -> Array: return phrase["says"])
 
 
+# What each tutorial is about: who it's for, something wrong, all the ways that are right, and what they pay.
+const LESSONS: Array[Dictionary] = [
+	{
+		"kind": "arrives", "wrong": "Tschüss!", "pays": 1,
+		"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
+	},
+	{
+		"kind": "leaves", "wrong": "Hallo!", "pays": 1,
+		"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
+	},
+	{
+		"kind": "arrives", "wrong": "Guten Tag!", "pays": 2,
+		"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
+	},
+	{
+		"kind": "leaves", "wrong": "Super Hut!", "pays": 2,
+		"right": ["Schönes Skateboard!", "Tolles Skateboard!", "Ich liebe dein Skateboard!", "Schoenes Skateboard"],
+	},
+]
+
+
 # Each one is there once ever, and not once in every life.
 func _test_tips() -> void:
+	var rules: GDScript = load("res://heimatlos/rules.gd")
 	var settings: Node = root.get_node("Settings")
-	var levels: Array = [
-		{
-			"wrong": "Tschüss!", "kind": "arrives", "phrase": "Say hello", "pays": 1,
-			"right": ["Hallo!", "Guten Tag!", "Herzlich willkommen!", "Hallo, guten Tag!"],
-			"first": "A customer is coming in, greet them by saying hello.",
-			"then": "There are multiple ways to say hello, try them all!",
-		},
-		{
-			"wrong": "Hallo!", "kind": "leaves", "phrase": "Say goodbye", "pays": 1,
-			"right": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!", "Tschüs!", "Tschuess, schoenen Tag noch"],
-			"first": "A customer is leaving, say goodbye to them.",
-			"then": "There are multiple ways to say goodbye, try them all!",
-		},
-		{
-			"wrong": "Guten Tag!", "kind": "arrives", "phrase": "", "pays": 2,
-			"right": ["Super Hut!", "Ich liebe deinen Hut!", "Toller Hut!", "super hut"],
-			"first": "A hat pays $1 extra. Say:Super Hut!",
-			"then": "Remember, you can find other ways to say it in the phrasebook.",
-		},
-		{
-			"wrong": "Super Hut!", "kind": "leaves", "phrase": "", "pays": 2,
-			"right": ["Schönes Skateboard!", "Tolles Skateboard!", "Ich liebe dein Skateboard!", "Schoenes Skateboard"],
-			"first": "A Skateboard pays $1 extra. Say:Schönes Skateboard!",
-			"then": "",
-		},
-	]
+	_check_tutorial(1, false, [
+		"popup: Your shift as a greeter", "a moment",
+		"say it: A customer is coming in, greet them by saying hello.", "Next",
+		"open the list: There are multiple ways to say hello, try them all!", "say anything", "Next",
+		"Next: You have 30 seconds to say hello to as many customers as you can.",
+	])
+	_check_tutorial(2, false, [
+		"popup: A new rule", "a moment",
+		"say it: A customer is leaving, say goodbye to them.", "Next",
+		"open the list: There are multiple ways to say goodbye, try them all!", "say anything", "Next",
+	])
+	_check_tutorial(3, false, [
+		"popup: Your second shift as a greeter", "a moment",
+		"say it: A hat pays $1 extra. Say: Super Hut!", "Next",
+		"say it: Remember, you can find other ways to say it in the phrasebook.", "Next",
+	])
+	_check_tutorial(4, false, [
+		"popup: A new rule", "a moment",
+		"say it: A Skateboard pays $1 extra. Say: Schönes Skateboard!", "Next",
+	])
+	_check_tutorial(1, true, [
+		"popup: Your shift as a greeter", "a moment",
+		"say it: A customer is coming in, greet them by saying hello.", "Next",
+		"say it: Check the phrasebook for suggestions, but try saying it your own way!", "Next",
+		"Next: You have 30 seconds to say hello to as many customers as you can.",
+	])
+	_check_tutorial(3, true, [
+		"popup: Your second shift as a greeter", "a moment",
+		"say it: A hat pays $1 extra. Say something nice about it.", "Next",
+		"say it: Check the phrasebook for more suggestions.", "Next",
+	])
+
 	for level: int in range(1, 5):
-		var words: Dictionary = levels[level - 1]
-		var tip_name: String = "level_%d" % level
-		_start_tutorial(level)
-		var seconds: float = _seconds_on(level)
-		var name: String = "tutorial %d: " % level
-		_check(name + "you read what to say", [place.tip().get("text") + place.tip().get("says"), place.tip().get("needs", "answer"), place.new_phrase()], [words["first"], "answer", ""])
-		_check_lesson(name, words, 0)
-		if words["then"].is_empty():
-			_check(name + "after that it's over", [place.tip(), run.needs_tip(tip_name)], [{}, false])
-		else:
-			_check(name + "the next one is there for the other ways", place.tip().get("text"), words["then"])
-			var is_dark: bool = not words["phrase"].is_empty()
-			_check(name + "and you have to look them up, or not", [place.tip().get("needs", "") == "phrases", place.new_phrase()], [is_dark, words["phrase"]])
-			_check(name + "it isn't over yet", run.needs_tip(tip_name), true)
-			place.read_phrases()
-			_check(name + "once you've looked, you can just talk", place.tip().is_empty(), is_dark)
-			_check_lesson(name, words, 1)
-		if level == 1:
-			var before: Dictionary = run.life["person"]
-			_check(name + "the third one shows you the timer", [place.tip().get("needs"), place.is_timer_hidden(), place.is_clock_stopped(), place.is_feedback()], ["next", false, true, true])
-			_check(name + "with a text", place.tip().get("text"), "You have 30 seconds to say hello to as many customers as you can.")
-			_check(name + "it still isn't over", run.needs_tip(tip_name), true)
-			_check(name + "Next is only for that", [place.go_on(), run.life["person"] == before, place.is_feedback(), place.tip()], [true, true, false, {}])
-		_check(name + "then there's a timer, and the time starts", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [false, false, seconds])
-		_check(name + "you know it for good", run.needs_tip(tip_name), false)
-		place.pass_time(1)
-		_check(name + "the time goes by", place.seconds_left(), seconds - 1)
-		_check(name + "the next Next is a normal one", place.go_on(), false)
-		for way: String in words["right"].slice(1):
+		var words: Dictionary = LESSONS[level - 1]
+		for way: String in [words["wrong"]] + words["right"]:
 			_start_tutorial(level)
+			_open_place()
+			place._lesson = rules.tutorial()[0]
+			place._next_person()
 			var money: int = run.life["money"]
 			_say(way)
-			_check(name + way, [run.life["money"] - money, place.is_feedback()], [words["pays"], true])
-
-	_start_tutorial(1)
-	_say("Hallo!")
-	place.finish_turn()
-	_open_place()
-	_check("if you come back in the middle, it starts over", [place.tip().get("text"), place.is_timer_hidden()], [levels[0]["first"], true])
-	place._get_ready()
-	place.begin()
-	_check("there's no timer before the first customer either", [place.is_timer_hidden(), place.is_clock_stopped(), place.tip()], [true, true, {}])
+			var is_right: bool = way != words["wrong"]
+			_check("tutorial %d: %s" % [level, way], [run.life["person"]["kind"], run.life["money"] - money, place._is_going], [words["kind"], words["pays"] if is_right else 0, is_right])
 
 	settings.tips = ALL_TIPS
 	_start_shift(1)
-	_check("in the next life you know that", [place.tip(), "good_day" in place.right_words(), place.is_timer_hidden()], [{}, true, false])
+	_check("in the next life you know that", [director.steps.slice(0, 2), director.steps.size(), place.tip(), place.is_timer_hidden(), place.is_clock_stopped()],
+		[["popup: Your shift as a greeter", "a moment"], 3, {}, false, false])
 	_start_shift(2)
 	_check("but the rulebook still has a tip for a new rule", place.tip().get("text"), "Check the rulebook to see what pays extra.")
 	_check("and nothing goes dark", place.tip().has("needs"), false)
@@ -993,6 +996,11 @@ func _test_tips() -> void:
 	_check("which is marked there", place.rulebook()[0]["rules"].map(func(rule: Dictionary) -> bool: return rule.get("is_marked", false)), [false, false, true])
 	place.read_rulebook()
 	_check("until you open it", place.tip(), {})
+	var first: Dictionary = run.life["person"]
+	_make_mistake()
+	_check("the first customer after a new rule stays, and the time stands still", [run.life["person"] == first, place.is_clock_stopped()], [true, true])
+	_do("customer", "hello")
+	_check("until you get it right", [run.life["person"] == first, place.is_clock_stopped()], [false, false])
 	run.start_made_up_life("greeter")
 	_check("the debug list still shows them", run.needs_tip("level_1"), true)
 	run.back_to_your_life()
@@ -1006,7 +1014,7 @@ func _test_tips() -> void:
 	run.clear_tips()
 	_check("clearing them changes nothing else in your life", run.life, expected)
 	_do("player", "goes_work")
-	_check("then they come back in your life", place.tip().get("text"), levels[0]["first"])
+	_check("then they come back in your life", director.steps.has("say it: A customer is coming in, greet them by saying hello."), true)
 	_new_life()
 	_check("and in a new one", Array(ALL_TIPS).all(run.needs_tip), true)
 	run.life = {}
@@ -1016,34 +1024,154 @@ func _test_tips() -> void:
 	settings.tips = ALL_TIPS
 
 
+# What you read and do in a tutorial, apart from who comes. After that you know it for good.
+func _check_tutorial(level: int, with_german: bool, steps: Array) -> void:
+	_start_tutorial(level, with_german)
+	_open_place()
+	var name: String = "tutorial %d%s" % [level, " with some German" if with_german else ""]
+	var people: Dictionary = load("res://heimatlos/places/work.gd").PEOPLE
+	_check(name, director.steps.filter(func(step: Variant) -> bool:
+		return not people.values().any(func(kind: Dictionary) -> bool: return kind["scene"].has(step))), steps)
+	_check(name + ": then it's over, and the time starts", [run.needs_tip("level_%d" % level), place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left(), run.life["person"].is_empty()],
+		[false, false, false, _seconds_on(level), false])
+
+
+# The same on the real screen, where you get a few things wrong first.
+func _test_tutorials_on_screen() -> void:
+	var settings: Node = root.get_node("Settings")
+	for level: int in range(1, 5):
+		var name: String = "tutorial %d on the screen: " % level
+		var phrase: String = ["Say hello", "Say goodbye", "", ""][level - 1]
+		_start_tutorial(level)
+		run.save()
+		var screen: Control = _open_screen()
+		screen.popup.hide()
+		screen.popup.started.emit()
+		_check(name + "before the first customer there's no timer, and you can type, but not send it",
+			[screen.scene.is_timer_hidden(), screen.scene.is_clock_stopped(), screen._can_type(), screen.scene.can_talk()], [true, true, true, false])
+		await _wait_for_customer()
+		await _check_customer(screen, name + "customer 1: ", level, 0)
+		if level == 4:
+			_check(name + "then it's over", [screen.director.is_running, run.needs_tip("level_4")], [false, false])
+		else:
+			if not phrase.is_empty():
+				_check(name + "then you have to open the list", [screen.director.tip["needs"], screen.scene.new_phrase(), screen._can_type()], ["phrases", phrase, false])
+				screen.phrase_menu.button.button_pressed = true
+				_check(name + "once you have, there's nothing left to read", [screen.director.tip, screen.scene.new_phrase()], [{}, phrase])
+				screen.phrase_menu.close()
+			await _check_customer(screen, name + "customer 2: ", level, 1)
+		if level == 1:
+			var before: Dictionary = run.life["person"]
+			_check(name + "the third one shows you the timer", [screen.director.tip["needs"], screen.scene.is_timer_hidden(), screen.scene.is_clock_stopped(), screen.send_button.text], ["next", false, true, "Next"])
+			screen._send()
+			screen._process(0)
+			_check(name + "and stays when the time starts", [run.life["person"] == before, screen.scene.is_clock_stopped(), screen._can_type()], [true, false, true])
+		_check(name + "after that you're free", [screen.director.is_running, screen.send_button.text], [false, "Send"])
+		await _close_screen(screen)
+
+	# Looking up what to say, and leaving in the middle.
+	_start_tutorial(1)
+	run.save()
+	var screen: Control = _open_screen()
+	screen.popup.hide()
+	screen.popup.started.emit()
+	await _wait_for_customer()
+	screen.phrase_menu._pick("Say hello")
+	_check("tutorial 1 on the screen: once you've looked it up, you read what to say", [screen.director.tip["text"], screen.director.tip["says"]], ["Say:", "Guten Tag!"])
+	_type(screen, "Tschüss!", [])
+	screen._send()
+	_check("tutorial 1 on the screen: and still after something wrong", screen.director.tip["says"], "Guten Tag!")
+	_type(screen, "Guten Tag!", [])
+	screen._send()
+	for i: int in 2:
+		await process_frame
+	screen.free()
+	run.back_to_your_life()
+	screen = _open_screen()
+	screen.popup.hide()
+	screen.popup.started.emit()
+	await _wait_for_customer()
+	_check("tutorial 1 on the screen: if you come back in the middle, it starts over", screen.director.tip["text"], "A customer is coming in, greet them by saying hello.")
+	await _close_screen(screen)
+
+	settings.tips = ALL_TIPS
+	await _test_customers_on_screen()
+
+
+# One customer of a tutorial, who gets something wrong first, then a mistake, and then one of the right ways.
+func _check_customer(screen: Control, name: String, level: int, which: int) -> void:
+	var words: Dictionary = LESSONS[level - 1]
+	var tip: Dictionary = screen.director.tip
+	var money: int = run.life["money"]
+	var before: Dictionary = run.life["person"]
+	_check(name + "it's someone the rule is about", before["kind"], words["kind"])
+	screen.scene.pass_time(20)
+	_check(name + "there's no timer, and the time stands still", [screen.scene.is_timer_hidden(), screen.scene.seconds_left()], [true, _seconds_on(level)])
+	_type(screen, words["wrong"], [])
+	_check(name + "something else isn't enough", [_last_read(screen), run.life["money"] - money, screen.send_button.text, screen.director.tip], ["The customer is still waiting.", 0, "Next", {}])
+	screen._send()
+	_check(name + "they're still there, with the tip", [run.life["person"] == before, _last_read(screen), screen.director.tip], [true, before["scene"], tip])
+	_type(screen, words["right"][0], [], "Another way.")
+	screen._send()
+	_check(name + "a mistake isn't enough either, unless the game knows better", run.life["person"] == before, run.life["money"] == money)
+	if run.life["person"] == before:
+		_type(screen, words["right"][which], [])
+		_check(name + "the right words count", [run.life["money"] - money, screen.send_button.text, screen.scene.is_timer_hidden()], [words["pays"], "Next", true])
+		screen._send()
+	_check(name + "and Next brings someone else", run.life["person"] == before, false)
+	await process_frame
+
+
+# Every other customer: you read how they liked it, and the time doesn't wait for Next.
+func _test_customers_on_screen() -> void:
+	_new_life()
+	run.life["shifts"] = 4
+	run.go("work")
+	var screen: Control = _open_screen()
+	_check("at work on the screen: first a popup", [screen.popup.visible, screen.popup.title.text, run.life["person"]], [true, "Your shift as a greeter", {}])
+	screen.popup.hide()
+	screen.popup.started.emit()
+	await _wait_for_customer()
+	var first: Dictionary = run.life["person"]
+	_check("at work on the screen: then someone comes, and you're free", [_last_read(screen), screen.director.is_running, screen._can_type()], [first["scene"], false, true])
+	_type(screen, "Hm.", [])
+	_check("at work on the screen: you read how they liked it", [_last_read(screen), screen.send_button.text, screen._can_type(), run.life["person"] == first], ["The customer looks confused and walks on.", "Next", false, true])
+	_check("at work on the screen: and the time goes on", screen.scene.is_clock_stopped(), false)
+	screen._send()
+	_check("at work on the screen: Next brings the next one", [run.life["person"] == first, _last_read(screen) == run.life["person"]["scene"], screen._can_type()], [false, true, true])
+	_type(screen, "Hm.", [])
+	screen.scene.pass_time(200)
+	_check("at work on the screen: when the time is up, the end of the shift takes over", [_last_read(screen), run.life["person"]], ["Your shift is over.", {}])
+	screen._send()
+	_check("at work on the screen: and nobody comes after that", [_last_read(screen), run.life["person"]], ["sums", {}])
+	await _close_screen(screen)
+
+	# A new rule comes in the middle of a shift, also while you read.
+	_new_life()
+	run.go("work")
+	screen = _open_screen()
+	screen.popup.hide()
+	screen.popup.started.emit()
+	await _wait_for_customer()
+	_type(screen, "Hallo!", [])
+	screen.scene.pass_time(31)
+	_check("a new rule on the screen: it comes right away", [screen.popup.visible, screen.popup.title.text, run.life["person"]], [true, "A new rule", {}])
+	screen.popup.hide()
+	screen.popup.started.emit()
+	await _wait_for_customer()
+	_check("a new rule on the screen: then someone it's about", [run.life["person"]["kind"], screen._can_type()], ["leaves", true])
+	await _close_screen(screen)
+
+
+# You hit Start, and then you're alone for a moment.
+func _wait_for_customer() -> void:
+	while run.life["person"].is_empty():
+		await process_frame
+
+
 # How long the timer has on a level.
 func _seconds_on(level: int) -> float:
 	return 30.0 if level <= 2 else 60.0
-
-
-# One customer of a tutorial, who gets something wrong first, then a mistake, and then one of the
-# right ways.
-func _check_lesson(name: String, words: Dictionary, which: int) -> void:
-	var tip: Dictionary = place.tip()
-	var money: int = run.life["money"]
-	var before: Dictionary = run.life["person"]
-	name += "customer %d: " % (which + 1)
-	_check(name + "it's someone the rule is about", before["kind"], words["kind"])
-	place.pass_time(20)
-	_check(name + "there's no timer, and the time stands still", [place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left()], [true, true, _seconds_on(load("res://heimatlos/rules.gd").level())])
-	_say(words["wrong"])
-	_check(name + "something else isn't enough", [run.life["money"] - money, place.is_feedback(), place.tip()], [0, true, {}])
-	place.finish_turn()
-	_check(name + "they're still there, with the tip", [run.life["person"] == before, place.tip()], [true, tip])
-	place.apply_mistake()
-	place.finish_turn()
-	_check(name + "also after a mistake", [run.life["person"] == before, place.tip()], [true, tip])
-	_say(words["right"][which])
-	_check(name + "the right words count", run.life["money"] - money, words["pays"])
-	_check(name + "you read how it went, still without a timer", [place.is_feedback(), place.tip(), place.is_timer_hidden(), place.is_clock_stopped()], [true, {}, true, true])
-	_check(name + "and Next brings the next one", place.go_on(), false)
-	place.finish_turn()
-	_check(name + "who is someone else", run.life["person"] == before, false)
 
 
 # Your very first morning, without and with some German.
@@ -1174,7 +1302,7 @@ func _test_lunch_on_screen() -> void:
 	_check("lunch on the screen: but this is one", [_last_read(screen), screen._can_type(), screen.send_button.text], ["Written.", false, "Next"])
 	screen._send()
 	_check("lunch on the screen: and Next takes you to work", [run.life["place"], run.clock()], ["work", "15:00"])
-	_close_screen(screen)
+	await _close_screen(screen)
 
 
 # The screen of the life you have now, with an LLM that always understands you. Time goes by faster.
@@ -1194,6 +1322,8 @@ func _open_screen() -> Control:
 
 
 func _close_screen(screen: Control) -> void:
+	for i: int in 2:   # the text scrolls a frame later
+		await process_frame
 	screen.free()
 	root.get_node("Llm").set_script(load("res://shared/llm.gd"))
 	Engine.time_scale = 1
@@ -1245,8 +1375,8 @@ func _test_first_morning() -> void:
 	_check(name + "then you have to wait", run.life["place"], "home")
 	while run.life["place"] == "home" or screen.is_leaving:
 		await process_frame
-	_check(name + "and go to work", [run.life["place"], screen.bubble.visible, screen.director.is_running], ["work", false, false])
-	_close_screen(screen)
+	_check(name + "and go to work", [run.life["place"], screen.bubble.visible, screen.popup.title.text], ["work", false, "Your shift as a greeter"])
+	await _close_screen(screen)
 
 	_skip_to("home")
 	screen = _open_screen()
@@ -1255,12 +1385,13 @@ func _test_first_morning() -> void:
 	screen._tap(screen.scene.shortcuts()[0])
 	_check("in the evening the vest doesn't take you anywhere", [_last_read(screen), run.life["place"], screen.director.is_running], ["You can't go there now.", "home", false])
 	settings.tips = ALL_TIPS
-	_close_screen(screen)
+	await _close_screen(screen)
 
 
 # You type this on the real screen and send it, and that's what the LLM makes of it.
-func _type(screen: Control, sentence: String, means: Array) -> void:
+func _type(screen: Control, sentence: String, means: Array, correction: String = "") -> void:
 	root.get_node("Llm").means = means
+	root.get_node("Llm").correction = correction
 	screen.box.text = sentence
 	screen._send()
 
@@ -1285,8 +1416,8 @@ func _test_highlights() -> void:
 			screen._send()
 		else:
 			screen.popup.hide()
-			screen._start()
-			screen.scene._first_person()
+			screen.popup.started.emit()
+			await _wait_for_customer()
 		screen._process(0)
 		var bright: Array = screen.spotlight.parts.filter(func(part: CanvasItem) -> bool:
 			return part is Node2D)
@@ -1297,18 +1428,20 @@ func _test_highlights() -> void:
 		screen._set_busy(true)
 		screen._process(0)
 		_check(name + "it's bright again once you've said something", screen.spotlight.visible, false)
+		for i: int in 2:
+			await process_frame
 		screen.free()
 	settings.tips = ALL_TIPS
 
 
-func _start_tutorial(level: int) -> void:
+# Only the life, before you get there.
+func _start_tutorial(level: int, with_german: bool = false) -> void:
 	root.get_node("Settings").tips = []
-	_new_life()
+	run.new_life("nonbinary", "greeter", true, 0, with_german)
 	run.life["rules"]["item"] = "skateboard"
 	run.life["shifts"] = (level - 1) / 2
 	run.go("work")
 	run.life["used"] = 0 if level % 2 == 1 else 4
-	_open_place()
 
 
 # Something you type, without the LLM.

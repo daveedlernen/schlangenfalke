@@ -304,7 +304,8 @@ func end_shift() -> Dictionary:
 	return result
 
 
-# "level_1" to "level_4", see begin() in places/greeter.gd.
+# "kitchen", see first_morning() in places/home.gd, or "level_1" to "level_4", see start_shift() in
+# places/greeter.gd.
 func needs_tip(tip: String) -> bool:
 	return not tip in life["tips"]
 

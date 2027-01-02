@@ -55,13 +55,6 @@ func _ready() -> void:
 	super()
 	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
 	shift_over.connect(func() -> void: director.run(end_of_shift))
-	if _is_serving():
-		_get_ready()
-
-
-# You've just got there, and the shift hasn't started yet.
-func _get_ready() -> void:
-	pass
 
 
 func _is_serving() -> bool:
@@ -118,11 +111,6 @@ func _next_person() -> void:
 	var scene: String = scenes.pick_random()
 	Run.life["person"] = _roll(kind, scene)
 	Run.life["person"].merge({ "kind": kind, "scene": scene })
-
-
-# Whether whoever is in front of you is still there for your next sentence.
-func _stays() -> bool:
-	return false
 
 
 # "male" for "An old man comes in.", or "" if the text doesn't say.
@@ -203,16 +191,6 @@ func apply_mistake() -> Dictionary:
 
 func line(_result: Dictionary, _had_mistake: bool) -> String:
 	return _reaction
-
-
-func finish_turn() -> void:
-	if _is_serving() and not _stays():
-		_next_person()
-	super()
-
-
-func opening() -> String:
-	return what_is_next()
 
 
 func what_is_next() -> String:

@@ -12,11 +12,6 @@ extends BaseScene
 # type goes to the LLM.
 # Run knows everything that's true about the life, so a place keeps nothing itself.
 
-# Something happened without a sentence from you, and what_is_next() is what you read.
-signal went_on
-# There's something new to read first, in the popup from introduction(), and until then it doesn't
-# go on.
-signal stopped
 # The shift is over, for whatever reason. end_of_shift() in work.gd shows what comes of it, and that's
 # when you're paid.
 signal shift_over
@@ -67,7 +62,7 @@ const OTHER_FOOD: String = "other_food"
 var walls: String = ""
 # Where the picture ends on the left and on the right. The screen fills this in.
 var edges: Vector2 = Vector2(WIDE.position.x, WIDE.end.x)
-# How dark everything around the highlights() is, from 0 to 1.
+# How dark everything is around what stays bright, from 0 to 1.
 var dark: float = 0
 
 # Runs the scripted parts of a place, see director.gd. The screen fills this in too.
@@ -132,18 +127,6 @@ func opening() -> String:
 	return ""
 
 
-# What you read in a popup before you start with something here, like a shift: { "title",
-# "text" }. It can also have "rules" to show, see rules.gd, and what's on the "button" instead of
-# Start. Without anything to start, it's {}.
-func introduction() -> Dictionary:
-	return {}
-
-
-# You've hit Start in that popup.
-func begin() -> void:
-	pass
-
-
 # Whether there's anyone or anything to say something to. You can type while there isn't,
 # but not send it.
 func can_talk() -> bool:
@@ -198,22 +181,17 @@ func read_rulebook() -> void:
 
 # Help for the first time you do something, next to the button with the rulebook or where that
 # would be: { "text", "says" }. "says" is something to read off, or "". While there is something,
-# everything goes dark but that, the highlights(), the list with the phrases and what you answer with.
+# everything goes dark but that, what it's "about", the list with the phrases and what you answer with.
 # With "needs", nothing else works until you hit that, and most of the time everything else goes dark:
 # "answer" for what you answer with, "phrases" for the list with the phrases, "phrasebook" for the same
-# with the highlights() bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
+# with what it's about bright too, "next" for Next, with the timer, "arrow" for the arrow to the right,
 # where it stays bright, "shortcut" for one of the shortcuts(), or "health" for Next, with the bar
 # with your health. The text for those last three is next to them. With "is_at_next", the text is at
 # Next. With "stays", it's still there while the list with the phrases is open. With "is_text_bright",
-# the text and the bar with your health stay bright too. "about" is what else does, if it's not the
-# highlights(). Without any help, it's {}. While a sequence is running, the director has the tip.
+# the text and the bar with your health stay bright too. Without any help, it's {}. While a sequence is
+# running, the director has the tip.
 func tip() -> Dictionary:
 	return {}
-
-
-# What a tip with something to say is about. It stays bright.
-func highlights() -> Array[CanvasItem]:
-	return []
 
 
 func set_dark(now_dark: float) -> void:
@@ -232,11 +210,6 @@ func new_phrase() -> String:
 	return ""
 
 
-# You've opened the list with the phrases.
-func read_phrases() -> void:
-	pass
-
-
 # What a sentence means, as a list of changes for apply(). They come from the LLM, and a place can
 # know better.
 # Whether what you said counts, even if the grammar check found something.
@@ -246,16 +219,6 @@ func forgives(_sentence: String, _correction: String = "") -> bool:
 
 func understand(_sentence: String, changes: Array) -> Array:
 	return changes
-
-
-# Whether there's only something to read, like how your words went, and you hit Next to go on.
-func is_feedback() -> bool:
-	return false
-
-
-# You've hit Next. Returns whether that was all, so nothing else happens.
-func go_on() -> bool:
-	return false
 
 
 # Whether the time stands still for now, in a place that has a timer.
