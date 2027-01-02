@@ -307,11 +307,10 @@ func _send() -> void:
 	if had_mistake:
 		text.add_correction(turn, sentence, check["correction"], "" if is_timed else check["why"])
 		turn.move_child(typed, -1)
-	if had_mistake and not scene.counts_with_mistake(sentence, check["correction"]):
 		result = scene.apply_mistake()
 	else:
 		result = scene.apply(director.sift(scene.understand(sentence, check["set_node"])))
-		before.append(check["correction"] if had_mistake else sentence)
+		before.append(sentence)
 		before = before.slice(-3)
 	director.hear(result.get("done", []))
 

@@ -789,28 +789,11 @@ func _test_waiter() -> void:
 	_check("a place you're already at doesn't stop the rest", [_walk(["table_right", "table_left"]), place._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_check("anything else changes nothing", [_walk([]), place._at], ["You stay where you are.", "table_left"])
 
-	_check("without any German, a mistake doesn't count", place.counts_with_mistake("Ich gehe zur Tisch rechts.", "Ich gehe zum Tisch rechts."), false)
-	run.life["knows_german"] = true
-	for test: Array in [
-			["Ich gehe zu Tisch links", "Ich gehe zum Tisch links.", true],
-			["ich gehe in der Kuche", "Ich gehe in die Küche.", true],
-			["Gehe ich die zweite Tisch", "Ich gehe zum zweiten Tisch.", true],
-			["Die erste Tisch", "Der erste Tisch.", true],
-			["Kuche", "Küche", true],
-			["I go to the table on the left.", "Ich gehe zum Tisch links.", false],
-			["I'm going to the table in the middle.", "Ich gehe zum Tisch in der Mitte.", false],
-			["The third table!", "Der dritte Tisch!", false],
-			["To the kitchen!", "In die Küche!", false],
-			["Je vais à la cuisine.", "Ich gehe in die Küche.", false]]:
-		_check("%s with a mistake: %s" % ["it counts" if test[2] else "it's another language,", test[0]], place.counts_with_mistake(test[0], test[1]), test[2])
-
 	# Only where it is, without what it is.
 	for sentence: String in ["Links", "links!", "Nach rechts.", "Der erste", "In die Mitte", "Zwei"]:
 		_check("too short: " + sentence, place._is_too_short(sentence), true)
 	for sentence: String in ["Tisch links", "Der erste Tisch", "Küche", "Ich gehe nach links.", "Left", "Hm."]:
 		_check("long enough: " + sentence, place._is_too_short(sentence), false)
-	_new_life()
-	_check("everywhere else, a mistake doesn't count", place.counts_with_mistake("Ich esse der Apfel", "Ich esse den Apfel."), false)
 
 
 # You say that you go to all of these. Returns what you read then.
@@ -1019,7 +1002,7 @@ func _test_waiter_on_screen() -> void:
 		_check(name + who + "and when it doesn't", [screen.scene._at, _has_correction(screen)], ["table_right", true] if knows_german else ["table_left", false])
 	_check(name + "you read what's missing", _all_read(screen).slice(0, 3), ["You stay where you are.", "[b]Tisch[/b] [b]links[/b]", screen.scene.WHY_TOO_SHORT])
 	_type(screen, "Ich gehe zu das Tisch links.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
-	_check(name + "with some German, a real mistake still takes you there, and you read what's right", [screen.scene._at, _has_correction(screen)], ["table_left", true])
+	_check(name + "with some German, a mistake stops you too, and you read what's right", [screen.scene._at, _has_correction(screen)], ["table_right", true])
 	# The tail of the bubble is always on your head, also on the left of a phone.
 	screen.size = Vector2(390, 844)
 	screen.layout(false)

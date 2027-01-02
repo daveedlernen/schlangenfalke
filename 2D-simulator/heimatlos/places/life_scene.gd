@@ -244,11 +244,6 @@ func judge(_sentence: String, check: Dictionary) -> Dictionary:
 	return check
 
 
-# Whether you still do what you said, even though it has a mistake. You read the correction either way.
-func counts_with_mistake(_sentence: String, _correction: String) -> bool:
-	return false
-
-
 # Whether two sentences are the same, apart from "ein" in one and "der" in the other, with the same gender
 # and case. "ein Suppe" and "eine Trauben" are still mistakes.
 func _only_swaps_articles(one: String, other: String) -> bool:

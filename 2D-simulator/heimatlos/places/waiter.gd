@@ -10,9 +10,8 @@ extends "res://heimatlos/places/work.gd"
 # "Tisch links!" Or you say all of it in one sentence, like "Ich gehe zur Küche und bringe den Fisch zum
 # Tisch links." But then nothing can be missing. Without the kitchen you get there with empty hands.
 #
-# Without any German, a mistake stops you, and you read what's right. But you don't have to say what you're going to,
-# so only "Links" is enough. With some German it's the other way round. A mistake doesn't stop you, but only "Links"
-# does. Another language always stops you. See judge() and counts_with_mistake().
+# A mistake stops you, and you read what's right. Only "Links" isn't a mistake, but it's short. That's enough if you
+# don't know any German, and not if you know some, see judge().
 #
 # Nobody hears where you're going. Only what you say to the cook is in a speech bubble, and for that Heimatlos turns
 # to the kitchen.
@@ -113,10 +112,6 @@ const ONLY_WHERE: Array[String] = [
 	"der", "die", "das", "den", "dem", "in", "im", "zu", "zum", "zur", "nach", "und", "dann",
 ]
 const WHY_TOO_SHORT: String = "Say that you mean the table."
-
-# How much a word has to look like one in the correction to be German, from 0 to 1. "Kuche" is, and
-# "kitchen" isn't.
-const LOOKS_GERMAN: float = 0.5
 
 @export var table: Texture2D
 @export var chair: Texture2D
@@ -464,18 +459,6 @@ func judge(sentence: String, check: Dictionary) -> Dictionary:
 
 func _is_too_short(sentence: String) -> bool:
 	return Array(Rules._letters(sentence).split(" ")).all(func(word: String) -> bool: return word in ONLY_WHERE)
-
-
-# Only if you know some German, and if it is German. The correction of a sentence in another language is a translation,
-# so they hardly have a word in common.
-func counts_with_mistake(sentence: String, correction: String) -> bool:
-	if not Run.knows_german() or _is_too_short(sentence):
-		return false
-	var german: Array = Array(Rules._letters(correction).split(" "))
-	var said: Array = Array(Rules._letters(sentence).split(" "))
-	var in_german: Array = said.filter(func(word: String) -> bool:
-		return german.any(func(other: String) -> bool: return word.similarity(other) >= LOOKS_GERMAN))
-	return in_german.size() * 2 >= said.size()
 
 
 func line(_result: Dictionary, _had_mistake: bool) -> String:
