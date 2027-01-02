@@ -2,9 +2,9 @@ extends "res://heimatlos/places/work.gd"
 # The waiter's work, in a restaurant with a few tables and a kitchen. German is the controls: you say what
 # you do, and then Heimatlos does it. You can't tap anything.
 #
-# A customer sits down, you go there, and they order. In the kitchen you tell the cook what to make. Once the
-# bell rings, you take the food and bring it to the table. Nothing tells you who ordered what. If you
-# forget, you can ask again, but then there's no tip.
+# A shift takes two minutes. A customer sits down, you go there, and they order. In the kitchen you tell the
+# cook what to make. Once the bell rings, you take the food and bring it to the table. Nothing tells you who
+# ordered what. If you forget, you can ask again, but then there's no tip.
 #
 # You can say one thing after the other, and then a short way is enough, like "Ich nehme den Fisch" and
 # "Tisch links!" Or you say all of it in one sentence, like "Ich gehe zur Küche und bringe den Fisch zum
@@ -16,7 +16,8 @@ extends "res://heimatlos/places/work.gd"
 # Nobody hears where you're going. Only what you say to the cook is in a speech bubble, and for that Heimatlos turns
 # to the kitchen.
 #
-# For now there's one customer at a time, the shift doesn't end, and there's no money yet.
+# Food that gets old, and food for the wrong customer, costs you the tip or even money. When the time is up, the
+# shift is over right away, see end_of_shift() in work.gd. For now there's only one level.
 
 # Where you can go. For another table, add it here:
 #   table   where it stands in the picture: the middle of its feet. The kitchen doesn't have one
@@ -70,18 +71,23 @@ const FOODS: Dictionary = {
 const ORDERS: Array[String] = ["Ich möchte %s, bitte.", "Ich nehme %s, bitte.", "Für mich %s, bitte."]
 const THANKS: Array[String] = ["Danke schön!", "Vielen Dank!", "Super, danke!", "Lecker, danke!"]
 const NOT_MINE: String = "Das habe ich nicht bestellt."
+const LOOKS_GOOD: String = "Oh, das sieht gut aus!"
 
 # In seconds: how long food can stand in the kitchen until it's old, and until the cook throws it out.
 const GETS_OLD: float = 10
 const THROWN_OUT: float = 20
-# How long someone eats, and how long it takes until someone sits down, at first and after someone left.
-const EATING: float = 5
+# When the first customer comes, and how long it takes until the next one does. Without a free table, nobody comes
+# this time.
 const FIRST_CUSTOMER: float = 2
-const NEXT_CUSTOMER: float = 4
+const NEXT_CUSTOMER: float = 10
+# How long someone eats.
+const EATING: float = 5
 # How long Heimatlos looks at the kitchen for an order.
 const ORDERING: float = 3
-# How many there can be at once.
-const MOST_CUSTOMERS: int = 1
+# How many customers there can be at once.
+const MOST_CUSTOMERS: int = 3
+# How likely it is that someone eats what they didn't order.
+const EATS_ANYTHING: float = 0.5
 
 # How much bigger the people are here than in their pictures, see _people_scale().
 const PEOPLE: float = 1.5
@@ -129,7 +135,8 @@ var _at: String = "kitchen"
 #   order     one of the FOODS
 #   state     "new" until they've ordered, then "waiting", and then "eating"
 #   has_tip   whether there's still a tip for you
-#   seconds   how long they'll still eat
+#   food      what they're eating
+#   seconds   and for how long
 var _customers: Dictionary = {}
 # The food in the kitchen: { "food", "cooking", "standing" }. "cooking" is how many seconds it still needs, and
 # "standing" is how many it has been ready for.
@@ -137,6 +144,12 @@ var _dishes: Array[Dictionary] = []
 # The one you're holding, or {}. It gets old in your hands too.
 var _in_hand: Dictionary = {}
 var _until_customer: float = FIRST_CUSTOMER
+# For the end of the shift: how many got their food, how many of them gave you a tip, and how much food nobody paid for.
+var _served: int = 0
+var _tips: int = 0
+var _wasted: int = 0
+# You've hit Start.
+var _has_started: bool = false
 # Your last sentence, what you read about it, and who ordered with it.
 var _sentence: String = ""
 var _story: String = ""
@@ -164,14 +177,33 @@ func _ready() -> void:
 	super()
 
 
-func opening() -> String:
-	return "You tie on the brown apron. Say in German where you want to go."
+func arrive() -> void:
+	director.run(start_shift)
+
+
+func start_shift() -> void:
+	await director.show_popup({
+		"title": "Your shift as a waiter",
+		"text": "You tie on the brown apron. A table pays $%d, and if everything is right, there's a $%d tip. Wasted food costs you $%d." % [Run.WAGES["waiter"], Run.TIP, Run.WASTED_FOOD],
+	})
+	_has_started = true
+	director.show("Say in German where you want to go.")
 
 
 # What you can do
 
+func can_talk() -> bool:
+	return _has_started and _is_serving()
+
+
+func is_timed() -> bool:
+	return _is_serving()
+
+
 func deeds() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	if not _is_serving():
+		return result
 	for place: String in PLACES:
 		var means: String = "the player goes to %s, also just \"%s\"" % [PLACES[place]["name"], "\", \"".join(PLACES[place]["also"])]
 		result.append(_deed("player", "goes_to_" + place, means, _go_to.bind(place)))
@@ -185,6 +217,8 @@ func deeds() -> Array[Dictionary]:
 
 func phrases() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	if not _is_serving():
+		return result
 	var ready: Array = _ready_food()
 	if _at == "kitchen":
 		result.append(_phrase("Tell the cook what to make", FOODS.keys().map(_order_for_cook)))
@@ -261,23 +295,44 @@ func _take_order(customer: Dictionary) -> void:
 
 func _serve(customer: Dictionary) -> void:
 	var food: String = _in_hand["food"]
-	_story = "The customer takes the %s and gives you a tip." % food
+	_served += 1
 	if _in_hand["standing"] >= GETS_OLD:
 		_story = "The customer takes the %s, but it's %s. There's no tip." % [food, FOODS[food]["old"]]
 	elif not customer["has_tip"]:
 		_story = "The customer takes the %s. There's no tip." % food
+	else:
+		_tips += 1
+		_story = "The customer takes the %s and gives you a tip." % food
 	_hear(THANKS.pick_random())
 	_play_one_of(right_sounds, $Sound)
+	_let_eat(customer)
+
+
+func _let_eat(customer: Dictionary) -> void:
 	customer["state"] = "eating"
+	customer["food"] = _in_hand["food"]
 	customer["seconds"] = EATING
 	_in_hand = {}
 
 
+# They send it back, and you still have it. Or they eat it, and then you pay for it, and whoever ordered it walks out.
 func _bring_wrong_food(customer: Dictionary) -> void:
+	var food: String = _in_hand["food"]
 	customer["has_tip"] = false
-	_hear(NOT_MINE)
 	_play_one_of(wrong_sounds, $Sound)
-	_story = "The customer didn't order the %s, and now they're annoyed. You've lost your tip." % _in_hand["food"]
+	if randf() >= EATS_ANYTHING:
+		_hear(NOT_MINE)
+		_story = "The customer didn't order the %s, and now they're annoyed. You've lost your tip." % food
+		return
+	_hear(LOOKS_GOOD)
+	_let_eat(customer)
+	_wasted += 1
+	_story = "The customer didn't order the %s, but eats it. It comes out of your paycheck." % food
+	for place: String in _customers.keys():
+		if _customers[place]["state"] == "waiting" and _customers[place]["order"] == food:
+			_customers.erase(place)
+			_story += " Whoever ordered it, at %s, gets mad and walks out." % PLACES[place]["name"]
+			return
 
 
 # Away from the kitchen there's nothing to take, but you still do the rest of the sentence.
@@ -338,11 +393,14 @@ func _ready_food() -> Array:
 
 # What happens by itself
 
-func time_goes_on() -> bool:
-	return true
-
-
 func pass_time(seconds: float) -> void:
+	_since_step += seconds
+	while _goes_to_next_step():
+		pass
+	if not _is_serving():
+		_close()
+		shift_over.emit()
+		return
 	var news: PackedStringArray = []
 	var has_room: bool = _customers.size() < MOST_CUSTOMERS   # from before, so nobody sits down right when someone leaves
 	for dish: Dictionary in _dishes.duplicate():
@@ -354,9 +412,10 @@ func pass_time(seconds: float) -> void:
 			_customers[place]["seconds"] -= seconds
 			if _customers[place]["seconds"] <= 0:
 				news.append(_let_go(place))
-	if has_room:
-		_until_customer -= seconds
-		if _until_customer <= 0:
+	_until_customer -= seconds
+	if _until_customer <= 0:
+		_until_customer += NEXT_CUSTOMER
+		if has_room:
 			news.append(_seat_customer())
 	if _is_ordering():
 		_still_ordering -= seconds
@@ -366,6 +425,28 @@ func pass_time(seconds: float) -> void:
 	if not news.is_empty():
 		_draw_now()
 		director.news(" ".join(news))
+
+
+# Whoever is still there leaves, and nobody pays for what's still in the kitchen.
+func _close() -> void:
+	_customers = {}
+	_dishes = []
+	_in_hand = {}
+	_heard = {}
+	_draw_now()
+
+
+func pay_out() -> Dictionary:
+	var rows: Array = [{ "name": "Tables served", "count": _served, "earned": _served * Run.WAGES["waiter"] }]
+	if _tips > 0:
+		rows.append({ "name": "Tips", "count": _tips, "earned": _tips * Run.TIP })
+	if _wasted > 0:
+		rows.append({ "name": "Wasted food", "count": _wasted, "earned": -_wasted * Run.WASTED_FOOD })
+	var earned: int = 0
+	for row: Dictionary in rows:
+		earned += row["earned"]
+	Run.pay_waiter(earned)
+	return { "rows": rows, "earned": earned }
 
 
 func _is_ordering() -> bool:
@@ -384,6 +465,7 @@ func _wait_with(dish: Dictionary, seconds: float) -> PackedStringArray:
 	var before: float = dish["standing"]
 	dish["standing"] += seconds
 	if dish["standing"] >= THROWN_OUT:
+		_wasted += 1
 		if is_same(dish, _in_hand):
 			_in_hand = {}
 			return ["You have to throw the %s out. It comes out of your paycheck." % food]
@@ -398,8 +480,7 @@ func _seat_customer() -> String:
 	var free: Array = PLACES.keys().filter(func(place: String) -> bool:
 		return PLACES[place].has("table") and not _customers.has(place))
 	var place: String = free.pick_random()
-	_customers[place] = { "person": Person.roll(), "order": FOODS.keys().pick_random(), "state": "new", "has_tip": true, "seconds": 0.0 }
-	_until_customer = NEXT_CUSTOMER
+	_customers[place] = { "person": Person.roll(), "order": FOODS.keys().pick_random(), "state": "new", "has_tip": true, "food": "", "seconds": 0.0 }
 	return "A customer sits down at %s." % PLACES[place]["name"]
 
 
@@ -542,7 +623,7 @@ func draw() -> void:
 		$Customers.add_child(person)
 		person.show_at_table(customer["person"])
 		if customer["state"] == "eating":
-			_put_plate($Plates, customer["order"], PLACES[place]["table"] + TO_PLATE)
+			_put_plate($Plates, customer["food"], PLACES[place]["table"] + TO_PLATE)
 	var ready: Array = _dishes.filter(_is_ready)
 	for i: int in mini(ready.size(), READY_AT.size()):
 		_put_plate($Plates, ready[i]["food"], READY_AT[i])

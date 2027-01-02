@@ -158,7 +158,10 @@ func _start() -> void:
 	_test_waiter_round()
 	_test_waiter_mistakes()
 	_test_waiter_poses()
+	_test_waiter_shift()
+	_test_waiter_wrong_table()
 	await _test_waiter_on_screen()
+	await _test_waiter_shift_on_screen()
 	_test_rules()
 	_test_levels()
 	_test_tips()
@@ -828,7 +831,6 @@ func _test_waiter_round() -> void:
 	_check("and then the name of the table is enough", _walk(["table_left"]), "The customer takes the fish and gives you a tip.")
 	_check("they thank you, and eat", [place.heard()["says"] in place.THANKS, place.get_node("InHand").get_child_count(), place.get_node("Plates").get_child_count(), _walk(["table_left"])], [true, 0, 2, "The customer is still eating."])
 	_check("then they leave", [_wait(5), place.get_node("Customers").get_child_count()], ["The customer leaves.", 0])
-	_check("and someone else comes", _wait(4).begins_with("A customer sits down at the table "), true)
 
 	# All of it in one sentence.
 	_start_waiter("soup")
@@ -867,7 +869,8 @@ func _test_waiter_mistakes() -> void:
 
 	_start_waiter("salad")
 	_walk(["table_left"])
-	_check("the wrong food", [_bring("soup"), place.heard()["says"]], ["The customer didn't order the soup, and now they're annoyed. You've lost your tip.", place.NOT_MINE])
+	_until_they_send_it_back("soup")
+	_check("the wrong food", place.heard()["says"], place.NOT_MINE)
 	_check("you still have it", _say_all(["player goes_to_kitchen"]), "You put the soup back.")
 	_check("and the right one is too late for a tip", _bring("salad"), "The customer takes the salad. There's no tip.")
 
@@ -908,6 +911,8 @@ func _test_waiter_mistakes() -> void:
 	var tables: Dictionary = {}
 	_start_waiter("fish")
 	for i: int in 300:
+		run.life["used"] = 0   # so the shift never ends
+		place._seat_customer()
 		var where: String = place._customers.keys()[0]
 		tables[where] = true
 		orders[place._customers[where]["order"]] = true
@@ -915,23 +920,149 @@ func _test_waiter_mistakes() -> void:
 		_say_all(["player goes_to_kitchen"])
 		if _bring(place._customers[where]["order"], where).ends_with("gives you a tip."):
 			tips += 1
-		_wait(5)
-		_wait(4)
+		place._customers.clear()
 	_check("300 customers in a row, and each one gives you a tip", tips, 300)
 	_check("at every table, and with every order", [tables.size(), orders.size()], [3, place.FOODS.size()])
 	_check("nobody's food is left in the kitchen", place._dishes, [])
 
 
-# A new shift, with someone at the table on the left who wants this.
+# A new shift, with only one customer, who's at the table on the left and wants this.
 func _start_waiter(order: String) -> void:
 	_new_life(true, "waiter")
 	run.go("work")
 	_open_place()
-	director.steps = []
+	_only_customer(order)
+
+
+func _only_customer(order: String) -> void:
 	while place._customers.get("table_left", {}).get("order") != order:
 		place._customers.clear()
-		director.steps = []
-		_wait(4)
+		director.steps = [place._seat_customer()]
+	place._until_customer = INF
+	place._draw_now()
+
+
+# The wrong food for the table on the left. They can also eat it, and then it starts over.
+func _until_they_send_it_back(food: String) -> void:
+	var order: String = place._customers["table_left"]["order"]
+	while not _bring(food).ends_with("You've lost your tip."):
+		place._customers.clear()
+		_only_customer(order)
+		_walk(["table_left"])
+
+
+# When customers come, and how a shift ends.
+func _test_waiter_shift() -> void:
+	_new_life(true, "waiter")
+	run.go("work")
+	_open_place()
+	_check("a waiter's shift starts with a popup", director.steps, ["popup: Your shift as a waiter", "Say in German where you want to go."])
+	_check("it takes 2 minutes, against the clock, without any rules to look up", [place.seconds_left(), place.is_timed(), place.rulebook()], [120.0, true, []])
+	var came: Array = []
+	var most: int = 0
+	for second: int in range(1, 51):
+		if "sits down" in _wait(1):
+			came.append(second)
+		most = maxi(most, place._customers.size())
+	_check("the first one comes after 2 seconds, then one every 10, until every table is taken", [came, most], [[2, 12, 22], 3])
+	_check("at three different tables", place._customers.size(), 3)
+	place._customers.erase("table_middle")
+	came = []
+	for second: int in range(51, 71):
+		if "sits down" in _wait(1):
+			came.append(second)
+	_check("once one is free, the next one comes at the next 10", came, [52])
+	_check("the time goes by", place.seconds_left(), 50.0)
+	place._customers["table_left"]["state"] = "waiting"
+	place._dishes.append({ "food": "fish", "cooking": 1000.0, "standing": 0.0 })
+	place._in_hand = { "food": "soup", "cooking": 0.0, "standing": 0.0 }
+	place._served = 3
+	place._tips = 2
+	place._wasted = 1
+	_wait(50)
+	_check("then it's over right away", [place.seconds_left(), place.is_timed(), place._customers, place._dishes, place._in_hand, place.can_talk(), _list()], [0.0, false, {}, [], {}, false, []])
+	_check("you're paid for what you've done", [director.steps[0], director.steps[1]], ["Your shift is over.", { "rows": [
+		{ "name": "Tables served", "count": 3, "earned": 24 }, { "name": "Tips", "count": 2, "earned": 4 }, { "name": "Wasted food", "count": 1, "earned": -6 },
+	], "earned": 22 }])
+	_check("it's in your pocket, and the shift took 1 health", [run.life["money"], run.life["today"]["earned"], run.life["health"]], [24, 22, 3])
+	_check("and then you go on, like after any shift", director.goes_to, "cafeteria")
+	_check("a life as a waiter can go on later", run._can_go_on(run.life), true)
+
+	_new_life(true, "waiter")
+	run.go("work")
+	_open_place()
+	place._wasted = 3
+	_wait(120)
+	_check("with too much wasted food you end up with less than nothing", [director.steps[1]["earned"], run.life["money"]], [-18, -16])
+	_check("and it's written like that", [SumList.dollars(-16), SumList.dollars(0), SumList.dollars(7)], ["−$16", "$0", "$7"])
+	run.life["stock"] = ["apple"]
+	_skip_to("store")
+	_do("apple", "in_basket")
+	_check("then you can't buy anything", run.life["basket"], {})
+
+
+# The food for the wrong customer. Half of them eat it.
+func _test_waiter_wrong_table() -> void:
+	_new_life(true, "waiter")
+	run.go("work")
+	_open_place()
+	place._until_customer = INF
+	var eaten: int = 0
+	var many: int = 1000
+	var results: Dictionary = {}
+	for i: int in many:
+		run.life["used"] = 0
+		place._customers = {
+			"table_left": { "person": {}, "order": "fish", "state": "waiting", "has_tip": true, "food": "", "seconds": 0.0 },
+			"table_right": { "person": {}, "order": "soup", "state": "waiting", "has_tip": true, "food": "", "seconds": 0.0 },
+		}
+		place._in_hand = { "food": "fish", "cooking": 0.0, "standing": 0.0 }
+		place._wasted = 0
+		place._at = "table_right"
+		place._come_to_table(place._customers["table_right"])
+		if place._wasted > 0:
+			eaten += 1
+		results[place._story] = [place._customers.keys(), place._customers["table_right"]["state"], place._customers["table_right"]["has_tip"], place._in_hand.is_empty(), place._wasted]
+	_check_near("at the wrong table, half of them eat it", eaten, many / 2.0)
+	_check("they send it back, or they eat it, you pay for it, and whoever ordered it walks out", results, {
+		"The customer didn't order the fish, and now they're annoyed. You've lost your tip.": [["table_left", "table_right"], "waiting", false, false, 0],
+		"The customer didn't order the fish, but eats it. It comes out of your paycheck. Whoever ordered it, at the table on the left, gets mad and walks out.": [["table_right"], "eating", false, true, 1],
+	})
+	place._customers.clear()
+	_check("nobody has paid for any of that", [place._served, place._tips], [0, 0])
+
+
+# The start and the end of a shift on the real screen, also with less than nothing.
+func _test_waiter_shift_on_screen() -> void:
+	for wasted: int in [1, 4]:
+		_new_life(true, "waiter")
+		run.go("work")
+		var screen: Control = _open_screen()
+		var name: String = "the waiter's shift on the screen (%d wasted): " % wasted
+		_check(name + "a popup, and no clock yet", [screen.popup.visible, screen.popup.title.text, screen.timer.visible, screen.scene.can_talk()], [true, "Your shift as a waiter", false, false])
+		screen.popup.hide()
+		screen.popup.started.emit()
+		await process_frame
+		_check(name + "then it starts", [_last_read(screen), screen.timer.visible, screen.rulebook.visible, screen.status.visible, screen._can_type()], ["Say in German where you want to go.", true, false, false, true])
+		screen.scene._served = 1
+		screen.scene._wasted = wasted
+		screen.scene._seat_customer()
+		screen.scene._go_to(screen.scene._customers.keys()[0])
+		screen._show_who_talks()
+		_check(name + "a customer talks", screen.bubble.visible, true)
+		run.life["used"] = run.SHIFT_STEPS - 1
+		screen.scene._since_step = screen.scene._step() - 0.01
+		while screen.scene.is_timed():
+			await process_frame
+		await process_frame
+		_check(name + "and it's over", [_last_read(screen), screen.status.visible, screen.status.money.text], ["Your shift is over.", true, "$2"])
+		_check(name + "nobody talks anymore", screen.bubble.visible, false)
+		screen._send()
+		_check(name + "you read what you've earned", _last_read(screen), "sums")
+		while screen.send_button.disabled:
+			await process_frame
+		_check(name + "and the money is right", [screen.status.money.text, run.life["money"]], [["$4", 4], ["−$14", -14]][0 if wasted == 1 else 1])
+		await _close_screen(screen)
 
 
 # Makes the food and brings it there.
@@ -962,7 +1093,10 @@ func _test_waiter_on_screen() -> void:
 	run.go("work")
 	var screen: Control = _open_screen()
 	var name: String = "the waiter on the screen: "
-	_check(name + "you can talk right away", [_last_read(screen), screen._can_type(), screen.timer.visible], ["You tie on the brown apron. Say in German where you want to go.", true, false])
+	screen.popup.hide()
+	screen.popup.started.emit()
+	screen.scene._until_customer = INF
+	await process_frame
 	_type(screen, "Tisch links!", [{ "node": "player", "to": "goes_to_table_left" }])
 	_check(name + "you go there", [_all_read(screen)[-2], screen.scene._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_type(screen, "Ich gehe zu das Küche.", [{ "node": "player", "to": "goes_to_kitchen" }], "Ich gehe zur Küche.")
@@ -973,8 +1107,10 @@ func _test_waiter_on_screen() -> void:
 	_check(name + "but not in English", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You stay where you are.", "kitchen", true])
 	_check(name + "and you can go on", screen._can_type(), true)
 	_check(name + "there's only the newest text", screen.text.turns.get_child_count(), 1)
+	screen.scene._until_customer = 0
 	while screen.scene._customers.is_empty():
 		await process_frame
+	screen.scene._until_customer = INF
 	var where: String = screen.scene._customers.keys()[0]
 	_check(name + "someone sits down below what you've just read", [_all_read(screen)[-1], screen.bubble.visible], ["A customer sits down at %s." % screen.scene.PLACES[where]["name"], false])
 	_type(screen, "Ich komme!", [{ "node": "player", "to": "goes_to_" + where }])
@@ -1000,7 +1136,7 @@ func _test_waiter_on_screen() -> void:
 		_type(screen, "Tisch rechts", [{ "node": "player", "to": "goes_to_table_right" }])
 		_type(screen, "Links", [{ "node": "player", "to": "goes_to_table_left" }])
 		_check(name + who + "and when it doesn't", [screen.scene._at, _has_correction(screen)], ["table_right", true] if knows_german else ["table_left", false])
-	_check(name + "you read what's missing", _all_read(screen).slice(0, 3), ["You stay where you are.", "[b]Tisch[/b] [b]links[/b]", screen.scene.WHY_TOO_SHORT])
+	_check(name + "you read what's missing", _all_read(screen).slice(0, 2), ["You stay where you are.", "[b]Tisch[/b] [b]links[/b]"])
 	_type(screen, "Ich gehe zu das Tisch links.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
 	_check(name + "with some German, a mistake stops you too, and you read what's right", [screen.scene._at, _has_correction(screen)], ["table_right", true])
 	# The tail of the bubble is always on your head, also on the left of a phone.

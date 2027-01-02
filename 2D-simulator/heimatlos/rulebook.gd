@@ -37,6 +37,7 @@ const CLIPBOARD: Array[String] = [
 @onready var scroll: ScrollContainer = $Panel/Scroll
 @onready var rules: RuleRows = $Panel/Scroll/Rules
 
+var has_rules: bool = false
 var room: float = 0   # how tall the panel can get
 
 
@@ -65,8 +66,9 @@ func close() -> void:
 	button.button_pressed = false
 
 
-# See rulebook() in rules.gd.
+# See rulebook() in rules.gd. Not every job has any.
 func show_rules(parts: Array[Dictionary]) -> void:
+	has_rules = not parts.is_empty()
 	rules.show_parts(parts, true)
 
 

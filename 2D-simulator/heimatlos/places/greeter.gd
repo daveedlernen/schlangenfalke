@@ -117,8 +117,6 @@ var _is_first: bool = false
 var _lesson: Dictionary = {}
 # Whoever comes next wears this, a hat or the one thing. "" is neither.
 var _special: String = ""
-# How many seconds the current one of the SHIFT_STEPS has been going on.
-var _since_step: float = 0
 
 
 func _init() -> void:
@@ -465,16 +463,11 @@ func can_talk() -> bool:
 	return not Run.is_over() and (not _is_serving() or not Run.life["person"].is_empty())
 
 
-func seconds_left() -> float:
-	if not _is_serving():
-		return 0
-	var steps: int = Run.SHIFT_STEPS - Run.life["used"]
-	if Rules.is_before_break():
-		steps -= Rules.steps_in_half()
-	return steps * _step() - _since_step
+# Until the break, if that's still ahead of you.
+func _steps_left() -> int:
+	return super() - (Rules.steps_in_half() if Rules.is_before_break() else 0)
 
 
-# How many seconds each of the SHIFT_STEPS takes.
 func _step() -> float:
 	var shift: float = Run.SHORT_SHIFT_SECONDS if Rules.level() <= Rules.LAST_SHORT_LEVEL else Run.SHIFT_SECONDS
 	return shift / Run.SHIFT_STEPS
@@ -485,9 +478,7 @@ func pass_time(seconds: float) -> void:
 		return
 	var is_before_break: bool = Rules.is_before_break()
 	_since_step += seconds
-	while _is_serving() and _since_step >= _step():
-		_since_step -= _step()
-		Run.use_step()
+	while _goes_to_next_step():
 		if is_before_break and not Rules.is_before_break():
 			_stop()
 			director.run(start_shift)

@@ -105,15 +105,15 @@ func show_day_over() -> void:
 	_start_page(null, "Day %d" % life["day"], &"StoryTitle")
 
 	var money: VBoxContainer = _add_card()
-	if today["money"] > 0:
-		_add_row(money, "From yesterday", "$%d" % today["money"])
+	if today["money"] != 0:
+		_add_row(money, "From yesterday", SumList.dollars(today["money"]))
 	if today["stipend"] > 0:
 		_add_row(money, "Stipend", "+ $%d" % today["stipend"])
 	if today["worked"]:
-		_add_row(money, "Work", "+ $%d" % today["earned"])
+		_add_row(money, "Work", ("− $%d" if today["earned"] < 0 else "+ $%d") % absi(today["earned"]))
 	for item: String in today["bought"]:
 		_add_row(money, Food.ALL[item]["noun"], "− $%d" % today["bought"][item])
-	_add_row(money, "Money now", "$%d" % life["money"])
+	_add_row(money, "Money now", SumList.dollars(life["money"]))
 
 	var night: VBoxContainer = _add_card()
 	_add_row(night, Run.health_name(), "%d of %d" % [life["health"], Run.MAX_HEALTH])

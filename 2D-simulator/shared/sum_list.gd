@@ -28,6 +28,11 @@ var wide: bool = true
 @onready var total_font: Font = get_theme_font("font", "BoldLabel")
 
 
+# "$6", or "−$6" if it's less than 0.
+static func dollars(amount: int) -> String:
+	return ("−$%d" if amount < 0 else "$%d") % absi(amount)
+
+
 func _init(new_rows: Array, new_total: int) -> void:
 	rows = new_rows
 	total = new_total
@@ -55,7 +60,7 @@ func _fit() -> void:
 
 # The letters get smaller if the longest line doesn't fit.
 func _part_that_fits(size_of_letters: float, width: float) -> float:
-	var columns: Array = [0.0, 0.0, _width(total_font, "$%d" % total, _size(TOTAL_SIZE, size_of_letters))]
+	var columns: Array = [0.0, 0.0, _width(total_font, dollars(total), _size(TOTAL_SIZE, size_of_letters))]
 	for row: Dictionary in rows:
 		columns[0] = maxf(columns[0], _width(name_font, row["name"], _size(NAME_SIZE, size_of_letters)))
 		columns[1] = maxf(columns[1], _width(number_font, str(row["count"]), _size(NUMBER_SIZE, size_of_letters)))
@@ -85,18 +90,18 @@ func _draw() -> void:
 	var right: float = size.x - _margin()
 	var number_size: int = _size(NUMBER_SIZE, part)
 	var total_size: int = _size(TOTAL_SIZE, part)
-	var count_right: float = right - _width(total_font, "$%d" % total, total_size) - COLUMN_GAP * part
+	var count_right: float = right - _width(total_font, dollars(total), total_size) - COLUMN_GAP * part
 	var y: float = 0
 	for row: Dictionary in rows:
 		var base: float = y + name_font.get_ascent(_size(NAME_SIZE, part))
 		_draw_name(row["name"], Vector2(left, base), part)
 		_draw_number(number_font, str(row["count"]), Vector2(count_right, base), number_size, TurnList.PALE)
-		_draw_number(number_font, "$%d" % row["earned"], Vector2(right, base), number_size, TurnList.PALE)
+		_draw_number(number_font, dollars(row["earned"]), Vector2(right, base), number_size, TurnList.PALE)
 		y += _row_height(part)
 	draw_rect(Rect2(left, roundf(y), right - left, THICKNESS), LINE)
 	var last: float = y + (THICKNESS + LINE_GAP) * part + total_font.get_ascent(total_size)
 	_draw_name("Earned", Vector2(left, last), part)
-	_draw_number(total_font, "$%d" % total, Vector2(right, last), total_size, TOTAL)
+	_draw_number(total_font, dollars(total), Vector2(right, last), total_size, TOTAL)
 
 
 func _draw_name(line: String, at: Vector2, part: float) -> void:

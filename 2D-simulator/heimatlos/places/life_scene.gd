@@ -151,11 +151,6 @@ func pass_time(_seconds: float) -> void:
 	pass
 
 
-# Whether time passes here even though there's no timer to see.
-func time_goes_on() -> bool:
-	return false
-
-
 # Where you are in the picture, for the popup next to you and the speech bubble over you.
 func where_you_are() -> Rect2:
 	return Rect2()
@@ -453,7 +448,7 @@ func describe() -> PackedStringArray:
 	var gender: String = "non-binary" if life["gender"] == "nonbinary" else life["gender"]
 	return PackedStringArray([
 		"It's %s in the %s on day %d of the player's new life." % [Run.clock(), Run.BLOCKS[life["block"]], life["day"]],
-		"The player is %s, has $%d and works as a %s." % [gender, life["money"], life["job"]],
+		"The player is %s, has %s and works as a %s." % [gender, SumList.dollars(life["money"]), life["job"]],
 	])
 
 

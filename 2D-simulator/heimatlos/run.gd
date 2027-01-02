@@ -23,16 +23,19 @@ const DAY: Array[Dictionary] = [
 ]
 # A shift goes by in this many steps. In the first ones there can be another level after half of them.
 const SHIFT_STEPS: int = 8
-# The greeter's shift, in real seconds. Customers keep coming until it's over.
+# A shift, in real seconds. Customers keep coming until it's over.
 const SHIFT_SECONDS: float = 120
-# The same for a shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
+# The same for a greeter's shift with the short levels, see LAST_SHORT_LEVEL in rules.gd.
 const SHORT_SHIFT_SECONDS: float = 60
 
 const STIPEND: int = 2
-# What a customer who got the right words pays you, for each job.
-const WAGES: Dictionary = { "greeter": 1 }
+# What a customer who got the right words or the right food pays you, for each job.
+const WAGES: Dictionary = { "greeter": 1, "waiter": 8 }
 # And what a compliment that fits brings the greeter on top of that.
 const EXTRA_WAGE: int = 1
+# What the waiter gets on top of it, and what food costs that nobody paid for.
+const TIP: int = 2
+const WASTED_FOOD: int = 6
 
 const START_HEALTH: int = 4
 const MAX_HEALTH: int = 5
@@ -302,6 +305,14 @@ func end_shift() -> Dictionary:
 	life["compliments"] = 0
 	life["health"] -= 1
 	return result
+
+
+# The same for the waiter, who counts everything until then. It can also be less than 0, and then it comes out of
+# the money you have. So you can have less than 0 too.
+func pay_waiter(earned: int) -> void:
+	life["money"] += earned
+	life["today"]["earned"] += earned
+	life["health"] -= 1
 
 
 # "kitchen", see first_morning() in places/home.gd, or "level_1" to "level_4", see start_shift() in

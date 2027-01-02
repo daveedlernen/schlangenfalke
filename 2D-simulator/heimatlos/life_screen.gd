@@ -135,19 +135,17 @@ func _process(delta: float) -> void:
 	stats_menu.visible = scene.is_timed() and not popup.visible and not is_leaving
 	for arrow: Button in arrows:
 		arrow.disabled = not _can_move()
-	rulebook.visible = stats_menu.visible
+	rulebook.visible = stats_menu.visible and rulebook.has_rules
 	_show_help()
 	timer.visible = scene.seconds_left() > 0 and not scene.is_timer_hidden() and not popup.visible and not is_leaving
 	timer.show_running(not busy and not scene.is_clock_stopped() or spotlight.reason == "next")
-	if busy or not timer.visible and (not scene.time_goes_on() or popup.visible or is_leaving):
+	if not timer.visible or busy:
 		return
 	var clock: String = Run.clock()
 	var heard: Dictionary = scene.heard()
 	scene.pass_time(delta)
 	if scene.heard() != heard:
 		_show_who_talks()
-	if not timer.visible:
-		return
 	timer.show_seconds(scene.seconds_left())
 	if Run.clock() != clock:
 		_show_stats()

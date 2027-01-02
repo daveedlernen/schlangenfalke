@@ -82,10 +82,10 @@ func show_life() -> void:
 
 
 func _show_money() -> void:
-	money.text = "$%d" % (Run.life["money"] - Run.unpaid() - missing)
+	money.text = SumList.dollars(Run.life["money"] - Run.unpaid() - missing)
 
 
-# The shift is over, and you see the money come in. You've already lost the health that the shift took,
+# The shift is over, and you see the money come in, or go if you've earned less than 0. You've already lost the health that the shift took,
 # but you still see it until show_health_loss().
 func show_earnings(earned: int) -> void:
 	_start()
@@ -93,7 +93,7 @@ func show_earnings(earned: int) -> void:
 	blinking = Run.life["health"]
 	blink_color = HEALTH
 	_tween.tween_interval(BEFORE)
-	var steps: int = mini(earned, MONEY_STEPS)
+	var steps: int = mini(absi(earned), MONEY_STEPS)
 	for i: int in steps:
 		_tween.tween_interval(MONEY_STEP)
 		_tween.tween_callback(func() -> void:

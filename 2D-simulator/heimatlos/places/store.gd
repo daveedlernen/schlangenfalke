@@ -56,7 +56,7 @@ func phrases() -> Array[Dictionary]:
 func _take(item: String) -> String:
 	var left: int = Run.life["money"] - Run.basket_total()
 	if Run.price(item) > left:
-		return "It's $%d for the %s, and you have $%d left." % [Run.price(item), Food.english(item), left]
+		return "It's $%d for the %s, and you have %s left." % [Run.price(item), Food.english(item), SumList.dollars(left)]
 	Run.put_in_basket(item)
 	_tell("You put the %s in your basket." % Food.english(item))
 	return ""
@@ -81,7 +81,7 @@ func line(result: Dictionary, had_mistake: bool) -> String:
 
 
 func opening() -> String:
-	return ("You take a basket and look at the shelves. You have $%d.\n%s" % [Run.life["money"], what_is_next()]).strip_edges()
+	return ("You take a basket and look at the shelves. You have %s.\n%s" % [SumList.dollars(Run.life["money"]), what_is_next()]).strip_edges()
 
 
 func what_is_next() -> String:
