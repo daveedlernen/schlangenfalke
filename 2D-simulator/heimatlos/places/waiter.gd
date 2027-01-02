@@ -16,21 +16,21 @@ extends "res://heimatlos/places/work.gd"
 #   also    other ways to say it, as examples for the LLM and for the speech model
 const PLACES: Dictionary = {
 	"table_left": {
-		"table": Vector2(-3, 93),
+		"table": Vector2(15, 81),
 		"name": "the table on the left",
 		"line": "You're at the table on the left.",
 		"says": ["Ich gehe zum Tisch links."],
 		"also": ["Tisch links", "der linke Tisch", "der erste Tisch", "Tisch eins"],
 	},
 	"table_middle": {
-		"table": Vector2(48, 93),
+		"table": Vector2(51, 81),
 		"name": "the table in the middle",
 		"line": "You're at the table in the middle.",
 		"says": ["Ich gehe zum Tisch in der Mitte."],
 		"also": ["Tisch in der Mitte", "der mittlere Tisch", "der zweite Tisch", "Tisch zwei"],
 	},
 	"table_right": {
-		"table": Vector2(99, 93),
+		"table": Vector2(87, 81),
 		"name": "the table on the right",
 		"line": "You're at the table on the right.",
 		"says": ["Ich gehe zum Tisch rechts."],
@@ -44,10 +44,10 @@ const PLACES: Dictionary = {
 	},
 }
 # From the feet of a table: where its chair stands, and where Heimatlos's picture starts next to it.
-const TO_CHAIR: Vector2 = Vector2(0, -25)
-const TO_HEIMATLOS: Vector2 = Vector2(-28, -38)
+const TO_CHAIR: Vector2 = Vector2(0, -19)
+const TO_HEIMATLOS: Vector2 = Vector2(-25, -37)
 # The same for Heimatlos in the kitchen, but in the whole picture.
-const IN_KITCHEN: Vector2 = Vector2(65, 30)
+const IN_KITCHEN: Vector2 = Vector2(61, 24)
 # Where Heimatlos is in that picture, without the shadow.
 const HEIMATLOS: Rect2 = Rect2(2, 0, 13, 32)
 

@@ -18,8 +18,8 @@ script = ExtResource("script")
 table = ExtResource("round_table")
 chair = ExtResource("chair")
 footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
-view_wide = Rect2(-30, -26, 156, 124)
-view_tall = Rect2(-30, -48, 156, 160)
+view_wide = Rect2(-10, -5, 117, 89)
+view_tall = Rect2(-10, -28, 117, 120)
 
 [node name="Room" type="Sprite2D" parent="."]
 position = Vector2(-112, -68)
@@ -29,7 +29,7 @@ centered = false
 [node name="Tables" type="Node2D" parent="."]
 
 [node name="Heimatlos" type="Sprite2D" parent="."]
-position = Vector2(65, 30)
+position = Vector2(61, 24)
 texture = ExtResource("heimatlos")
 centered = false
 hframes = 2
