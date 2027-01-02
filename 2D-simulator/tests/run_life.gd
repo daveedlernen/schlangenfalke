@@ -773,14 +773,17 @@ func _test_waiter() -> void:
 	_check("the waiter's list", _list(), ["Tell the cook what to make", "Go to the table on the left", "Go to the table in the middle", "Go to the table on the right", "Go to the kitchen"])
 	_check("there's a chair and a table for each of them", place.get_node("Tables").get_child_count(), 6)
 
-	var spots: Array = [place.get_node("Heimatlos").position]
+	place.scale = Vector2(5, 5)   # as on a phone
+	place.draw()
+	var spots: Array = [place.where_you_are()]
 	var read: Array = []
 	for where: String in ["table_left", "table_middle", "table_right", "kitchen"]:
 		read.append(_walk([where]))
-		spots.append(place.get_node("Heimatlos").position)
+		spots.append(place.where_you_are())
 	_check("the waiter can go everywhere", read, ["You're at the table on the left. Nobody is sitting here.", "You're at the table in the middle. Nobody is sitting here.", "You're at the table on the right. Nobody is sitting here.", "You're in the kitchen."])
 	_check("and is somewhere else each time", [spots[0] == spots[4], _without_doubles(spots).size()], [true, 4])
-	_check("always inside of what a phone shows", spots.all(func(spot: Vector2) -> bool: return place.view_tall.has_point(spot + place.HEIMATLOS.position)), true)
+	_check("always inside of what a phone shows", spots.all(func(spot: Rect2) -> bool: return place.view_tall.encloses(spot)), true)
+	_check("everyone is about one and a half times as big as in their picture, in whole pixels", place.get_node("Heimatlos").scale * 5, Vector2(8, 8))
 	_check("two places in one sentence, one after the other", [_walk(["kitchen", "table_right"]), place._at], ["You're at the table on the right. Nobody is sitting here.", "table_right"])
 	_check("a place you're already at doesn't stop the rest", [_walk(["table_right", "table_left"]), place._at], ["You're at the table on the left. Nobody is sitting here.", "table_left"])
 	_check("anything else changes nothing", [_walk([]), place._at], ["You stay where you are.", "table_left"])

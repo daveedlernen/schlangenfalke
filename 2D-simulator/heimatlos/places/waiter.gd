@@ -23,21 +23,21 @@ extends "res://heimatlos/places/work.gd"
 #   also    other ways to say it, as examples for the LLM and for the speech model
 const PLACES: Dictionary = {
 	"table_left": {
-		"table": Vector2(15, 81),
+		"table": Vector2(2, 93),
 		"name": "the table on the left",
 		"line": "You're at the table on the left.",
 		"says": ["Ich gehe zum Tisch links."],
 		"also": ["Tisch links", "der linke Tisch", "der erste Tisch", "Tisch eins"],
 	},
 	"table_middle": {
-		"table": Vector2(51, 81),
+		"table": Vector2(53, 93),
 		"name": "the table in the middle",
 		"line": "You're at the table in the middle.",
 		"says": ["Ich gehe zum Tisch in der Mitte."],
 		"also": ["Tisch in der Mitte", "der mittlere Tisch", "der zweite Tisch", "Tisch zwei"],
 	},
 	"table_right": {
-		"table": Vector2(87, 81),
+		"table": Vector2(104, 93),
 		"name": "the table on the right",
 		"line": "You're at the table on the right.",
 		"says": ["Ich gehe zum Tisch rechts."],
@@ -78,20 +78,24 @@ const NEXT_CUSTOMER: float = 4
 # How many there can be at once.
 const MOST_CUSTOMERS: int = 1
 
-# From the feet of a table: where its chair stands, where whoever sits there starts, where the plate is, and
-# where Heimatlos's picture starts next to it.
-const TO_CHAIR: Vector2 = Vector2(0, -19)
-const TO_CUSTOMER: Vector2 = Vector2(-9, -41)
-const TO_PLATE: Vector2 = Vector2(0, -15)
-const TO_HEIMATLOS: Vector2 = Vector2(-25, -37)
-# The same for Heimatlos in the kitchen, but in the whole picture.
-const IN_KITCHEN: Vector2 = Vector2(61, 24)
-# Where the first plates stand in the kitchen. There's no room for more.
-const READY_AT: Array[Vector2] = [Vector2(87, 39), Vector2(97, 39), Vector2(77, 39)]
-# Where Heimatlos is in the picture, without the shadow, and where the plate in the hand is.
+# How much bigger the people are here than in their pictures, see _people_scale().
+const PEOPLE: float = 1.5
+
+# From the feet of a table: where its chair stands, where the hands of whoever sits there are, where the plate
+# is, and where Heimatlos's feet are next to it.
+const TO_CHAIR: Vector2 = Vector2(0, -25)
+const TO_CUSTOMER: Vector2 = Vector2(0, -22)
+const TO_PLATE: Vector2 = Vector2(0, -17)
+const TO_HEIMATLOS: Vector2 = Vector2(-20, -6)
+# Where Heimatlos's feet are in the kitchen, and where the first plates stand. There's no room for more.
+const IN_KITCHEN: Vector2 = Vector2(74, 62)
+const READY_AT: Array[Vector2] = [Vector2(100, 47), Vector2(88, 47), Vector2(113, 47)]
+# In Heimatlos's picture: where the feet are, where the plate in the hand is, and everything but the shadow.
+const FEET: Vector2 = Vector2(9, 32)
+const PLATE: Vector2 = Vector2(19.5, 19)
 const HEIMATLOS: Rect2 = Rect2(2, 0, 13, 32)
-const IN_HAND: Vector2 = Vector2(21, 19)
-# Where a customer's head and body are, from where they start.
+# And in a customer's picture: where the hands are, and the head and the body.
+const HANDS: Vector2 = Vector2(9, 25)
 const CUSTOMER: Rect2 = Rect2(2, -2, 14, 24)
 
 # How much a word has to look like one in the correction to be German, from 0 to 1. "Kuche" is, and
@@ -435,33 +439,55 @@ func has_speech_bubble() -> bool:
 
 
 func where_you_are() -> Rect2:
-	return Rect2(_heimatlos_at() + HEIMATLOS.position, HEIMATLOS.size)
+	return _part_of(HEIMATLOS, FEET, _heimatlos_at())
 
 
 func heard() -> Dictionary:
 	if _heard.is_empty():
 		return {}
-	var start: Vector2 = PLACES[_heard["who"]]["table"] + TO_CUSTOMER
-	return { "says": _heard["says"], "at": Rect2(start + CUSTOMER.position, CUSTOMER.size) }
+	return { "says": _heard["says"], "at": _part_of(CUSTOMER, HANDS, PLACES[_heard["who"]]["table"] + TO_CUSTOMER) }
 
 
+# Where the feet are.
 func _heimatlos_at() -> Vector2:
 	return PLACES[_at]["table"] + TO_HEIMATLOS if PLACES[_at].has("table") else IN_KITCHEN
 
 
+# How many of the screen's pixels one pixel of the drawing covers.
+func _pixel() -> float:
+	return scale.x * get_window().content_scale_factor
+
+
+# PEOPLE, but a bit more or less, so that their pixels also cover a whole number on the screen. Otherwise some of
+# them would be bigger than others.
+func _people_scale() -> float:
+	return roundf(_pixel() * PEOPLE) / _pixel()
+
+
+# Puts a person so that this point of their picture, like their feet, is where it should be.
+func _place(someone: Node2D, point: Vector2, at: Vector2) -> void:
+	someone.scale = Vector2.ONE * _people_scale()
+	someone.position = ((at - point * _people_scale()) * _pixel()).round() / _pixel()
+
+
+# The same for a part of their picture, like their head and their body.
+func _part_of(part: Rect2, point: Vector2, at: Vector2) -> Rect2:
+	return Rect2(at + (part.position - point) * _people_scale(), part.size * _people_scale())
+
+
 func draw() -> void:
 	$Heimatlos.frame_coords = Vector2i(_eyes_column(), 0 if _in_hand.is_empty() else 1)
-	$Heimatlos.position = _heimatlos_at()
+	_place($Heimatlos, FEET, _heimatlos_at())
 	_clear($InHand)
 	if not _in_hand.is_empty():
-		_put_plate($InHand, _in_hand["food"], _heimatlos_at() + IN_HAND)
+		_put_plate($InHand, _in_hand["food"], _heimatlos_at() + (PLATE - FEET) * _people_scale())
 
 	_clear($Customers)
 	_clear($Plates)
 	for place: String in _customers:
 		var customer: Dictionary = _customers[place]
 		var person: Person = Person.new()
-		person.position = PLACES[place]["table"] + TO_CUSTOMER
+		_place(person, HANDS, PLACES[place]["table"] + TO_CUSTOMER)
 		$Customers.add_child(person)
 		person.show_at_table(customer["person"])
 		if customer["state"] == "eating":

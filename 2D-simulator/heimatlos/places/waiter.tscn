@@ -31,8 +31,8 @@ plate = ExtResource("plate")
 footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
 right_sounds = Array[AudioStream]([ExtResource("two_notes_up"), ExtResource("three_notes_up"), ExtResource("coin_in_the_till")])
 wrong_sounds = Array[AudioStream]([ExtResource("one_low_note"), ExtResource("two_notes_down"), ExtResource("dull_thud"), ExtResource("short_buzzer"), ExtResource("confused_hum")])
-view_wide = Rect2(-10, -5, 117, 89)
-view_tall = Rect2(-10, -28, 117, 120)
+view_wide = Rect2(-30, -26, 156, 124)
+view_tall = Rect2(-30, -48, 156, 160)
 
 [node name="Room" type="Sprite2D" parent="."]
 position = Vector2(-112, -68)
@@ -46,7 +46,6 @@ centered = false
 [node name="Plates" type="Node2D" parent="."]
 
 [node name="Heimatlos" type="Sprite2D" parent="."]
-position = Vector2(61, 24)
 texture = ExtResource("heimatlos")
 centered = false
 hframes = 2
