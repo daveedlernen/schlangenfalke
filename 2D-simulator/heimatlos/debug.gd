@@ -5,9 +5,10 @@ extends RefCounted
 # The list is a card on the main menu of every page except /main/.
 
 # What's being worked on right now. It's the big card at the top, with a picture.
-const FEATURED: String = "Greeter, level 1"
+const FEATURED: String = "Waiter"
 
 # What each one starts with:
+#   job      one of the JOBS in life_scene.gd, if it isn't the greeter
 #   goes     where you've been since you woke up, one place after the other, see DAY in run.gd
 #   life     what else is different from a new life, see new_life() in run.gd
 #   today    the same for what happened today
@@ -21,6 +22,7 @@ const SCENES: Dictionary = {
 	"Greeter, level 2": { "goes": ["work"], "life": { "used": 4 } },
 	"Greeter, level 3": { "goes": ["work", "cafeteria", "work"], "today": { "soup": true } },
 	"Greeter, level 4": { "goes": ["work", "cafeteria", "work"], "life": { "used": 4 }, "today": { "soup": true } },
+	"Waiter": { "job": "waiter", "goes": ["work"], "picture": "small_waiter" },
 	"Cafeteria": { "goes": ["work", "cafeteria"] },
 	"Store": { "goes": ["work", "cafeteria", "work", "store"], "life": { "money": 15 } },
 	"Home, evening": { "life": { "block": 3, "fridge": { "apple": 1, "bread": 1, "sausage": 1 } } },
@@ -36,7 +38,7 @@ const SCENES: Dictionary = {
 # you're in.
 static func start(scene_name: String) -> String:
 	var scene: Dictionary = SCENES[scene_name]
-	Run.start_made_up_life("greeter")
+	Run.start_made_up_life(scene.get("job", "greeter"))
 	for place: String in scene.get("goes", []):
 		Run.go(place)
 	Run.life.merge(scene.get("life", {}).duplicate(true), true)

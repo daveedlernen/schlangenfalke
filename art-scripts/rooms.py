@@ -1,4 +1,4 @@
-# Makes the game's pictures of home, the store, the cafeteria, the interview, the prison and the release office.
+# Makes the game's pictures of home, the store, the cafeteria, the restaurant, the interview, the prison and the release office.
 # Rooms are 320x200 and go on to all sides, with 0,0 of the scene at 112,68. Sheets of Heimatlos have a column for the eyes 50 and one for 100.
 from paths import *
 import io,contextlib,os,sys
@@ -12,9 +12,9 @@ IMG=GAME+'images/'
 X0,Y0,WW,HH=-112,-68,320,200;X1,Y1=X0+WW-1,Y0+HH-1
 GREEN,OG,PURPLE=(ramp(WALLS[k]) for k in('greener','OG','purpler'))   # only for mockups, the game's pictures are in GRAYS
 def big():return S(x0=X0,y0=Y0,w=WW,h=HH)
-def walls(floor=41):
-    g=big();g.box(X0,Y0,X1,2,'B').box(X0,3,X1,36,'C').box(X0,37,X1,39,'B').box(X0,40,X1,40,'A').box(X0,41,X1,Y1,'B')
-    for x in range(X0+1,X1+1,2):g.box(x,2,x,2,'C')
+def walls(top=2,floor=41):   # the last row of the ceiling, and the first one of the floor
+    g=big();g.box(X0,Y0,X1,top,'B').box(X0,top+1,X1,floor-5,'C').box(X0,floor-4,X1,floor-2,'B').box(X0,floor-1,X1,floor-1,'A').box(X0,floor,X1,Y1,'B')
+    for x in range(X0+1,X1+1,2):g.box(x,top,x,top,'C')
     return g
 def rgba(h):return tuple(int(h[i:i+2],16) for i in(0,2,4))+(255,)
 def picture(g,ramp_,x0,y0,x1,y1):
@@ -185,6 +185,96 @@ def shopping_bag():   # purple isn't the color of a gender here, so it stays the
         for x,c in enumerate(r):
             if c!='.':g.box(x,y,x,y,{'1':'7d4590','2':'532c66'}[c])
     return g
+# --- the restaurant --------------------------------------------------------------------------------------
+# It's seen from further away than the other rooms, so that three tables and the kitchen fit on a phone. The light in the
+# kitchen and the tablecloths have their own colors, and the rest is in GRAYS.
+RESTAURANT={**GRAYS,'o':'a48d98','v':'b39ea5','y':'917b8c','q':'97818f','u':'8c7686','p':'806a80','g':'d3bd86','T':'e4ddec','t':'c3b8d2','h':'614f78'}
+def restaurant_():
+    g=walls(-21,59)
+    # the menu on the wall
+    g.box(-10,-1,38,32,'B').box(-10,33,38,33,'A').box(-8,1,36,30,'A').box(5,5,23,6,'D')
+    for y,x in((12,10),(18,6),(24,12)):g.box(-4,y,x,y+1,'C').box(27,y,32,y+1,'C')
+    # the window to the kitchen, with pans on a rail and a pot on the shelf
+    g.box(71,-4,119,44,'A').box(74,-1,116,35,'o').box(74,3,116,3,'p').box(74,36,116,36,'v').box(74,37,116,44,'q')
+    for x,y in((82,8),(95,8),(106,13)):g.box(x,4,x,y,'p')
+    g.put('''
+...ppppp
+..ppppppp
+.ppppppppp
+pppyypppppp
+pppyypppppp
+ppppppppppp
+ppppppppppp
+ppppppppppp
+.ppppppppp
+..ppppppp
+...ppppp
+''',77,9)
+    g.put('''
+...ppp
+.ppppppp
+.pyypppp
+ppyyppppp
+ppppppppp
+ppppppppp
+.ppppppp
+.ppppppp
+...ppp
+''',91,9)
+    g.put('ppppp\nppppp\nppppp\n.ppp',104,14)
+    g.put('''
+....uu
+.uuuuuuuu
+.vvvvvvvv
+.uuuuuuuu
+uuuuuuuuuu
+.uuuuuuuu
+.uuuuuuuu
+.uuuuuuuu
+.uuuuuuuu
+''',93,27)
+    # where the food comes out, with the bell
+    g.box(69,45,121,48,'D').box(69,49,121,49,'A').put('..A\n.ggg\nggggg\nggggg\nAAAAA',111,41)
+    return g
+def chair():
+    return G().put('''
+.AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAA..........AAA
+AAA..........AAA
+AAA..........AAA
+''',0,0)
+def round_table():   # with a tablecloth
+    g=G()
+    for y,x in((21,3),(22,2),(23,2),(24,3),(25,6)):g.box(x,y,35-x,y,'h')
+    g.box(8,17,9,23,'A').box(26,17,27,23,'A')
+    for y,x in enumerate((13,6,3,1,0,0,0)):g.box(x,y,35-x,y,'T')
+    for y in range(7,18):   # the folds
+        x=(0,0,0,0,0,0,0,0,2,6,9)[y-7]
+        g.box(x,y,35-x,y,'t')
+    for x,y0,y1 in((0,6,14),(4,8,15),(11,9,16)):g.box(x,y0,x+(x>0),y1,'D').box(35-x-(x>0),y0,35-x,y1,'D')
+    g.box(3,7,32,7,'T').box(6,8,29,8,'T').box(13,9,22,9,'T')
+    for x in(11,23):
+        for X in(x,x+1):
+            if g.g[17-g.y0][X-g.x0]=='t':g.g[17-g.y0][X-g.x0]='.'
+    return g
+APRON,APRON_LIGHT,APRON_DARK='a0704a','c49a6a','6e4a32'   # brown, so it isn't the color of a gender
+def in_apron(d):   # for someone who looks to the right
+    body=[x for x,y in d if y==20];l,r=min(body),max(body);d=dict(d)
+    for x in range(l-1,r+1):d[x,20]=APRON_LIGHT
+    d[l-1,21],d[l-1,22]=APRON_LIGHT,APRON_DARK   # the knot
+    for y in range(21,30):
+        for x in range(l+2,r+2):d[x,y]=APRON_DARK if x==l+2 or y==29 else APRON
+    return d
+def waiter(t):
+    g=G();d=in_apron(turn(side__(t,arm=None)));shadow(g,d,0,0);draw(g,d,0,0);return g
 # --- the store -------------------------------------------------------------------------------------------
 SHELVES=(15,33,52)   # the rows with the food's feet
 def store_():
@@ -345,6 +435,7 @@ def end_():
             if k=='Y':g.box(46+x,43+y,46+x,43+y,k)
     g.put('.........##\n........##.\n#########..\n########...',56,53);return g
 HOME_BOX,LIVING_BOX,SHOP_BOX,TABLE_BOX,SEAT_BOX=(36,22,83,61),(36,16,67,61),(0,23,25,61),(37,18,56,45),(4,23,28,61)
+WAITER_BOX=(3,0,18,33)
 def everything():
     room_(kitchen_(True),GRAYS,'kitchen_day');room_(kitchen_(False),GRAYS,'kitchen_night')
     for n,o in(('fridge_open',True),('fridge_closed',False)):save(picture(fridge(o),GRAYS,*FRIDGE),n)
@@ -361,6 +452,8 @@ def everything():
     save(picture(big_basket('handle'),GRAYS,1,0,22,8),'big_basket_handle');save(picture(big_basket('front'),GRAYS,0,0,23,7),'big_basket')
     room_(cafeteria_(),GRAYS,'cafeteria');sheet([at_table(True),at_table(False)],GRAYS,TABLE_BOX,'heimatlos_cafeteria')
     save(picture(soup(),GRAYS,0,0,14,9),'soup');people_front()
+    room_(restaurant_(),RESTAURANT,'restaurant');sheet([waiter],RESTAURANT,WAITER_BOX,'heimatlos_waiter')
+    save(picture(chair(),RESTAURANT,0,0,15,11),'chair');save(picture(round_table(),RESTAURANT,0,0,35,25),'round_table')
     room_(interview_(),GRAYS,'interview');sheet([seated_(True),seated_(False)],GRAYS,SEAT_BOX,'heimatlos_interview')
     for n,f in(('cell',cell_),('office',office_)):
         im=Image.new('RGB',(2*WW,HH))
@@ -378,4 +471,7 @@ def menus():   # the pictures on the buttons of the menu
         for (x,y),c in cells(d).items():g.box(x,y,x,y,c)
     for n,x,f in(('apple',19,29),('egg',14,46),('milk',24,46)):stand(g,n,x,f)
     cut(picture(g,GRAYS,X0,Y0,X1,Y1).convert('RGB'),0,-9,78,78).save(IMG+'small_home.png')
+    g=restaurant_()
+    for (x,y),c in cells(waiter(1)).items():g.box(62+x,30+y,62+x,30+y,c)
+    cut(picture(g,RESTAURANT,X0,Y0,X1,Y1).convert('RGB'),44,-4,78,78).save(IMG+'small_waiter.png')
 if __name__=='__main__':everything();menus()

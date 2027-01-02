@@ -151,6 +151,8 @@ func _start() -> void:
 	_test_food()
 	_test_work()
 	_test_greeter()
+	_test_waiter()
+	await _test_waiter_on_screen()
 	_test_rules()
 	_test_levels()
 	_test_tips()
@@ -756,6 +758,90 @@ func _start_shift(shift: int, is_second_half: bool = false) -> void:
 	_open_place()
 
 
+# German is the controls: wherever you say you're going, Heimatlos is there.
+func _test_waiter() -> void:
+	_new_life(true, "waiter")
+	run.go("work")
+	_open_place()
+	_check("the waiter starts in the kitchen", place._at, "kitchen")
+	_check("nobody has to tap anything", [place.ways(), place.shortcuts()], [[], []])
+	_check("the waiter's list", _list(), ["Go to the table on the left", "Go to the table in the middle", "Go to the table on the right", "Go to the kitchen"])
+	_check("there's a chair and a table for each of them", place.get_node("Tables").get_child_count(), 6)
+
+	var spots: Array = [place.get_node("Heimatlos").position]
+	var read: Array = []
+	for where: String in ["table_left", "table_middle", "table_right", "kitchen"]:
+		read.append(_walk([where]))
+		spots.append(place.get_node("Heimatlos").position)
+	_check("the waiter can go everywhere", read, ["You're at the table on the left.", "You're at the table in the middle.", "You're at the table on the right.", "You're in the kitchen."])
+	_check("and is somewhere else each time", [spots[0] == spots[4], _without_doubles(spots).size()], [true, 4])
+	_check("always inside of what a phone shows", spots.all(func(spot: Vector2) -> bool: return place.view_tall.has_point(spot + place.HEIMATLOS.position)), true)
+	_check("two places in one sentence, one after the other", [_walk(["kitchen", "table_right"]), place._at], ["You're at the table on the right.", "table_right"])
+	_check("a place you're already at doesn't stop the rest", [_walk(["table_right", "table_left"]), place._at], ["You're at the table on the left.", "table_left"])
+	_check("anything else changes nothing", [_walk([]), place._at], ["You stay where you are.", "table_left"])
+
+	for test: Array in [
+			["Ich gehe zu Tisch links", "Ich gehe zum Tisch links.", true],
+			["ich gehe in der Kuche", "Ich gehe in die Küche.", true],
+			["Gehe ich die zweite Tisch", "Ich gehe zum zweiten Tisch.", true],
+			["Die erste Tisch", "Der erste Tisch.", true],
+			["Kuche", "Küche", true],
+			["I go to the table on the left.", "Ich gehe zum Tisch links.", false],
+			["I'm going to the table in the middle.", "Ich gehe zum Tisch in der Mitte.", false],
+			["The third table!", "Der dritte Tisch!", false],
+			["To the kitchen!", "In die Küche!", false],
+			["Je vais à la cuisine.", "Ich gehe in die Küche.", false]]:
+		_check("%s with a mistake: %s" % ["it counts" if test[2] else "it's another language,", test[0]], place.counts_with_mistake(test[0], test[1]), test[2])
+	_new_life()
+	_check("everywhere else, a mistake doesn't count", place.counts_with_mistake("Ich esse der Apfel", "Ich esse den Apfel."), false)
+
+
+# You say that you go to all of these. Returns what you read then.
+func _walk(places: Array) -> String:
+	var result: Dictionary = place.apply(places.map(func(where: String) -> Dictionary: return { "node": "player", "to": "goes_to_" + where }))
+	return place.line(result, false)
+
+
+func _without_doubles(things: Array) -> Array:
+	var result: Array = []
+	for thing: Variant in things:
+		if not thing in result:
+			result.append(thing)
+	return result
+
+
+# The same on the real screen, also with a mistake.
+func _test_waiter_on_screen() -> void:
+	_new_life(true, "waiter")
+	run.go("work")
+	var screen: Control = _open_screen()
+	var name: String = "the waiter on the screen: "
+	_check(name + "you can talk right away", [_last_read(screen), screen._can_type(), screen.timer.visible], ["You tie on the brown apron. Say in German where you want to go.", true, false])
+	_type(screen, "Tisch links!", [{ "node": "player", "to": "goes_to_table_left" }])
+	_check(name + "you go there", [_all_read(screen)[-2], screen.scene._at], ["You're at the table on the left.", "table_left"])
+	_type(screen, "Ich gehe zu das Küche.", [{ "node": "player", "to": "goes_to_kitchen" }], "Ich gehe zur Küche.")
+	_check(name + "also with a mistake, but you see what's right", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You're in the kitchen.", "kitchen", true])
+	_type(screen, "I go to the table on the left.", [{ "node": "player", "to": "goes_to_table_left" }], "Ich gehe zum Tisch links.")
+	_check(name + "but not in English", [_all_read(screen)[-3], screen.scene._at, _has_correction(screen)], ["You stay where you are.", "kitchen", true])
+	_check(name + "and you can go on", screen._can_type(), true)
+	# The tail of the bubble is always on your head, also on the left of a phone.
+	screen.size = Vector2(390, 844)
+	screen.layout(false)
+	var tails: Array = screen.scene.PLACES.keys().filter(func(where: String) -> bool:
+		screen.scene._walk_to(where)
+		screen.bubble.say("Ich gehe zum Tisch links.")
+		screen.life_layout.place_bubble()
+		var tail: float = screen.bubble.position.x + screen.bubble.tail_at
+		return screen.bubble.position.x <= tail and absf(tail - screen.bubble.head.x) <= screen.bubble.block)
+	_check(name + "the bubble is over your head everywhere", tails.size(), 4)
+	await _close_screen(screen)
+
+
+func _has_correction(screen: Control) -> bool:
+	return screen.text.turns.get_child(-1).get_children().any(func(line: Control) -> bool:
+		return line.get_theme_color("default_color") == TurnList.RED)
+
+
 # The hats that count.
 func _test_rules() -> void:
 	var rules: GDScript = load("res://heimatlos/rules.gd")
@@ -1096,7 +1182,7 @@ func _check_tutorial(level: int, with_german: bool, steps: Array) -> void:
 	_start_tutorial(level, with_german)
 	_open_place()
 	var name: String = "tutorial %d%s" % [level, " with some German" if with_german else ""]
-	var people: Dictionary = load("res://heimatlos/places/work.gd").PEOPLE
+	var people: Dictionary = load("res://heimatlos/places/greeter.gd").PEOPLE
 	_check(name, director.steps.filter(func(step: Variant) -> bool:
 		return not people.values().any(func(kind: Dictionary) -> bool: return kind["scene"].has(step))), steps)
 	_check(name + ": then it's over, and the time starts", [run.needs_tip("level_%d" % level), place.is_timer_hidden(), place.is_clock_stopped(), place.seconds_left(), run.life["person"].is_empty()],
@@ -1609,7 +1695,7 @@ func _test_debug() -> void:
 	_check("the debug list takes you everywhere", places, {
 		"Prison": "show_new_life", "Release form": "show_release", "Home, morning": "home 06:00",
 		"Greeter, level 1": "work 10:00", "Greeter, level 2": "work 10:00", "Greeter, level 3": "work 15:00",
-		"Greeter, level 4": "work 15:00",
+		"Greeter, level 4": "work 15:00", "Waiter": "work 10:00",
 		"Cafeteria": "cafeteria 14:00", "Store": "store 17:00",
 		"Home, evening": "home 18:00", "End of the day": "bed 18:00", "End of the life": "show_life_over",
 	})
@@ -1618,6 +1704,10 @@ func _test_debug() -> void:
 		debug.start("Greeter, level %d" % level)
 		return load("res://heimatlos/rules.gd").level())
 	_check("also to each level of the greeter", levels, [1, 2, 3, 4])
+	var jobs: Array = ["Greeter, level 1", "Waiter"].map(func(scene_name: String) -> String:
+		debug.start(scene_name)
+		return run.life["job"])
+	_check("and to both jobs", jobs, ["greeter", "waiter"])
 	_check("in a life that isn't yours", [run.is_made_up, run.life["money"] == yours["money"]], [true, false])
 	run.back_to_your_life()
 	_check("and that ends on the main menu", run.is_made_up, false)
@@ -1957,19 +2047,19 @@ func _test_people() -> void:
 	_check("dying", bone.call(0, 0, "dying"), ["5e5f60", "4c4d51"])
 	_check("everyone is the same when they're dead", bone.call(5, 5, "dead"), ["000000", "000000"])
 
-	var work: GDScript = load("res://heimatlos/places/work.gd")
+	var greeter: GDScript = load("res://heimatlos/places/greeter.gd")
 	for text: Array in [["An old man comes in.", "male"], ["An old woman is on her way out.", "female"],
 			["A boy runs through the door.", "male"], ["A customer comes in.", ""]]:
-		_check("who it is: " + text[0], work.who_is(text[0]), text[1])
+		_check("who it is: " + text[0], greeter.who_is(text[0]), text[1])
 	var wrong_people: Array = []
-	for kind: String in work.PEOPLE:
-		for scene: String in work.PEOPLE[kind]["scene"]:
+	for kind: String in greeter.PEOPLE:
+		for scene: String in greeter.PEOPLE[kind]["scene"]:
 			for i: int in 50:
-				var wears: Array = work.PEOPLE[kind]["scene"][scene]
-				var someone: Dictionary = person.roll(wears, work.who_is(scene))
+				var wears: Array = greeter.PEOPLE[kind]["scene"][scene]
+				var someone: Dictionary = person.roll(wears, greeter.who_is(scene))
 				if not wears.all(func(thing: String) -> bool: return thing in someone["wears"]) \
-						or not work.who_is(scene) in ["", someone["gender"]] \
-						or "pipe" in someone["wears"] and not (wears.is_empty() and work.who_is(scene).is_empty()):
+						or not greeter.who_is(scene) in ["", someone["gender"]] \
+						or "pipe" in someone["wears"] and not (wears.is_empty() and greeter.who_is(scene).is_empty()):
 					wrong_people.append(scene)
 	_check("and the people fit the texts", wrong_people, [])
 	randomize()
@@ -1998,6 +2088,7 @@ func _test_colors() -> void:
 			["home", ["415267", "5e6f85", "7c8fa3", "a3b2c4", "c8d2dd"]],
 			["greeter", ["414968", "5e6686", "7c86a4", "a3abc5", "c9cede"]],
 			["prison", ["424168", "5f5e86", "7c7da4", "a3a3c5", "c9c9de"]],
+			["restaurant", ["524168", "705e86", "8c7ca4", "b1a3c5"]],
 			["end", ["252f3f", "333d4d", "424c5c", "545d6c", "c8d2dd", "606f81"]]]:
 		_check("the shades of the walls: %s" % test[0], in_words.call(palette.shades(test[0])).slice(0, test[1].size()), test[1])
 	var without_file: Array = palette.PICTURES.keys().filter(func(picture: String) -> bool:

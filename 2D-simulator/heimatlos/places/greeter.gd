@@ -25,6 +25,48 @@ extends "res://heimatlos/places/work.gd"
 # There's more to say from shift to shift, see rules.gd. When there's a new rule in the middle of a
 # shift, everything stops until you've read it.
 
+# Who comes. "expects" is what fits. "scene" is what you read when they come,
+# with what they have on because of it. Everyone who leaves has a full shopping bag.
+const PEOPLE: Dictionary = {
+	"arrives": {
+		"expects": ["hello", "good_morning", "good_day"],
+		"scene": {
+			"A customer comes in.": [],
+			"An old man comes in.": ["flat_cap"],
+			"A customer comes in and looks at you.": [],
+		},
+		"thanks": ["The greeting comes right back to you.", "The customer smiles and goes in.", "You get a nod and a smile."],
+	},
+	"leaves": {
+		"expects": ["goodbye"],
+		"scene": {
+			"A customer leaves with a full bag.": ["shopping_bag"],
+			"An old woman is on her way out.": ["headscarf", "shopping_bag"],
+			"A customer has everything and goes to the door.": ["shopping_bag"],
+		},
+		"thanks": ["The customer waves and leaves.", "The customer smiles on the way out."],
+	},
+}
+# What a text can call someone, and who that is. Everyone else can be anybody.
+const WHO: Dictionary = { "man": "male", "boy": "male", "woman": "female" }
+
+# What you can say, and what that means for the LLM.
+const MEANS: Dictionary = {
+	"hello": "a greeting for any time of the day, like \"Hallo\", \"Willkommen\" or \"Kann ich Ihnen helfen?\"",
+	"good_morning": "good morning",
+	"good_day": "good day, like \"Guten Tag\"",
+	"good_evening": "good evening or good night",
+	"goodbye": "goodbye, or a wish for the way, like \"Auf Wiedersehen\" or \"Schönen Tag noch\"",
+	"you_are_welcome": "you're welcome, like \"Bitte schön\", \"Gern geschehen\" or \"Kein Problem\"",
+	# Also before there's a rule about compliments, because a nice word is always right, see understand().
+	"compliment": "something nice about the customer or what they wear or carry, however it's said, like \"Super Hut!\", \"Ich mag deinen Hut\" or \"Du siehst toll aus\"",
+}
+# What the list has. It's everything you say, whoever is in front of you.
+const PHRASES: Dictionary = {
+	"Say hello": ["Guten Tag!", "Hallo!", "Herzlich willkommen!"],
+	"Say goodbye": ["Tschüss!", "Auf Wiedersehen!", "Schönen Tag noch!"],
+}
+
 # A phone shows the side that Heimatlos looks at: the door or the shelves.
 const DOOR_SIDE: Rect2 = Rect2(2, 0, 65, 64)
 const SHELF_SIDE: Rect2 = Rect2(31, 0, 65, 64)
@@ -62,6 +104,9 @@ const BAG: String = "shopping_bag"
 @export var right_sounds: Array[AudioStream]
 @export var wrong_sounds: Array[AudioStream]
 
+# How the last customer reacted.
+var _reaction: String = ""
+var _was_right: bool = false
 # The customer has heard your words and is going.
 var _is_going: bool = false
 # Someone has just come in, and the door is still open.
@@ -80,6 +125,7 @@ func _init() -> void:
 	super()
 	walls = "greeter"
 	view_wide = WIDE
+	hints = "The player works at the door of a supermarket and says something to the customer in front of them."
 
 
 func _ready() -> void:
@@ -186,17 +232,27 @@ func has_phrases() -> bool:
 	return not _is_serving() or not Rules.has_new_rules() or not Run.life["person"].is_empty()
 
 
+func deeds() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _is_serving():
+		for said: String in MEANS:
+			result.append(_deed("customer", said, "the player tells the customer " + MEANS[said], _say.bind(said)))
+	return result
+
+
 # From the level with a new rule on, there's also how to say that: hello on level 1, goodbye on level 2,
 # and then the compliments.
 func phrases() -> Array[Dictionary]:
-	var result: Array[Dictionary] = super()
-	if _is_serving():
-		result = result.slice(0, Rules.level())
-		if _has_one_way():
-			result[-1]["says"] = result[-1]["says"].slice(0, 1)
-	if _is_serving() and Rules.has_things():
+	var result: Array[Dictionary] = []
+	if not _is_serving():
+		return result
+	for phrase_name: String in PHRASES.keys().slice(0, Rules.level()):
+		result.append(_phrase(phrase_name, PHRASES[phrase_name]))
+	if _has_one_way():
+		result[-1]["says"] = result[-1]["says"].slice(0, 1)
+	if Rules.has_things():
 		result.append(_phrase("Compliment a hat", Rules.HAT_WAYS))
-	if _is_serving() and Rules.has_item():
+	if Rules.has_item():
 		result.append(_phrase("Compliment a %s" % Person.THINGS[Rules.item()]["noun"], Rules.ways(Rules.item())))
 	return result
 
@@ -216,7 +272,14 @@ func expected() -> PackedStringArray:
 
 func _next_person() -> void:
 	_is_going = false
-	super()
+	var before: Dictionary = Run.life["person"]
+	var kind: String = _coming().pick_random()
+	var texts: Array = _texts(kind)
+	var scenes: Array = texts.filter(func(text: String) -> bool:
+		return text != before.get("scene") or texts.size() == 1)
+	var scene: String = scenes.pick_random()
+	Run.life["person"] = _roll(kind, scene)
+	Run.life["person"].merge({ "kind": kind, "scene": scene })
 	if _is_first:
 		Run.life["person"]["is_first"] = true
 	_is_in_door = _is_coming("arrives")
@@ -225,31 +288,40 @@ func _next_person() -> void:
 		$DoorSound.play()
 
 
+# "male" for "An old man comes in.", or "" if the text doesn't say.
+static func who_is(scene: String) -> String:
+	for word: String in scene.split(" "):
+		if WHO.has(word):
+			return WHO[word]
+	return ""
+
+
 # Whether whoever comes next has to be someone the new rule is about.
 func _is_about_new_rule() -> bool:
 	return _is_first or not _lesson.is_empty()
 
 
-# The new rule of a level is always for one kind of customer: first for the ones who come in, and
-# on the next level for the ones who leave.
+# Which of the PEOPLE can come right now. The new rule of a level is always for one kind of customer: first
+# for the ones who come in, and on the next level for the ones who leave.
 func _coming() -> Array:
 	if _is_about_new_rule():
 		return ["arrives"] if Rules.level() in [1, 3] else ["leaves"]
-	return ["arrives"] if Rules.level() == 1 else super()
+	return ["arrives"] if Rules.level() == 1 else PEOPLE.keys()
 
 
-# Once there's extra money for hats, whoever wears one has nothing else on, apart from the
+# What you can read when one of them comes. Once there's extra money for hats, whoever wears one has nothing else on, apart from the
 # BACKGROUND, the earrings and the bag of someone who leaves, and the same goes for the one thing. So
 # their text can't say anything about that either. Nobody else wears these. Whoever a new rule is about wears what's new on that level.
 func _texts(kind: String) -> Array:
+	var all: Array = PEOPLE[kind]["scene"].keys()
 	_special = ""
 	if not Rules.has_things():
-		return super(kind)
+		return all
 	if _is_about_new_rule():
 		_special = "item" if Rules.has_item() else "hat"
 	elif randf() < WITH_SPECIAL:
 		_special = ["hat", "item"].pick_random() if Rules.has_item() else "hat"
-	return super(kind).filter(func(text: String) -> bool:
+	return all.filter(func(text: String) -> bool:
 		var says: Array = PEOPLE[kind]["scene"][text]
 		if not _special.is_empty():
 			return says in [[], [BAG]] and who_is(text).is_empty()
@@ -261,6 +333,7 @@ func _is_special(thing: String) -> bool:
 	return thing in Rules.HATS or Rules.has_item() and thing == Rules.item()
 
 
+# Who that is, see roll() in person.gd.
 func _roll(kind: String, scene: String) -> Dictionary:
 	var person: Dictionary = _dress(kind, scene)
 	if randf() < WITH_EARRINGS:
@@ -306,17 +379,33 @@ func as_meant(sentence: String) -> String:
 	return Rules.as_exclamations(sentence, PHRASES["Say hello"] + PHRASES["Say goodbye"] + OTHER_GREETINGS.keys() + Rules.all_ways())
 
 
-# Also before there's a rule about compliments, because a nice word is always right, see understand().
-func _words() -> Array:
-	return super() + ["compliment"]
-
-
+# What's right for the customer in front of you, from MEANS.
 func right_words() -> Array:
-	return super() + (["compliment"] if not _wanted().is_empty() else [])
+	return PEOPLE[Run.life["person"]["kind"]]["expects"] + (["compliment"] if not _wanted().is_empty() else [])
 
 
+func _say(said: String) -> String:
+	var person: Dictionary = Run.life["person"]
+	if _fits(said):
+		Run.earn(_extra_for(said))
+		_was_right = true
+		_reaction = PEOPLE[person["kind"]]["thanks"].pick_random()
+	elif said in ["good_morning", "good_evening"] and person["kind"] == "arrives":
+		_reaction = "The customer looks at the clock. It's %s." % Run.clock()
+	else:
+		_reaction = _confusion()
+	return ""
+
+
+# What the customer pays on top of your wage.
 func _extra_for(said: String) -> int:
 	return Run.EXTRA_WAGE if said == "compliment" else 0
+
+
+func _fits(said: String) -> bool:
+	if said == "good_morning" and Run.clock() >= "12:00":
+		return false
+	return said in right_words()
 
 
 # For the first customer after a new rule, the rule that's for them is marked.
@@ -434,9 +523,22 @@ func finish_turn() -> void:
 		director.run(after_customer)
 
 
+func line(_result: Dictionary, _had_mistake: bool) -> String:
+	return _reaction
+
+
+func what_is_next() -> String:
+	return Run.life["person"].get("scene", "")
+
+
 # Without what they have on, "Ich mag deinen Rucksack" would be about something that isn't there.
 func describe() -> PackedStringArray:
 	var lines: PackedStringArray = super()
+	# The first line has the time, and then "Guten Morgen!" at 10:00 is a mistake for the LLM. The
+	# customers look at the clock themselves, see _fits().
+	lines.remove_at(0)
+	lines.append("The player is at work, at the door of the supermarket.")
+	lines.append(what_is_next())
 	var wears: Array = Run.life["person"].get("wears", [])
 	if _is_serving() and not wears.is_empty():
 		lines.append("The customer wears or carries: %s." % ", ".join(wears.map(func(thing: String) -> String:
@@ -525,17 +627,23 @@ func _without_marks(sentence: String) -> String:
 	return sentence.left(1).to_lower() + sentence.substr(1)
 
 
+# "Guten Tag, willkommen!" says two things, but it's still one customer. What fits counts.
 func apply(changes: Array) -> Dictionary:
 	var was_serving: bool = _is_serving()
-	var result: Dictionary = super(changes)
+	_reaction = _confusion()
+	_was_right = false
+	var fitting: Array = changes.filter(func(change: Dictionary) -> bool: return _fits(change["to"]))
+	var result: Dictionary = super((fitting if not fitting.is_empty() else changes).slice(0, 1))
 	if was_serving:
 		_let_go(_was_right)
 	return result
 
 
+# Someone who gets a wrong sentence walks on without paying.
 func apply_mistake() -> Dictionary:
 	if _is_serving():
 		_let_go(false)
+	_reaction = _confusion()
 	return super()
 
 
@@ -560,7 +668,7 @@ func is_timer_hidden() -> bool:
 func _confusion() -> String:
 	if not _lesson.is_empty():
 		return "The customer is still waiting."
-	return "The customer looks confused." if Run.life["person"].get("is_first", false) else super()
+	return "The customer looks confused." if Run.life["person"].get("is_first", false) else "The customer looks confused and walks on."
 
 
 func draw() -> void:

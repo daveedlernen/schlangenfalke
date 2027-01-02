@@ -54,6 +54,7 @@ const WALLS: Dictionary = {
 	"greeter": "7c86a4",   # the entrance of the store
 	"store": "7c86a4",
 	"cafeteria": "7c7da4",
+	"restaurant": "8c7ca4",
 	"prison": "7c7da4",
 	"release": "7c7da4",
 }
@@ -81,6 +82,7 @@ const LIT_GRAY: String = "6c6c6c"
 const PICTURES: Dictionary = {
 	"small_home": "home",
 	"small_greeter": "greeter",
+	"small_waiter": "restaurant",
 	"small": "prison",
 	"wide": "prison",
 	"cell": "prison",

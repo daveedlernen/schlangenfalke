@@ -27,7 +27,10 @@ const SCENES: Dictionary = {
 	"store": "res://heimatlos/places/store.tscn",
 }
 # What work looks like for each job.
-const JOBS: Dictionary = { "greeter": "res://heimatlos/places/greeter.tscn" }
+const JOBS: Dictionary = {
+	"greeter": "res://heimatlos/places/greeter.tscn",
+	"waiter": "res://heimatlos/places/waiter.tscn",
+}
 const GOING: Dictionary = {
 	"home": {
 		"means": "goes home",
@@ -218,6 +221,11 @@ func new_phrase() -> String:
 # as "Ich nehme die Suppe", but the LLM reads "die Suppe", and can take that for the only right way.
 func forgives(sentence: String, correction: String = "") -> bool:
 	return _only_swaps_articles(sentence, correction)
+
+
+# Whether you still do what you said, even though it has a mistake. You read the correction either way.
+func counts_with_mistake(_sentence: String, _correction: String) -> bool:
+	return false
 
 
 # Whether two sentences are the same, apart from "ein" in one and "der" in the other, with the same gender

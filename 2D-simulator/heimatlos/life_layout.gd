@@ -216,12 +216,14 @@ func _place_help() -> void:
 		popup.layout(false, Rect2(0, picture.size.y, size.x, size.y - picture.size.y), size.y - phrases.end.y - popup.MARGIN / 2)
 
 
-# Over your head, and between the buttons.
+# Over your head, and between the buttons. If you're below the one with the rulebook, it's only over your head.
 func place_bubble() -> void:
 	var you: Rect2 = _where_you_are()
 	var head: Vector2 = Vector2(you.get_center().x, you.position.y)
 	var margin: float = bubble.MARGIN
 	var left: float = rulebook.button.position.x + rulebook.button.size.x + margin
+	if head.x < left:
+		left = margin
 	bubble.layout(wide, head, scene.looks_right(), scene.scale.x, Rect2(left, _phrases_button().end.y, picture.size.x - margin - left, 0))
 
 

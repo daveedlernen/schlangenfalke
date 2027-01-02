@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heimatlos/places/waiter.gd" id="script"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/restaurant.png" id="restaurant"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/round_table.png" id="round_table"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/chair.png" id="chair"]
+[ext_resource type="Texture2D" path="res://heimatlos/images/heimatlos_waiter.png" id="heimatlos"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_sneakers.wav" id="sneakers"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_hard_heels.wav" id="hard_heels"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_heavy_boots.wav" id="heavy_boots"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_pixel_steps.wav" id="pixel_steps"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_squeaky_soles.wav" id="squeaky_soles"]
+[ext_resource type="AudioStream" path="res://heimatlos/sounds/footsteps_slippers.wav" id="slippers"]
+
+[node name="Waiter" type="Node2D"]
+texture_filter = 1
+script = ExtResource("script")
+table = ExtResource("round_table")
+chair = ExtResource("chair")
+footstep_sounds = Array[AudioStream]([ExtResource("sneakers"), ExtResource("hard_heels"), ExtResource("heavy_boots"), ExtResource("pixel_steps"), ExtResource("squeaky_soles"), ExtResource("slippers")])
+view_wide = Rect2(-30, -26, 156, 124)
+view_tall = Rect2(-30, -48, 156, 160)
+
+[node name="Room" type="Sprite2D" parent="."]
+position = Vector2(-112, -68)
+texture = ExtResource("restaurant")
+centered = false
+
+[node name="Tables" type="Node2D" parent="."]
+
+[node name="Heimatlos" type="Sprite2D" parent="."]
+position = Vector2(65, 30)
+texture = ExtResource("heimatlos")
+centered = false
+hframes = 2
+
+[node name="FootstepSound" type="AudioStreamPlayer" parent="."]
