@@ -164,6 +164,7 @@ func _start() -> void:
 	_test_sounds()
 	_test_typewriters()
 	_test_menu()
+	_test_settings()
 	_test_store()
 	_test_rooms()
 	_test_night()
@@ -1622,6 +1623,36 @@ func _test_menu() -> void:
 		"story": ["Debug: Skar attacks", "Main menu"], "other": ["Main menu"],
 	})
 	menu.free()
+
+
+# What's saved comes back the same, and nonsense changes nothing. Your own settings aren't touched.
+func _test_settings() -> void:
+	var settings: Node = root.get_node("Settings")
+	var names: Array = settings._all_saved().keys()
+	var now: Callable = func() -> Array: return names.map(func(name: String) -> Variant: return settings.get(name))
+	var yours: Array = now.call()
+	var others: Array = ["fr", "tl", true, 4, "qwen", true, "gravel", "color_blind", 1.3, PackedStringArray(["kitchen", "level_1"]), "a key"]
+	_check("every setting that's saved exists", yours.has(null), false)
+	for i: int in names.size():
+		settings.set(names[i], others[i])
+	var file: ConfigFile = settings.as_file()
+	var texts: Array = names.map(func(name: String) -> String: return settings._as_text(settings.get(name)))
+	for i: int in names.size():
+		settings.set(names[i], yours[i])
+	settings.take_from(file)
+	_check("the settings in the file come back", now.call(), others)
+	for i: int in names.size():
+		settings.set(names[i], yours[i])
+		settings._take(names[i], settings._all_saved()[names[i]], texts[i])
+	_check("the ones in a browser too", now.call(), others)
+	for text: String in ["", "nonsense"]:
+		for name: String in ["input_language", "silence", "speech_model", "typewriter", "colors", "letters"]:
+			settings._take(name, settings._all_saved()[name], text)
+	_check("and nonsense doesn't change them", now.call(), others)
+	settings._take("voice_mode", {}, "off")
+	_check("off is saved too, so a setting can also be on by default", [settings._as_text(false), settings.voice_mode], ["off", false])
+	for i: int in names.size():
+		settings.set(names[i], yours[i])
 
 
 func _test_store() -> void:
